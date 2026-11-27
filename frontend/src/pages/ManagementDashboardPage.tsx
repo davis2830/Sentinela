@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { ArrowRight, CalendarDays, AlertTriangle, LayoutDashboard } from 'lucide-react';
+import { ArrowRight, CalendarDays, AlertTriangle, LayoutDashboard, Bell, AlertOctagon, Wrench, Send } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
-import CompactModuleSummary from '../components/common/CompactModuleSummary';
 import { NOCPageHeader } from '../components/common/noc';
 import { RelativeTime } from '../components/common/module';
 import { activeIncident, unresolvedAlert, recentFailure, managementPending, managementAgenda } from '../utils/managementModel';
@@ -56,12 +55,32 @@ export default function ManagementDashboardPage() {
   ];
   return <div className="space-y-5 min-w-0" data-testid="management-dashboard">
     <NOCPageHeader title="Resumen de gestión" badgeText="CENTRO DE GESTIÓN" icon={<LayoutDashboard size={24} />} description="Pendientes actuales, coordinación operativa y agenda de los próximos siete días." queryKeys={keys} autoRefresh={{enabled:autoRefresh.enabled,countdown:autoRefresh.countdown,onToggle:autoRefresh.toggle}} />
-    <CompactModuleSummary items={[
-      {label:'Alertas sin resolver',value:unresolved?.length,onClick:()=>navigate('/alerts?status=unresolved')},
-      {label:'Incidentes activos',value:active?.length,onClick:()=>navigate('/incidents?status=active')},
-      {label:'Mantenimientos en curso',value:maintenance.isError?null:maintenance.data?.filter(w=>w.status==='in_progress').length,onClick:()=>navigate('/maintenance?status=in_progress')},
-      {label:'Notificaciones fallidas · 24 h',value:failedNotifications?.length,onClick:()=>navigate('/notifications?status=failed')},
-    ]} />
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {[
+        { label: 'Alertas sin resolver', value: unresolved?.length, icon: Bell, accent: 'text-rose-400', path: '/alerts?status=unresolved' },
+        { label: 'Incidentes activos', value: active?.length, icon: AlertOctagon, accent: 'text-amber-400', path: '/incidents?status=active' },
+        { label: 'Mantenimientos en curso', value: maintenance.isError ? null : maintenance.data?.filter(w => w.status === 'in_progress').length, icon: Wrench, accent: 'text-sky-400', path: '/maintenance?status=in_progress' },
+        { label: 'Notificaciones fallidas (24 h)', value: failedNotifications?.length, icon: Send, accent: 'text-rose-400', path: '/notifications?status=failed' },
+      ].map((kpi) => {
+        const Icon = kpi.icon;
+        return (
+          <button
+            key={kpi.label}
+            type="button"
+            onClick={() => navigate(kpi.path)}
+            className="text-left bg-bg-card border border-border-base hover:border-border-accent rounded-2xl p-4 transition-all cursor-pointer group"
+          >
+            <div className="flex items-center justify-between text-xs text-text-muted">
+              <span>{kpi.label}</span>
+              <Icon size={15} className={kpi.accent} />
+            </div>
+            <div className="mt-2 text-2xl font-bold font-mono text-text-main group-hover:text-accent-green transition-colors">
+              {kpi.value == null ? '—' : kpi.value}
+            </div>
+          </button>
+        );
+      })}
+    </div>
     {partial && <div role="status" className="text-xs text-accent-yellow flex gap-2"><AlertTriangle size={16}/>Algunos módulos no respondieron. Los conteos ausentes no representan cero; recarga para volver a consultar.</div>}
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <section className="order-2 lg:order-1 lg:col-span-7 dashboard-panel" data-testid="management-alert-chart">

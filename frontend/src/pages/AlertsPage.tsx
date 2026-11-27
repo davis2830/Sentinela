@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useAlertsWorkspace } from "./workspaces/useAlertsWorkspace";
-import CompactModuleSummary from "../components/common/CompactModuleSummary";
 import AdminButton from "../components/common/AdminButton";
 import type { AlertRule, AlertSeverity, AlertStatus } from "../types/alerts";
 import EmptyState from "../components/common/EmptyState";
@@ -236,15 +235,6 @@ export default function AlertsPage() {
           </button>
         </div>
       )}
-
-      <CompactModuleSummary
-        items={[
-          { label: "Críticas activas", value: stats?.active_critical ?? null },
-          { label: "Advertencias activas", value: stats?.active_warning ?? null },
-          { label: "Reconocidas", value: stats?.acknowledged ?? null },
-          { label: "Resueltas", value: stats?.resolved ?? null },
-        ]}
-      />
 
       <ModuleToolbar
         testId="alerts-toolbar"

@@ -1,6 +1,5 @@
 import { apiFailure } from "../services/errors";
 import { useUrlFilter } from "../hooks/useUrlFilter";
-import CompactModuleSummary from "../components/common/CompactModuleSummary";
 import AdminButton from "../components/common/AdminButton";
 import EmptyState from "../components/common/EmptyState";
 import { useAuthStore } from "../store/authStore";
@@ -10,7 +9,6 @@ import { api } from "../services/api";
 import type {
   NotificationChannel,
   NotificationItem,
-  NotificationStats,
   CreateChannelData,
   ChannelType,
 } from "../types/notifications";
@@ -109,15 +107,6 @@ export default function NotificationsPage() {
     scopeKey: "management",
     intervalSeconds: 30,
     initialEnabled: true,
-  });
-
-  const { data: stats } = useQuery<NotificationStats>({
-    queryKey: ["notification-stats", organizationId],
-    queryFn: async () => {
-      const response = await api.get("notifications/stats/");
-      return response.data?.data as NotificationStats;
-    },
-    refetchInterval: autoRefresh.refetchInterval,
   });
 
   const { data: channels = [], isLoading: isLoadingChannels } = useQuery<NotificationChannel[]>({
@@ -346,15 +335,6 @@ export default function NotificationsPage() {
             <span>Nuevo canal</span>
           </AdminButton>
         }
-      />
-
-      <CompactModuleSummary
-        items={[
-          { label: "Canales", value: stats?.total_channels ?? channels.length },
-          { label: "Activos", value: stats?.enabled_channels ?? channels.filter((c) => c.enabled).length },
-          { label: "Enviadas", value: stats?.total_sent ?? null },
-          { label: "Fallidas", value: stats?.total_failed ?? null },
-        ]}
       />
 
       <ModuleToolbar

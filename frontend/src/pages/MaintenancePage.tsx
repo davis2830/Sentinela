@@ -1,6 +1,5 @@
 import { useLinkedResource } from "../hooks/useLinkedResource";
 import { useUrlFilter } from "../hooks/useUrlFilter";
-import CompactModuleSummary from "../components/common/CompactModuleSummary";
 import AdminButton from "../components/common/AdminButton";
 import EmptyState from "../components/common/EmptyState";
 import ConfirmDelete from "../components/common/ConfirmDelete";
@@ -28,7 +27,7 @@ import { MaintenanceCard } from "../components/maintenance/MaintenanceCard";
 import { MaintenanceTableView } from "../components/maintenance/MaintenanceTableView";
 import { MaintenanceWindowModal } from "../components/maintenance/MaintenanceWindowModal";
 import { MaintenanceDetailDrawer } from "../components/maintenance/MaintenanceDetailDrawer";
-import type { MaintenanceWindow, MaintenanceStats } from "../types";
+import type { MaintenanceWindow } from "../types";
 
 export default function MaintenancePage() {
   const organizationId = useAuthStore((state) => state.user?.organization?.id);
@@ -59,22 +58,6 @@ export default function MaintenancePage() {
     queryFn: async () => {
       const res = await api.get("maintenance/");
       return res.data?.data || [];
-    },
-    refetchInterval: autoRefresh.refetchInterval,
-  });
-
-  const { data: stats } = useQuery<MaintenanceStats>({
-    queryKey: ["maintenance-stats", organizationId],
-    queryFn: async () => {
-      const res = await api.get("maintenance/stats/");
-      return (
-        res.data?.data || {
-          active_in_progress: 0,
-          upcoming_7d: 0,
-          targets_in_maintenance: 0,
-          scheduled_hours_month: 0,
-        }
-      );
     },
     refetchInterval: autoRefresh.refetchInterval,
   });
@@ -324,21 +307,6 @@ export default function MaintenancePage() {
             <span>Nuevo mantenimiento</span>
           </AdminButton>
         }
-      />
-
-      <CompactModuleSummary
-        items={[
-          { label: "En curso", value: stats?.active_in_progress ?? null },
-          { label: "Próximos 7 días", value: stats?.upcoming_7d ?? null },
-          { label: "Targets afectados", value: stats?.targets_in_maintenance ?? null },
-          {
-            label: "Horas mes actual",
-            value:
-              stats?.scheduled_hours_month != null
-                ? `${stats.scheduled_hours_month}h`
-                : null,
-          },
-        ]}
       />
 
       <ModuleToolbar

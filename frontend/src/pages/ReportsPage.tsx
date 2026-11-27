@@ -1,6 +1,5 @@
 import { useLinkedResource } from "../hooks/useLinkedResource";
 import { useUrlFilter } from "../hooks/useUrlFilter";
-import CompactModuleSummary from "../components/common/CompactModuleSummary";
 import AdminButton from "../components/common/AdminButton";
 import { useAuthStore } from "../store/authStore";
 import React, { useMemo, useState } from "react";
@@ -250,26 +249,6 @@ export default function ReportsPage() {
             <span>Nuevo reporte</span>
           </AdminButton>
         }
-      />
-
-      <CompactModuleSummary
-        items={[
-          { label: "Reportes", value: reports ? allReports.length : null },
-          {
-            label: "Completados",
-            value: reports ? allReports.filter((r) => r.status === "completed").length : null,
-          },
-          {
-            label: "Pendientes",
-            value: reports
-              ? allReports.filter((r) => r.status === "pending" || r.status === "generating").length
-              : null,
-          },
-          {
-            label: "Fallidos",
-            value: reports ? allReports.filter((r) => r.status === "failed").length : null,
-          },
-        ]}
       />
 
       <ModuleToolbar

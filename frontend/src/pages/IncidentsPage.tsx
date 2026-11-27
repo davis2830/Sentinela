@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useIncidentsWorkspace } from "./workspaces/useIncidentsWorkspace";
-import CompactModuleSummary from "../components/common/CompactModuleSummary";
 import AdminButton from "../components/common/AdminButton";
 import type { Incident } from "../types/incidents";
 import EmptyState from "../components/common/EmptyState";
@@ -59,7 +58,6 @@ export default function IncidentsPage() {
     teamAssigneeState,
     setTeamAssigneeState,
     autoRefresh,
-    incidents,
     isLoading,
     teams,
     timelineEvents,
@@ -84,10 +82,6 @@ export default function IncidentsPage() {
     getModuleRoute,
     getModuleIcon,
     allIncidents,
-    totalCount,
-    criticalCount,
-    inProgressCount,
-    resolvedCount,
     filteredIncidents,
     currentStepIndex,
   } = useIncidentsWorkspace();
@@ -171,15 +165,6 @@ export default function IncidentsPage() {
             <span>Nuevo incidente</span>
           </AdminButton>
         }
-      />
-
-      <CompactModuleSummary
-        items={[
-          { label: "Incidentes", value: incidents ? totalCount : null },
-          { label: "Críticos activos", value: incidents ? criticalCount : null },
-          { label: "En gestión", value: incidents ? inProgressCount : null },
-          { label: "Resueltos / Cerrados", value: incidents ? resolvedCount : null },
-        ]}
       />
 
       <ModuleToolbar

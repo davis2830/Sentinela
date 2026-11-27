@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStatusPageAdminWorkspace } from './workspaces/useStatusPageAdminWorkspace';
-import CompactModuleSummary from '../components/common/CompactModuleSummary';
 import AdminButton from '../components/common/AdminButton';
 import { createPortal } from 'react-dom';
 import type {
@@ -166,9 +165,6 @@ export default function StatusPageAdmin() {
           </select>
         </div>
       </div>
-
-      {/* 2. NOC COMMAND CENTER: KPI STRIP */}
-      <CompactModuleSummary items={[{label:'Páginas',value:isLoadingPages || isPagesError ? null : pages.length},{label:'Públicas',value:isLoadingPages || isPagesError ? null : pages.filter(p=>p.is_public).length},{label:'Componentes de esta página',value:stats?.published_components ?? null},{label:'Suscriptores de esta página',value:stats?.active_subscribers ?? null}]} />
 
       {/* 3. NAVIGATION TABS */}
       <div className="flex items-center gap-2 border-b border-border-base/70 pb-2 overflow-x-auto text-xs font-sans">
