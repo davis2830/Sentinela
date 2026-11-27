@@ -634,6 +634,7 @@ class AlertService:
                 target_type=target_type,
                 target_id=target_id,
                 at_time=now,
+                require_suppress_notifications=True,
             )
         except Exception:
             pass

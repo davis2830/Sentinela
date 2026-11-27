@@ -90,6 +90,7 @@ class IncidentCreateSerializer(serializers.Serializer):
 class IncidentUpdateSerializer(serializers.Serializer):
     """Serializer for incident updates."""
 
+    title = serializers.CharField(max_length=500, required=False)
     status = serializers.ChoiceField(
         choices=["open", "investigating", "identified", "mitigated", "resolved", "closed"],
         required=False,
@@ -99,6 +100,7 @@ class IncidentUpdateSerializer(serializers.Serializer):
     )
     description = serializers.CharField(required=False, allow_blank=True)
     impacted_service = serializers.CharField(required=False, allow_blank=True)
+    target_type = serializers.CharField(required=False, allow_blank=True)
     assigned_to = serializers.UUIDField(required=False, allow_null=True)
     assigned_team = serializers.UUIDField(required=False, allow_null=True)
     root_cause = serializers.CharField(required=False, allow_blank=True)

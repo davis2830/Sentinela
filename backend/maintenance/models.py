@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -116,14 +117,44 @@ class MaintenanceWindow(OrganizationOwnedModel):
         if self.recurrence == self.Recurrence.NONE:
             return self.start_time <= now <= self.end_time
 
-        if self.recurrence == self.Recurrence.WEEKLY and self.recurrence_day_of_week is not None:
-            if now.weekday() == self.recurrence_day_of_week:
-                if self.recurrence_time_start and self.recurrence_time_end:
-                    curr_time = now.time()
-                    return self.recurrence_time_start <= curr_time <= self.recurrence_time_end
+        anchor = timezone.localtime(self.start_time)
+        now_local = timezone.localtime(now)
+        weekday = anchor.weekday() if self.recurrence_day_of_week is None else self.recurrence_day_of_week
+        duration = self.end_time - self.start_time
 
-        # Fallback to absolute datetime range
-        return self.start_time <= now <= self.end_time
+        for offset_days in (0, 1):
+            day = now_local.date() - timedelta(days=offset_days)
+            delta = (day - anchor.date()).days
+            if delta < 0:
+                continue
+
+            matches = (
+                (self.recurrence == self.Recurrence.WEEKLY and day.weekday() == weekday)
+                or (
+                    self.recurrence == self.Recurrence.BIWEEKLY
+                    and day.weekday() == weekday
+                    and (delta // 7) % 2 == 0
+                )
+                or (self.recurrence == self.Recurrence.MONTHLY and day.day == anchor.day)
+            )
+            if not matches:
+                continue
+
+            clock = self.recurrence_time_start or anchor.time().replace(tzinfo=None)
+            begin = timezone.make_aware(datetime.combine(day, clock), anchor.tzinfo)
+            if self.recurrence_time_end:
+                finish = timezone.make_aware(
+                    datetime.combine(day, self.recurrence_time_end), anchor.tzinfo
+                )
+                if finish <= begin:
+                    finish += timedelta(days=1)
+            else:
+                finish = begin + duration
+
+            if begin >= self.start_time and begin <= now <= finish:
+                return True
+
+        return False
 
     @property
     def duration_minutes(self) -> int:

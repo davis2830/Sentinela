@@ -102,17 +102,18 @@ class MetricEvaluators:
 
     @staticmethod
     def _is_target_in_maintenance(target):
-        """Check if target is currently within an active or in-progress maintenance window."""
+        """Check if target is currently within an active maintenance window that suppresses alerts."""
         now_time = timezone.now()
         try:
-            from maintenance.models import MaintenanceWindowTarget
+            from maintenance.services import MaintenanceWindowService
 
-            if MaintenanceWindowTarget.objects.filter(
+            if MaintenanceWindowService.is_target_in_maintenance(
+                organization_id=target.organization_id,
+                target_type="monitoring",
                 target_id=target.id,
-                window__status="in_progress",
-                window__scheduled_start__lte=now_time,
-                window__scheduled_end__gte=now_time,
-            ).exists():
+                at_time=now_time,
+                require_suppress_notifications=True,
+            ):
                 return True
         except Exception:
             pass

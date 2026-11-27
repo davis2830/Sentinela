@@ -45,6 +45,7 @@ class IncidentService:
         target_type="",
         target_id=None,
         assigned_to_id=None,
+        assigned_team_id=None,
         actor_name="Sistema",
     ):
         """Create a new incident and record a timeline event."""
@@ -59,6 +60,16 @@ class IncidentService:
             except User.DoesNotExist:
                 raise ValueError("Usuario no encontrado en la organización.") from None
 
+        assigned_team = None
+        assigned_team_name = ""
+        if assigned_team_id:
+            from users.models import Team
+            try:
+                assigned_team = Team.objects.get(id=assigned_team_id, organization_id=organization_id)
+                assigned_team_name = assigned_team.name
+            except Team.DoesNotExist:
+                raise ValueError("Equipo no encontrado en la organización.") from None
+
         incident = Incident.objects.create(
             organization_id=organization_id,
             title=title,
@@ -70,6 +81,8 @@ class IncidentService:
             target_id=target_id,
             assigned_to=assigned_to,
             assigned_to_name=assigned_to_name,
+            assigned_team=assigned_team,
+            assigned_team_name=assigned_team_name,
         )
 
         IncidentTimelineEvent.objects.create(
@@ -80,12 +93,17 @@ class IncidentService:
             actor_name=actor_name,
         )
 
-        if assigned_to_name:
+        if assigned_to_name or assigned_team_name:
+            parts = []
+            if assigned_to_name:
+                parts.append(f"operador {assigned_to_name}")
+            if assigned_team_name:
+                parts.append(f"equipo {assigned_team_name}")
             IncidentTimelineEvent.objects.create(
                 incident=incident,
                 event_type=IncidentTimelineEvent.EventType.ASSIGNED,
-                description=f"Incidente asignado a {assigned_to_name}",
-                new_value=assigned_to_name,
+                description=f"Incidente asignado a {' y '.join(parts)}",
+                new_value=assigned_to_name or assigned_team_name,
                 actor_name=actor_name,
             )
 

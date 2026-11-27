@@ -412,10 +412,17 @@ class MaintenanceWindowService:
         return {"count": count, "action": action}
 
     @staticmethod
-    def is_target_in_maintenance(organization_id, target_type, target_id, at_time=None) -> bool:
+    def is_target_in_maintenance(
+        organization_id,
+        target_type,
+        target_id,
+        at_time=None,
+        require_suppress_notifications=False,
+    ) -> bool:
         """Check if a given infrastructure target is currently under an active maintenance window.
 
-        Evaluates status, datetime window, recurrence rules, and target mapping.
+        Evaluates status, datetime window, recurrence rules, optional notification
+        suppression policy, and target mapping.
         """
         now = at_time or timezone.now()
 
@@ -425,14 +432,16 @@ class MaintenanceWindowService:
             status__in=[MaintenanceWindow.Status.IN_PROGRESS, MaintenanceWindow.Status.SCHEDULED],
         ).prefetch_related("targets")
 
+        if require_suppress_notifications:
+            candidates = candidates.filter(suppress_notifications=True)
+
         for window in candidates:
             if not window.is_currently_active(now):
                 continue
 
             # Check if this window covers this target
-            targets = window.targets.all()
-            if not targets.exists():
-                # If window has no specific targets, it acts as global or check if ALL is specified
+            targets = list(window.targets.all())
+            if not targets:
                 continue
 
             for t in targets:
@@ -449,10 +458,16 @@ class MaintenanceWindowService:
     def get_stats(organization_id):
         """Calculate NOC summary stats for maintenance windows."""
         now = timezone.now()
-        thirty_days_ahead = now + timedelta(days=7)
+        seven_days_ahead = now + timedelta(days=7)
         first_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if first_of_month.month == 12:
+            next_month = first_of_month.replace(year=first_of_month.year + 1, month=1)
+        else:
+            next_month = first_of_month.replace(month=first_of_month.month + 1)
 
-        windows = MaintenanceWindow.objects.filter(organization_id=organization_id)
+        windows = MaintenanceWindow.objects.filter(
+            organization_id=organization_id
+        ).prefetch_related("targets")
 
         # 1. In progress
         active_in_progress = 0
@@ -468,11 +483,16 @@ class MaintenanceWindowService:
         upcoming_7d = windows.filter(
             status=MaintenanceWindow.Status.SCHEDULED,
             start_time__gte=now,
-            start_time__lte=thirty_days_ahead,
+            start_time__lte=seven_days_ahead,
         ).count()
 
-        # 3. Scheduled hours in current month
-        month_windows = windows.filter(start_time__gte=first_of_month)
+        # 3. Scheduled hours in current month (excluding cancelled windows)
+        month_windows = windows.exclude(
+            status=MaintenanceWindow.Status.CANCELLED
+        ).filter(
+            start_time__gte=first_of_month,
+            start_time__lt=next_month,
+        )
         total_minutes = sum(w.duration_minutes for w in month_windows)
         total_hours = round(total_minutes / 60, 1)
 

@@ -14786,6 +14786,12 @@
                       "closed"
                     ],
                     "type": "string"
+                  },
+                  "target_type": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
                   }
                 },
                 "type": "object"

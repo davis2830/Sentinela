@@ -118,6 +118,7 @@ class IncidentListView(APIView):
                 target_type=serializer.validated_data.get("target_type", ""),
                 target_id=serializer.validated_data.get("target_id"),
                 assigned_to_id=serializer.validated_data.get("assigned_to"),
+                assigned_team_id=serializer.validated_data.get("assigned_team"),
                 actor_name=actor_name,
             )
             response_serializer = IncidentSerializer(incident)
@@ -177,31 +178,38 @@ class IncidentDetailView(APIView):
                     incident_id, org_id, serializer.validated_data["priority"], actor_name=actor_name
                 )
 
-            if "assigned_to" in serializer.validated_data:
+            if "assigned_to" in serializer.validated_data or "assigned_team" in serializer.validated_data:
+                user_val = (
+                    (serializer.validated_data["assigned_to"] or False)
+                    if "assigned_to" in serializer.validated_data
+                    else None
+                )
+                team_val = (
+                    (serializer.validated_data["assigned_team"] or False)
+                    if "assigned_team" in serializer.validated_data
+                    else None
+                )
                 incident = IncidentService.assign_incident(
-                    incident_id, org_id, user_id=serializer.validated_data["assigned_to"], actor_name=actor_name
+                    incident_id,
+                    org_id,
+                    user_id=user_val,
+                    team_id=team_val,
+                    actor_name=actor_name,
                 )
 
             fields_to_update = []
-            if "description" in serializer.validated_data:
-                incident.description = serializer.validated_data["description"]
-                fields_to_update.append("description")
-
-            if "impacted_service" in serializer.validated_data:
-                incident.impacted_service = serializer.validated_data["impacted_service"]
-                fields_to_update.append("impacted_service")
-
-            if "root_cause" in serializer.validated_data:
-                incident.root_cause = serializer.validated_data["root_cause"]
-                fields_to_update.append("root_cause")
-
-            if "resolution_summary" in serializer.validated_data:
-                incident.resolution_summary = serializer.validated_data["resolution_summary"]
-                fields_to_update.append("resolution_summary")
-
-            if "preventive_actions" in serializer.validated_data:
-                incident.preventive_actions = serializer.validated_data["preventive_actions"]
-                fields_to_update.append("preventive_actions")
+            for field in (
+                "title",
+                "description",
+                "impacted_service",
+                "target_type",
+                "root_cause",
+                "resolution_summary",
+                "preventive_actions",
+            ):
+                if field in serializer.validated_data:
+                    setattr(incident, field, serializer.validated_data[field])
+                    fields_to_update.append(field)
 
             if fields_to_update:
                 incident.save(update_fields=fields_to_update)
