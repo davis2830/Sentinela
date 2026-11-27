@@ -47,7 +47,10 @@ export default function CreateReportModal({
   const [selectedTargetIds, setSelectedTargetIds] = useState<string[]>([]);
   const [targetSearch, setTargetSearch] = useState('');
 
-  // Fetch monitoring targets for the picker
+  const supportsTargetScope =
+    reportType === 'sla' || reportType === 'availability' || reportType === 'trends';
+
+  // Fetch monitoring targets for the picker (only for report types that filter target_ids)
   const { data: monitoringTargets } = useQuery({
     queryKey: ['monitoring-targets-picker'],
     queryFn: async () => {
@@ -59,7 +62,7 @@ export default function CreateReportModal({
         target_type: string;
       }[];
     },
-    enabled: isOpen && scopeMode === 'specific',
+    enabled: isOpen && supportsTargetScope && scopeMode === 'specific',
   });
 
   if (!isOpen) return null;
@@ -118,7 +121,7 @@ export default function CreateReportModal({
       period_start: startISO,
       period_end: endISO,
       sla_target: slaTarget,
-      target_ids: scopeMode === 'specific' ? selectedTargetIds : [],
+      target_ids: supportsTargetScope && scopeMode === 'specific' ? selectedTargetIds : [],
     };
 
     onSubmit(payload);
@@ -326,7 +329,8 @@ export default function CreateReportModal({
             )}
           </div>
 
-          {/* Target Scope Picker */}
+          {/* Target Scope Picker (only for report types whose backend filters target_ids) */}
+          {supportsTargetScope && (
           <div>
             <label className="block text-xs font-semibold text-text-muted uppercase mb-1.5">
               Alcance de Objetivos (Scope)
@@ -418,6 +422,7 @@ export default function CreateReportModal({
               </div>
             )}
           </div>
+          )}
 
           {/* Footer actions */}
           <div className="pt-3 border-t border-border-base flex items-center justify-end gap-3">
@@ -430,7 +435,10 @@ export default function CreateReportModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || (scopeMode === 'specific' && selectedTargetIds.length === 0)}
+              disabled={
+                isSubmitting ||
+                (supportsTargetScope && scopeMode === 'specific' && selectedTargetIds.length === 0)
+              }
               className="flex items-center gap-2 bg-accent-green text-black font-semibold px-6 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
             >
               {isSubmitting ? (

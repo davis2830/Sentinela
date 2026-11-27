@@ -4,12 +4,21 @@ export type ReportStatus = 'pending' | 'generating' | 'completed' | 'failed';
 export interface TargetSLAResult {
   target_id: string;
   target_name: string;
-  target_type: string;
-  endpoint: string;
+  target_type?: string;
+  endpoint?: string;
   total_checks: number;
-  up_checks: number;
+  up_checks?: number;
   down_checks?: number;
-  sla_percentage: number | null;
+  up?: number;
+  down?: number;
+  slow?: number;
+  error?: number;
+  sla_percentage?: number | null;
+  availability_percentage?: number | null;
+  downtime_percentage?: number | null;
+  avg_latency_ms?: number | null;
+  min_latency_ms?: number | null;
+  max_latency_ms?: number | null;
   consumed_downtime_minutes?: number | null;
   meets_sla?: boolean | null;
 }
@@ -77,6 +86,10 @@ export interface ReportData {
     opened_at: string;
     closed_at: string | null;
   }>;
+  total_certificates?: number;
+  valid?: number;
+  expiring_soon?: number;
+  expired?: number;
   certificates?: Array<{
     domain: string;
     issuer: string;
@@ -84,6 +97,7 @@ export interface ReportData {
     days_remaining: number | null;
     is_valid: boolean;
     last_scanned_at: string | null;
+    error_message?: string;
   }>;
 }
 

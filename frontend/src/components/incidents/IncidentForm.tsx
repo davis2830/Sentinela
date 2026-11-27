@@ -1,4 +1,5 @@
 import MemberPicker from '../users/MemberPicker';
+import { apiFailure } from '../../services/errors';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import {
   X,
   Loader2,
   AlertOctagon,
+  AlertTriangle,
   Flame,
   UserCheck,
   Server,
@@ -43,16 +45,6 @@ const TARGET_TYPES = [
   { value: 'other', label: 'Infraestructura General', icon: Server },
 ];
 
-const SUGGESTED_SERVICES = [
-  'Gateway Principal HTTP/S',
-  'Certificado Wildcard SSL',
-  'Resolución DNS Zona Primaria',
-  'Dominio Corporativo ICANN',
-  'API Gateway Transaccional',
-  'Cabeceras HSTS/CSP Producción',
-];
-
-
 export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFormProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -62,6 +54,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
   const [assignedTo, setAssignedTo] = useState<string>('');
   const [assignedTeam, setAssignedTeam] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Fetch squads/teams for team assignment dropdown
   const { data: teams = [] } = useQuery<Team[]>({
@@ -102,6 +95,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
     if (!title.trim()) return;
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await onSubmit({
         title: title.trim(),
@@ -113,6 +107,9 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
         assigned_team: assignedTeam || null,
       });
       onClose();
+    } catch (caughtError: unknown) {
+      const err = apiFailure(caughtError);
+      setSubmitError(err?.response?.data?.message || err?.message || 'Error al guardar el incidente.');
     } finally {
       setSubmitting(false);
     }
@@ -141,6 +138,12 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
+          {submitError && (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 flex items-center gap-2">
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           {/* Title */}
           <div>
             <label className="block text-xs font-semibold text-text-muted mb-1.5">
@@ -202,25 +205,11 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
             </label>
             <input
               type="text"
-              placeholder="ej. Servidor de Pagos (https://api.empresa.com)"
+              placeholder="ej. https://api.empresa.com o nombre del activo monitoreado"
               value={impactedService}
               onChange={(e) => setImpactedService(e.target.value)}
               className="w-full bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green font-sans"
             />
-            {/* Quick Suggestion Chips */}
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              <span className="text-xs text-text-dim py-0.5">Sugerencias:</span>
-              {SUGGESTED_SERVICES.map((sug) => (
-                <button
-                  key={sug}
-                  type="button"
-                  onClick={() => setImpactedService(sug)}
-                  className="text-xs px-2 py-0.5 rounded-full bg-bg-dark border border-border-base text-text-muted hover:text-accent-green hover:border-accent-green/40 transition-colors cursor-pointer"
-                >
-                  {sug}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Assignee & Team Selection */}

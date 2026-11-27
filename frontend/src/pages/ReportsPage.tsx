@@ -1,157 +1,179 @@
-import { useLinkedResource } from '../hooks/useLinkedResource';
-import { useUrlFilter } from '../hooks/useUrlFilter';
-import CompactModuleSummary from '../components/common/CompactModuleSummary';
-import AdminButton from '../components/common/AdminButton';
-import { useAuthStore } from '../store/authStore';
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../services/api';
-import type { ReportItem, CreateReportData } from '../types/reports';
-import EmptyState from '../components/common/EmptyState';
-import ConfirmDelete from '../components/common/ConfirmDelete';
+import { useLinkedResource } from "../hooks/useLinkedResource";
+import { useUrlFilter } from "../hooks/useUrlFilter";
+import CompactModuleSummary from "../components/common/CompactModuleSummary";
+import AdminButton from "../components/common/AdminButton";
+import { useAuthStore } from "../store/authStore";
+import React, { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "../services/api";
+import type { ReportItem, CreateReportData, ReportType } from "../types/reports";
+import EmptyState from "../components/common/EmptyState";
+import ConfirmDelete from "../components/common/ConfirmDelete";
+import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
+import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
-  NOCPageHeader,
-  NOCToolbar,
-  NOCBulkActionBar,
-} from '../components/common/noc';
-import { useAutoRefresh } from '../hooks/useAutoRefresh';
-import { usePersistentViewMode } from '../hooks/usePersistentViewMode';
+  usePersistentDensity,
+  usePersistentViewMode,
+} from "../hooks/usePersistentViewMode";
+import ReportTableView from "../components/reports/ReportTableView";
+import ReportCard from "../components/reports/ReportCard";
+import ReportDetailDrawer from "../components/reports/ReportDetailDrawer";
+import CreateReportModal from "../components/reports/CreateReportModal";
+import { FileText, Plus, Loader2, Trash2 } from "lucide-react";
 
-// Modular Report Components
-import ReportTableView from '../components/reports/ReportTableView';
-import ReportCard from '../components/reports/ReportCard';
-import ReportDetailDrawer from '../components/reports/ReportDetailDrawer';
-import CreateReportModal from '../components/reports/CreateReportModal';
-
-import {
-  FileText,
-  Plus,
-  Loader2,
-  Trash2,
-} from 'lucide-react';
+const REPORT_TYPES: { id: "all" | ReportType; label: string }[] = [
+  { id: "all", label: "Todos" },
+  { id: "sla", label: "Disponibilidad medida" },
+  { id: "availability", label: "Disponibilidad" },
+  { id: "incidents", label: "Incidentes" },
+  { id: "trends", label: "Tendencias" },
+  { id: "ssl", label: "SSL" },
+  { id: "summary", label: "Resumen Ejecutivo" },
+];
 
 export default function ReportsPage() {
-  const organizationId = useAuthStore(state => state.user?.organization?.id);
-
+  const organizationId = useAuthStore((state) => state.user?.organization?.id);
   const queryClient = useQueryClient();
 
-  // State
   const [selectedReport, setSelectedReport] = useState<ReportItem | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ReportItem | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [reportStatusFilter, setReportStatusFilter] = useUrlFilter('status', ['all','pending','generating','completed','failed'] as const);
-  const [typeFilter, setTypeFilter] = useUrlFilter('type', ["all","sla","availability","ssl","incidents","trends","summary"] as const);
-  const [viewMode, setViewMode] = usePersistentViewMode('reports', 'table');
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [reportStatusFilter, setReportStatusFilter] = useUrlFilter("status", [
+    "all",
+    "pending",
+    "generating",
+    "completed",
+    "failed",
+  ] as const);
+  const [typeFilter, setTypeFilter] = useUrlFilter("type", [
+    "all",
+    "sla",
+    "availability",
+    "ssl",
+    "incidents",
+    "trends",
+    "summary",
+  ] as const);
+  const [viewMode, setViewMode] = usePersistentViewMode("reports", "table");
+  const [density, setDensity] = usePersistentDensity("reports", "compact");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
-  // Shared area clock; only stored data is consulted.
   const autoRefresh = useAutoRefresh({
-    scopeKey: 'management', intervalSeconds: 30,
+    scopeKey: "management",
+    intervalSeconds: 30,
     initialEnabled: true,
   });
 
-  // Query Reports List
   const { data: reports, isLoading } = useQuery<ReportItem[]>({
-    queryKey: ['reports-list', organizationId],
+    queryKey: ["reports-list", organizationId],
     queryFn: async () => {
-      const response = await api.get('reports/');
+      const response = await api.get("reports/");
       return (response.data?.data || []) as ReportItem[];
     },
     refetchInterval: autoRefresh.refetchInterval,
   });
 
-  // Create Report Mutation
   const createMutation = useMutation({
     mutationFn: async (payload: CreateReportData) => {
-      const response = await api.post('reports/', payload);
+      const response = await api.post("reports/", payload);
       return response.data?.data as ReportItem;
     },
     onSuccess: (newReport) => {
-      queryClient.invalidateQueries({ queryKey: ['reports-list', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["reports-list", organizationId] });
       setShowCreateModal(false);
-      if (newReport) {
-        setSelectedReport(newReport);
-      }
+      if (newReport) setSelectedReport(newReport);
     },
   });
 
-  // Single Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`reports/${id}/`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reports-list', organizationId] });
-      if (selectedReport?.id === deleteTarget?.id) {
-        setSelectedReport(null);
-      }
+      queryClient.invalidateQueries({ queryKey: ["reports-list", organizationId] });
+      if (selectedReport?.id === deleteTarget?.id) setSelectedReport(null);
       setDeleteTarget(null);
     },
   });
 
-  // Bulk Delete Action (Atomic backend endpoint)
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (
-      !window.confirm(
-        `¿Deseas eliminar permanentemente los ${selectedIds.length} reportes seleccionados?`
-      )
-    ) {
-      return;
-    }
     setBulkDeleting(true);
     try {
-      await api.post('reports/bulk-action/', {
-        action: 'delete',
+      await api.post("reports/bulk-action/", {
+        action: "delete",
         report_ids: selectedIds,
       });
       setSelectedIds([]);
-      queryClient.invalidateQueries({ queryKey: ['reports-list', organizationId] });
+      setConfirmBulkDelete(false);
+      queryClient.invalidateQueries({ queryKey: ["reports-list", organizationId] });
     } catch (err) {
-      console.error('Error in bulk delete:', err);
+      console.error("Error in bulk delete:", err);
     } finally {
       setBulkDeleting(false);
     }
   };
 
-  // Export handlers
   const handleExportCSV = async (reportId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
       const response = await api.get(`reports/${reportId}/export/csv/`, {
-        responseType: 'blob',
+        responseType: "blob",
       });
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv;charset=utf-8;' }));
-      const link = document.createElement('a');
+      const url = window.URL.createObjectURL(
+        new Blob([response.data], { type: "text/csv;charset=utf-8;" })
+      );
+      const link = document.createElement("a");
       link.href = url;
-      link.setAttribute('download', `reporte_sla_${reportId.slice(0, 8)}.csv`);
+      link.setAttribute("download", `reporte_${reportId.slice(0, 8)}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Error al exportar CSV:', err);
+      console.error("Error al exportar CSV:", err);
     }
   };
 
   const handleExportPDF = async (reportId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     try {
-      // Authenticate through the API client; never put bearer credentials in URLs.
-      const response = await api.get(`reports/${reportId}/export/pdf/`, { responseType: 'blob' });
-      const url = URL.createObjectURL(new Blob([response.data], { type: 'text/html' }));
-      const link = document.createElement('a');
+      const response = await api.get(`reports/${reportId}/export/pdf/`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(new Blob([response.data], { type: "text/html" }));
+      const link = document.createElement("a");
       link.href = url;
       link.download = `reporte_${reportId.slice(0, 8)}.html`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Error al exportar informe HTML:', err);
+      console.error("Error al exportar informe HTML:", err);
     }
   };
 
-  // Selection handlers
+  const allReports = useMemo(() => reports || [], [reports]);
+
+  const filteredReports = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return allReports.filter((report) => {
+      if (
+        q &&
+        !report.title.toLowerCase().includes(q) &&
+        !report.report_type.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      if (typeFilter !== "all" && report.report_type !== typeFilter) return false;
+      if (reportStatusFilter !== "all" && report.status !== reportStatusFilter) return false;
+      return true;
+    });
+  }, [allReports, searchTerm, typeFilter, reportStatusFilter]);
+
   const handleToggleSelect = (report: ReportItem) => {
     setSelectedIds((prev) =>
       prev.includes(report.id) ? prev.filter((id) => id !== report.id) : [...prev, report.id]
@@ -159,38 +181,55 @@ export default function ReportsPage() {
   };
 
   const handleSelectAllToggle = () => {
-    if (!filteredReports || filteredReports.length === 0) return;
+    if (filteredReports.length === 0) return;
     if (selectedIds.length === filteredReports.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredReports.map((r: ReportItem) => r.id));
+      setSelectedIds(filteredReports.map((r) => r.id));
     }
   };
 
-  // KPI Calculations
-  const allReports = reports || [];
-  const totalCount = allReports.length;
+  const selectedIndex = selectedReport
+    ? filteredReports.findIndex((r) => r.id === selectedReport.id)
+    : -1;
+  const hasPrev = selectedIndex > 0;
+  const hasNext = selectedIndex >= 0 && selectedIndex < filteredReports.length - 1;
 
-
-  // Filtered & Searched Reports
-  const filteredReports = allReports.filter((report: ReportItem) => {
-    const matchesSearch =
-      report.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      report.report_type.toLowerCase().includes(searchTerm.toLowerCase());
-
-    if (!matchesSearch) return false;
-    if (typeFilter !== 'all' && report.report_type !== typeFilter) return false;
-    if (reportStatusFilter !== 'all' && report.status !== reportStatusFilter) return false;
-
-    return true;
-  });
+  const statusChips: ToolbarStatusChip[] = [
+    {
+      key: "completed",
+      label: "Completados",
+      count: allReports.filter((r) => r.status === "completed").length,
+      tone: "success",
+    },
+    {
+      key: "generating",
+      label: "Generando",
+      count: allReports.filter((r) => r.status === "generating").length,
+      tone: "warning",
+      hideWhenZero: true,
+    },
+    {
+      key: "pending",
+      label: "Pendientes",
+      count: allReports.filter((r) => r.status === "pending").length,
+      tone: "info",
+      hideWhenZero: true,
+    },
+    {
+      key: "failed",
+      label: "Fallidos",
+      count: allReports.filter((r) => r.status === "failed").length,
+      tone: "danger",
+    },
+  ];
 
   useLinkedResource(reports, selectedReport, setSelectedReport);
 
   return (
     <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
-      {/* 1. TOP HEADER (Standard NOC Header) */}
-      <NOCPageHeader queryKeys={["reports-list"]}
+      <NOCPageHeader
+        queryKeys={["reports-list"]}
         title="Reportes SLA & Métricas"
         badgeText="AUDITORÍA & SLA"
         description="Informes de disponibilidad basados en comprobaciones observadas. Exporta CSV o Informe imprimible (HTML); no equivalen a una certificación de SLA contractual."
@@ -201,74 +240,113 @@ export default function ReportsPage() {
           onToggle: autoRefresh.toggle,
         }}
         actions={
-          <AdminButton capability="reports.create"
+          <AdminButton
+            capability="reports.create"
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-2 bg-accent-green text-black font-semibold px-5 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
-            <Plus size={16} />
-            Nuevo Reporte
+            <Plus size={15} />
+            <span>Nuevo reporte</span>
           </AdminButton>
         }
       />
 
-      {/* 2. LIVE SLA & ERROR BUDGET TELEMETRY STRIP */}
-
-      {/* 3. NOC COMMAND CENTER: KPI STRIP */}
-      <CompactModuleSummary items={[{label:'Reportes',value:reports ? totalCount : null},{label:'Completados',value:reports ? allReports.filter(r=>r.status==='completed').length : null},{label:'Pendientes',value:reports ? allReports.filter(r=>r.status==='pending'||r.status==='generating').length : null},{label:'Fallidos',value:reports ? allReports.filter(r=>r.status==='failed').length : null}]} />
-      <div className="flex flex-wrap gap-2 text-xs" aria-label="Estado del reporte">
-        {(['all','pending','generating','completed','failed'] as const).map(status=><button key={status} type="button" aria-pressed={reportStatusFilter===status} onClick={()=>setReportStatusFilter(status)} className="px-3 py-1 rounded-lg border border-border-base">{({all:'Todos',pending:'Pendientes',generating:'Generando',completed:'Completados',failed:'Fallidos'})[status]}</button>)}
-      </div>
-
-      {/* 4. TOOLBAR: Omnibar Search + Category Chips + Grid/Table Switcher */}
-      <NOCToolbar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar informes por título o tipo..."
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        categoryLabel="Tipo:"
-        categories={[
-          { id: 'all', label: 'Todos' },
-          { id: 'sla', label: 'Disponibilidad medida' },
-          { id: 'availability', label: 'Disponibilidad' },
-          { id: 'incidents', label: 'Incidentes' },
-          { id: 'trends', label: 'Tendencias' },
-          { id: 'ssl', label: 'SSL' },
-          { id: 'summary', label: 'Resumen Ejecutivo' },
+      <CompactModuleSummary
+        items={[
+          { label: "Reportes", value: reports ? allReports.length : null },
+          {
+            label: "Completados",
+            value: reports ? allReports.filter((r) => r.status === "completed").length : null,
+          },
+          {
+            label: "Pendientes",
+            value: reports
+              ? allReports.filter((r) => r.status === "pending" || r.status === "generating").length
+              : null,
+          },
+          {
+            label: "Fallidos",
+            value: reports ? allReports.filter((r) => r.status === "failed").length : null,
+          },
         ]}
-        selectedCategory={typeFilter}
-        onCategoryChange={setTypeFilter}
       />
 
-      {/* 5. FLOATING BULK ACTIONS BAR */}
+      <ModuleToolbar
+        testId="reports-toolbar"
+        search={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Buscar informes por título o tipo..."
+        statusFilter={reportStatusFilter}
+        onStatusFilterChange={(val) =>
+          setReportStatusFilter(
+            val as "all" | "pending" | "generating" | "completed" | "failed"
+          )
+        }
+        statusChips={statusChips}
+        activeFiltersCount={typeFilter !== "all" ? 1 : 0}
+        onResetFilters={() => {
+          setTypeFilter("all");
+          setReportStatusFilter("all");
+        }}
+        filterContent={
+          <div>
+            <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono mb-1.5">
+              Tipo de informe
+            </span>
+            <div className="grid grid-cols-1 gap-1">
+              {REPORT_TYPES.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTypeFilter(opt.id)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                    typeFilter === opt.id
+                      ? "bg-accent-green/15 border-accent-green/40 text-accent-green font-semibold"
+                      : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+        density={density}
+        onDensityChange={setDensity}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
+
       <NOCBulkActionBar
         selectedCount={selectedIds.length}
         onClearSelection={() => setSelectedIds([])}
         itemLabel="reportes"
         actions={
-          <AdminButton capability="reports.delete"
+          <AdminButton
+            capability="reports.delete"
             type="button"
-            onClick={handleBulkDelete}
+            onClick={() => setConfirmBulkDelete(true)}
             disabled={bulkDeleting}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
           >
             <Trash2 size={13} />
-            {bulkDeleting ? 'Eliminando...' : 'Eliminar Seleccionados'}
+            {bulkDeleting ? "Eliminando..." : "Eliminar seleccionados"}
           </AdminButton>
         }
       />
 
-      {/* 6. MAIN CONTENT: DUAL VIEW (GRID OR TABLE) */}
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="animate-spin text-accent-green" size={32} />
         </div>
-      ) : filteredReports && filteredReports.length > 0 ? (
-        viewMode === 'table' ? (
+      ) : filteredReports.length > 0 ? (
+        viewMode === "table" ? (
           <ReportTableView
             reports={filteredReports}
             selectedIds={selectedIds}
+            selectedReportId={selectedReport?.id}
+            density={density}
             onToggleSelect={handleToggleSelect}
             onSelectAllToggle={handleSelectAllToggle}
             onSelectReport={(report) => setSelectedReport(report)}
@@ -293,47 +371,66 @@ export default function ReportsPage() {
           </div>
         )
       ) : (
-        <EmptyState capability="reports.create"
+        <EmptyState
+          capability="reports.create"
           icon={FileText}
           title="No se encontraron reportes"
           description={
-            searchTerm || typeFilter !== 'all'
-              ? 'No hay informes que coincidan con los criterios de búsqueda seleccionados.'
-              : 'Aún no se han generado informes ejecutivos en esta organización.'
+            searchTerm || typeFilter !== "all" || reportStatusFilter !== "all"
+              ? "No hay informes que coincidan con los filtros actuales."
+              : "Genera tu primer informe de disponibilidad medida, SSL, incidentes o tendencias."
           }
-          actionLabel="Generar Primer Reporte"
-          onAction={() => setShowCreateModal(true)}
+          actionLabel={
+            searchTerm || typeFilter !== "all" || reportStatusFilter !== "all"
+              ? "Limpiar filtros"
+              : "Generar reporte"
+          }
+          onAction={() => {
+            if (searchTerm || typeFilter !== "all" || reportStatusFilter !== "all") {
+              setSearchTerm("");
+              setTypeFilter("all");
+              setReportStatusFilter("all");
+            } else {
+              setShowCreateModal(true);
+            }
+          }}
         />
       )}
 
-      {/* 7. SLIDE-OVER DRAWER (AUDIT & DRILLDOWN) */}
       <ReportDetailDrawer
         report={selectedReport}
-        isOpen={selectedReport !== null}
+        isOpen={!!selectedReport}
         onClose={() => setSelectedReport(null)}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        onPrev={() => hasPrev && setSelectedReport(filteredReports[selectedIndex - 1])}
+        onNext={() => hasNext && setSelectedReport(filteredReports[selectedIndex + 1])}
         onExportCSV={handleExportCSV}
         onExportPDF={handleExportPDF}
       />
 
-      {/* 8. CREATE REPORT MODAL */}
       <CreateReportModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        onSubmit={(data) => createMutation.mutate(data)}
+        onSubmit={(payload) => createMutation.mutate(payload)}
         isSubmitting={createMutation.isPending}
       />
 
-      {/* 9. DELETE CONFIRMATION MODAL */}
-      {deleteTarget && (
-        <ConfirmDelete
-          isOpen={true}
-          title="Eliminar Reporte"
-          itemName={deleteTarget.title}
-          onConfirm={() => deleteMutation.mutate(deleteTarget.id)}
-          onClose={() => setDeleteTarget(null)}
-          isDeleting={deleteMutation.isPending}
-        />
-      )}
+      <ConfirmDelete
+        isOpen={!!deleteTarget}
+        itemName={deleteTarget?.title || "este reporte"}
+        isDeleting={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDelete
+        isOpen={confirmBulkDelete}
+        itemName={`${selectedIds.length} reportes seleccionados`}
+        isDeleting={bulkDeleting}
+        onConfirm={handleBulkDelete}
+        onClose={() => setConfirmBulkDelete(false)}
+      />
     </div>
   );
 }

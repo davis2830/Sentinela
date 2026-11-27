@@ -283,7 +283,7 @@ export function useIncidentsWorkspace() {
     },
   });
 
-  // Quick Assign Mutation
+  // Quick Assign Mutation (backend IncidentAssignSerializer expects user_id & team_id)
   const assignMutation = useMutation({
     mutationFn: async ({
       id,
@@ -295,8 +295,8 @@ export function useIncidentsWorkspace() {
       assigned_team?: string | null;
     }) => {
       const response = await api.post(`incidents/${id}/assign/`, {
-        assigned_to,
-        assigned_team,
+        user_id: assigned_to || null,
+        team_id: assigned_team || null,
       });
       return response.data?.data as Incident;
     },
@@ -336,21 +336,22 @@ export function useIncidentsWorkspace() {
     action: "resolve" | "mitigate" | "close" | "delete",
   ) => {
     if (selectedIds.length === 0) return;
-    if (action === "delete") {
-      if (
-        !window.confirm(
-          `¿Deseas eliminar permanentemente los ${selectedIds.length} incidentes seleccionados?`,
-        )
-      ) {
-        return;
-      }
-    }
     setBulkProcessing(true);
     try {
-      await api.post("incidents/bulk-action/", {
-        action,
-        incident_ids: selectedIds,
-      });
+      const statusMap: Record<"resolve" | "mitigate" | "close", IncidentStatus> = {
+        resolve: "resolved",
+        mitigate: "mitigated",
+        close: "closed",
+      };
+      const payload =
+        action === "delete"
+          ? { action: "delete", incident_ids: selectedIds }
+          : {
+              action: "status",
+              status: statusMap[action],
+              incident_ids: selectedIds,
+            };
+      await api.post("incidents/bulk-action/", payload);
       setSelectedIds([]);
       queryClient.invalidateQueries({
         queryKey: ["incidents-list", organizationId],
