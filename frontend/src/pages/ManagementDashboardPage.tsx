@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { ArrowRight, CalendarDays, AlertTriangle } from 'lucide-react';
+import { ArrowRight, CalendarDays, AlertTriangle, LayoutDashboard } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import CompactModuleSummary from '../components/common/CompactModuleSummary';
 import { NOCPageHeader } from '../components/common/noc';
+import { RelativeTime } from '../components/common/module';
 import { activeIncident, unresolvedAlert, recentFailure, managementPending, managementAgenda } from '../utils/managementModel';
 import type { Alert } from '../types/alerts';
 import type { Incident } from '../types/incidents';
@@ -54,7 +55,7 @@ export default function ManagementDashboardPage() {
     {label:'Reportes',path:'/reports?status=failed',text:reports.data && !reports.isError ? `${reports.data.filter(r=>recentFailure(r,now)).length} fallidos en 24 h` : 'No disponible'},
   ];
   return <div className="space-y-5 min-w-0" data-testid="management-dashboard">
-    <NOCPageHeader title="Resumen de gestión" description="Pendientes actuales, coordinación operativa y agenda de los próximos siete días." queryKeys={keys} autoRefresh={{enabled:autoRefresh.enabled,countdown:autoRefresh.countdown,onToggle:autoRefresh.toggle}} />
+    <NOCPageHeader title="Resumen de gestión" badgeText="CENTRO DE GESTIÓN" icon={<LayoutDashboard size={24} />} description="Pendientes actuales, coordinación operativa y agenda de los próximos siete días." queryKeys={keys} autoRefresh={{enabled:autoRefresh.enabled,countdown:autoRefresh.countdown,onToggle:autoRefresh.toggle}} />
     <CompactModuleSummary items={[
       {label:'Alertas sin resolver',value:unresolved?.length,onClick:()=>navigate('/alerts?status=unresolved')},
       {label:'Incidentes activos',value:active?.length,onClick:()=>navigate('/incidents?status=active')},
@@ -75,7 +76,7 @@ export default function ManagementDashboardPage() {
       </section>
       <section className="order-1 lg:order-2 lg:col-span-7 dashboard-panel" data-testid="management-pending">
         <h2 className="text-sm font-semibold mb-3">Pendientes <span className="text-text-muted">{loading ? '…' : pending.length}{partial ? ' disponibles' : ''}</span></h2>
-        {loading && !pending.length ? <div className="h-32 bg-bg-dark animate-pulse rounded-lg"/> : pending.length ? <div className="divide-y divide-border-base">{pending.slice(0,8).map(p=><Link key={p.key} to={p.path} className="flex items-center justify-between gap-3 py-3 hover:text-accent-green"><div className="min-w-0"><div className="flex items-center gap-2 text-sm font-medium"><span className={`h-2 w-2 rounded-full shrink-0 ${p.priority===0?'bg-accent-red':'bg-accent-yellow'}`}/><span className="truncate">{p.title}</span></div><p className="text-xs text-text-muted mt-1">{p.detail} · {new Date(p.at).toLocaleString()}</p></div><ArrowRight size={15} className="shrink-0"/></Link>)}</div> : <p className="text-sm text-text-muted py-4">{partial ? 'No hay pendientes en las fuentes disponibles.' : 'No hay pendientes actuales.'}</p>}
+        {loading && !pending.length ? <div className="h-32 bg-bg-dark animate-pulse rounded-lg"/> : pending.length ? <div className="divide-y divide-border-base">{pending.slice(0,8).map(p=><Link key={p.key} to={p.path} className="flex items-center justify-between gap-3 py-3 hover:text-accent-green"><div className="min-w-0"><div className="flex items-center gap-2 text-sm font-medium"><span className={`h-2 w-2 rounded-full shrink-0 ${p.priority===0?'bg-accent-red':'bg-accent-yellow'}`}/><span className="truncate">{p.title}</span></div><p className="text-xs text-text-muted mt-1">{p.detail} · <RelativeTime value={new Date(p.at).toISOString()} /></p></div><ArrowRight size={15} className="shrink-0"/></Link>)}</div> : <p className="text-sm text-text-muted py-4">{partial ? 'No hay pendientes en las fuentes disponibles.' : 'No hay pendientes actuales.'}</p>}
         {pending.length>8 && <p className="text-xs text-text-muted mt-2">Mostrando 8 de {pending.length}. Abre el módulo para ver todos.</p>}
       </section>
       <section className="order-4 lg:order-2 lg:col-span-5 dashboard-panel" data-testid="management-agenda">

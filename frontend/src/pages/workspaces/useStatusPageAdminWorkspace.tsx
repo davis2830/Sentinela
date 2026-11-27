@@ -1,5 +1,6 @@
 import { useAutoRefresh } from "../../hooks/useAutoRefresh";
 import { useAuthStore } from "../../store/authStore";
+import { fromDateTimeLocalValue, toDateTimeLocalValue } from "../../utils/dateTimeLocal";
 import React, { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../services/api";
@@ -395,12 +396,10 @@ export function useStatusPageAdminWorkspace() {
     setMaintTitle("");
     setMaintDesc("");
     setMaintStatus("scheduled");
-    const nowISO = new Date().toISOString().slice(0, 16);
-    const endISO = new Date(Date.now() + 3600000 * 2)
-      .toISOString()
-      .slice(0, 16);
-    setMaintStart(nowISO);
-    setMaintEnd(endISO);
+    const now = new Date();
+    const end = new Date(Date.now() + 3600000 * 2);
+    setMaintStart(toDateTimeLocalValue(now));
+    setMaintEnd(toDateTimeLocalValue(end));
     setInitialUpdate("Mantenimiento planificado registrado en la plataforma.");
     setShowMaintModal(true);
   };
@@ -410,8 +409,8 @@ export function useStatusPageAdminWorkspace() {
     setMaintTitle(m.title);
     setMaintDesc(m.description);
     setMaintStatus(m.status);
-    setMaintStart(new Date(m.start_time).toISOString().slice(0, 16));
-    setMaintEnd(new Date(m.end_time).toISOString().slice(0, 16));
+    setMaintStart(toDateTimeLocalValue(m.start_time));
+    setMaintEnd(toDateTimeLocalValue(m.end_time));
     setShowMaintModal(true);
   };
 
@@ -421,8 +420,8 @@ export function useStatusPageAdminWorkspace() {
       title: maintTitle.trim(),
       description: maintDesc.trim(),
       status: maintStatus,
-      start_time: new Date(maintStart).toISOString(),
-      end_time: new Date(maintEnd).toISOString(),
+      start_time: fromDateTimeLocalValue(maintStart),
+      end_time: fromDateTimeLocalValue(maintEnd),
       initial_update: initialUpdate.trim(),
     });
   };
@@ -446,15 +445,6 @@ export function useStatusPageAdminWorkspace() {
     action: "completed" | "cancelled" | "delete",
   ) => {
     if (selectedMaintIds.length === 0) return;
-    if (action === "delete") {
-      if (
-        !window.confirm(
-          `¿Deseas eliminar permanentemente los ${selectedMaintIds.length} mantenimientos seleccionados?`,
-        )
-      ) {
-        return;
-      }
-    }
     setBulkProcessing(true);
     try {
       await api.post("status-page/maintenances/bulk-action/", {
@@ -473,11 +463,27 @@ export function useStatusPageAdminWorkspace() {
     }
   };
 
-  const handleExportSubscribersCSV = () => {
-    const url = `${api.defaults.baseURL}status-page/subscribers/export/${
-      activePageId ? `?page_id=${activePageId}` : ""
-    }`;
-    window.open(url, "_blank");
+  const handleExportSubscribersCSV = async () => {
+    try {
+      const response = await api.get("status-page/subscribers/export/", {
+        params: activePageId ? { page_id: activePageId } : {},
+        responseType: "blob",
+      });
+      const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute(
+        "download",
+        `sentinel_suscriptores_${activePage?.slug || "status"}_${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Error al exportar suscriptores:", err);
+    }
   };
 
   const publicUrl = `/status/${activePage?.slug || slug || "demo"}`;

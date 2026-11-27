@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useStatusPageAdminWorkspace } from './workspaces/useStatusPageAdminWorkspace';
 import CompactModuleSummary from '../components/common/CompactModuleSummary';
 import AdminButton from '../components/common/AdminButton';
@@ -40,6 +42,7 @@ import {
 } from 'lucide-react';
 
 export default function StatusPageAdmin() {
+ const [confirmBulkMaintDelete, setConfirmBulkMaintDelete] = useState(false);
  const {autoRefresh, activeTab, setActiveTab, companyName, setCompanyName, slug, setSlug, description, setDescription, logoUrl, setLogoUrl, websiteUrl, setWebsiteUrl, supportEmail, setSupportEmail, isPublic, setIsPublic, showUptimePct, setShowUptimePct, showLatency24h, setShowLatency24h, customAnnouncement, setCustomAnnouncement, announcementType, setAnnouncementType, announcementActive, setAnnouncementActive, showComponentPicker, setShowComponentPicker, showMaintModal, setShowMaintModal, editingMaint, maintTitle, setMaintTitle, maintDesc, setMaintDesc, maintStart, setMaintStart, maintEnd, setMaintEnd, initialUpdate, setInitialUpdate, selectedMaintIds, setSelectedMaintIds, bulkProcessing, updatingMaint, setUpdatingMaint, pages, isLoadingPages, isPagesError, activePageId, showCreatePageModal, setShowCreatePageModal, showDirectoryModal, setShowDirectoryModal, pageToDelete, setPageToDelete, handleSelectPage, activePage, deleteTarget, setDeleteTarget, subscriberToDelete, setSubscriberToDelete, config, stats, availableTargets, maintenances, subscribers, saveConfigMutation, createPageMutation, setDefaultPageMutation, deletePageMutation, saveMaintMutation, deleteMaintMutation, postUpdateMutation, deleteSubscriberMutation, handleSaveBranding, handleSaveAnnouncement, handleSaveComponentSettings, handleOpenCreateMaint, handleOpenEditMaint, handleSaveMaint, handleToggleSelectMaint, handleSelectAllMaint, handleBulkMaintAction, handleExportSubscribersCSV, publicUrl} = useStatusPageAdminWorkspace();
 
 
@@ -475,13 +478,13 @@ export default function StatusPageAdmin() {
             </div>
 
             <div className="flex items-center gap-2">
-              <a
-                href="/maintenance"
+              <Link
+                to="/maintenance"
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-bg-card border border-border-base text-text-muted hover:text-text-main hover:bg-bg-card-hover font-semibold rounded-full text-xs transition-all cursor-pointer"
               >
                 <Wrench size={14} className="text-accent-blue" />
                 <span>Gestión de Mantenimientos</span>
-              </a>
+              </Link>
               <AdminButton capability="status_page.create"
                 type="button"
                 onClick={handleOpenCreateMaint}
@@ -506,13 +509,13 @@ export default function StatusPageAdmin() {
                 </span>
               </div>
             </div>
-            <a
-              href="/maintenance"
+            <Link
+              to="/maintenance"
               className="px-3 py-1.5 rounded-full bg-accent-blue/20 hover:bg-accent-blue/30 text-accent-blue border border-accent-blue/40 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
               <span>Abrir en /maintenance</span>
               <ExternalLink size={12} />
-            </a>
+            </Link>
           </div>
 
           {/* Maintenance Table View */}
@@ -551,7 +554,7 @@ export default function StatusPageAdmin() {
                 </AdminButton>
                 <AdminButton capability="status_page.delete"
                   type="button"
-                  onClick={() => handleBulkMaintAction('delete')}
+                  onClick={() => setConfirmBulkMaintDelete(true)}
                   disabled={bulkProcessing}
                   className="px-3.5 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
                 >
@@ -752,12 +755,13 @@ export default function StatusPageAdmin() {
                 <Calendar size={18} className="text-amber-400" />
                 {editingMaint ? 'Editar Mantenimiento' : 'Programar Nueva Ventana de Mantenimiento'}
               </h3>
-              <AdminButton capability="status_page.read"
+              <button
+                type="button"
                 onClick={() => setShowMaintModal(false)}
                 className="text-text-muted hover:text-text-main p-1.5 rounded-full hover:bg-bg-dark transition-colors cursor-pointer"
               >
                 <X size={18} />
-              </AdminButton>
+              </button>
             </div>
 
             <form onSubmit={handleSaveMaint} className="space-y-4 text-xs">
@@ -832,13 +836,13 @@ export default function StatusPageAdmin() {
               )}
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border-base/60">
-                <AdminButton capability="status_page.read"
+                <button
                   type="button"
                   onClick={() => setShowMaintModal(false)}
                   className="px-4 py-2 border border-border-base rounded-full text-xs text-text-muted hover:text-text-main hover:bg-bg-dark transition-colors cursor-pointer"
                 >
                   Cancelar
-                </AdminButton>
+                </button>
                 <AdminButton capability={editingMaint ? "status_page.update" : "status_page.create"}
                   type="submit"
                   disabled={saveMaintMutation.isPending}
@@ -920,6 +924,18 @@ export default function StatusPageAdmin() {
         isDeleting={deletePageMutation.isPending}
         onConfirm={() => pageToDelete && deletePageMutation.mutate(pageToDelete)}
         onClose={() => setPageToDelete(null)}
+      />
+
+      {/* Bulk Delete Maintenances Confirmation */}
+      <ConfirmDelete
+        isOpen={confirmBulkMaintDelete}
+        itemName={`${selectedMaintIds.length} mantenimientos seleccionados`}
+        isDeleting={bulkProcessing}
+        onConfirm={async () => {
+          await handleBulkMaintAction('delete');
+          setConfirmBulkMaintDelete(false);
+        }}
+        onClose={() => setConfirmBulkMaintDelete(false)}
       />
     </div>
   );

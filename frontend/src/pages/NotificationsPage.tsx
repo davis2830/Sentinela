@@ -1,31 +1,37 @@
-import { apiFailure } from '../services/errors';
-import { useUrlFilter } from '../hooks/useUrlFilter';
-import CompactModuleSummary from '../components/common/CompactModuleSummary';
-import AdminButton from '../components/common/AdminButton';
-import { useAuthStore } from '../store/authStore';
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../services/api';
+import { apiFailure } from "../services/errors";
+import { useUrlFilter } from "../hooks/useUrlFilter";
+import CompactModuleSummary from "../components/common/CompactModuleSummary";
+import AdminButton from "../components/common/AdminButton";
+import EmptyState from "../components/common/EmptyState";
+import { useAuthStore } from "../store/authStore";
+import React, { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "../services/api";
 import type {
   NotificationChannel,
   NotificationItem,
   NotificationStats,
   CreateChannelData,
   ChannelType,
-} from '../types/notifications';
-import ChannelForm from '../components/notifications/ChannelForm';
-import ChannelTableView from '../components/notifications/ChannelTableView';
-import ChannelDetailDrawer from '../components/notifications/ChannelDetailDrawer';
-import ConfirmDelete from '../components/common/ConfirmDelete';
-import StatusBadge from '../components/common/StatusBadge';
+} from "../types/notifications";
+import ChannelForm from "../components/notifications/ChannelForm";
+import ChannelTableView from "../components/notifications/ChannelTableView";
+import ChannelDetailDrawer from "../components/notifications/ChannelDetailDrawer";
+import ConfirmDelete from "../components/common/ConfirmDelete";
+import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
-  NOCPageHeader,
-  NOCToolbar,
-  NOCBulkActionBar,
-} from '../components/common/noc';
-import type { NOCStatusPill } from '../components/common/noc/NOCToolbar';
-import { useAutoRefresh } from '../hooks/useAutoRefresh';
-import { usePersistentViewMode } from '../hooks/usePersistentViewMode';
+  ModuleToolbar,
+  RelativeTime,
+  StatusPill,
+  TABLE_HEAD_CELL,
+  TABLE_HEAD_ROW,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import {
+  usePersistentDensity,
+  usePersistentViewMode,
+} from "../hooks/usePersistentViewMode";
 import {
   Send,
   Plus,
@@ -38,18 +44,16 @@ import {
   Bell,
   Radio,
   Webhook as WebhookIcon,
-  Download,
   Power,
-  SlidersHorizontal,
   Pencil,
   Copy,
   Check,
   FileCode2,
   Moon,
   Gauge,
-} from 'lucide-react';
+} from "lucide-react";
 
-const TYPE_ICONS: Record<ChannelType, import('lucide-react').LucideIcon> = {
+const TYPE_ICONS: Record<ChannelType, import("lucide-react").LucideIcon> = {
   telegram: Send,
   slack: MessageSquare,
   teams: Bell,
@@ -58,202 +62,197 @@ const TYPE_ICONS: Record<ChannelType, import('lucide-react').LucideIcon> = {
   webhook: WebhookIcon,
 };
 
-const TYPE_COLORS: Record<ChannelType, { bg: string; text: string; border: string }> = {
-  telegram: { bg: 'bg-accent-blue/10', text: 'text-accent-blue', border: 'border-accent-blue/30' },
-  slack: { bg: 'bg-accent-purple/10', text: 'text-accent-purple', border: 'border-accent-purple/30' },
-  teams: { bg: 'bg-accent-blue/10', text: 'text-accent-blue', border: 'border-accent-blue/30' },
-  discord: { bg: 'bg-accent-purple/10', text: 'text-accent-purple', border: 'border-accent-purple/30' },
-  email: { bg: 'bg-accent-yellow/10', text: 'text-accent-yellow', border: 'border-accent-yellow/30' },
-  webhook: { bg: 'bg-accent-green/10', text: 'text-accent-green', border: 'border-accent-green/30' },
-};
+const CHANNEL_TYPE_FILTERS: { id: "all" | ChannelType; label: string }[] = [
+  { id: "all", label: "Todos los tipos" },
+  { id: "telegram", label: "Telegram" },
+  { id: "slack", label: "Slack" },
+  { id: "teams", label: "Microsoft Teams" },
+  { id: "discord", label: "Discord" },
+  { id: "email", label: "Correo SMTP" },
+  { id: "webhook", label: "Webhook HTTP" },
+];
 
 export default function NotificationsPage() {
-  const organizationId = useAuthStore(state => state.user?.organization?.id);
-
+  const organizationId = useAuthStore((state) => state.user?.organization?.id);
   const queryClient = useQueryClient();
 
-  // View mode and search state
-  const [viewMode, setViewMode] = usePersistentViewMode('notifications_channels_view', 'table');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useUrlFilter('type', ["all","active","inactive","email","slack","teams","discord","telegram","webhook"] as const);
+  const [viewMode, setViewMode] = usePersistentViewMode("notifications_channels_view", "table");
+  const [density, setDensity] = usePersistentDensity("notifications", "compact");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useUrlFilter("type", [
+    "all",
+    "active",
+    "inactive",
+    "email",
+    "slack",
+    "teams",
+    "discord",
+    "telegram",
+    "webhook",
+  ] as const);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  // Modals & Drawers
   const [showForm, setShowForm] = useState(false);
   const [editingChannel, setEditingChannel] = useState<NotificationChannel | null>(null);
   const [inspectingChannel, setInspectingChannel] = useState<NotificationChannel | null>(null);
   const [deleteChannel, setDeleteChannel] = useState<NotificationChannel | null>(null);
-
-  // Actions in progress
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [logStatusFilter, setLogStatusFilter] = useUrlFilter('status', ["all","sent","failed"] as const);
+  const [logStatusFilter, setLogStatusFilter] = useUrlFilter("status", [
+    "all",
+    "sent",
+    "failed",
+  ] as const);
 
-  // Shared Management clock; no independent notification timer.
   const autoRefresh = useAutoRefresh({
-    scopeKey: 'management', intervalSeconds: 30,
+    scopeKey: "management",
+    intervalSeconds: 30,
     initialEnabled: true,
   });
 
-  // 1. Stats Query
   const { data: stats } = useQuery<NotificationStats>({
-    queryKey: ['notification-stats', organizationId],
+    queryKey: ["notification-stats", organizationId],
     queryFn: async () => {
-      const response = await api.get('notifications/stats/');
+      const response = await api.get("notifications/stats/");
       return response.data?.data as NotificationStats;
     },
     refetchInterval: autoRefresh.refetchInterval,
   });
 
-  // 2. Channels Query
-  const {
-    data: channels = [],
-    isLoading: isLoadingChannels,
-  } = useQuery<NotificationChannel[]>({
-    queryKey: ['notification-channels', organizationId],
+  const { data: channels = [], isLoading: isLoadingChannels } = useQuery<NotificationChannel[]>({
+    queryKey: ["notification-channels", organizationId],
     queryFn: async () => {
-      const response = await api.get('notifications/channels/');
+      const response = await api.get("notifications/channels/");
       return (response.data?.data || []) as NotificationChannel[];
     },
     refetchInterval: autoRefresh.refetchInterval,
   });
 
-  // 3. Delivery Logs Query
-  const {
-    data: deliveryLogs = [],
-    isLoading: isLoadingLogs,
-  } = useQuery<NotificationItem[]>({
-    queryKey: ['notification-logs', organizationId],
+  const { data: deliveryLogs = [], isLoading: isLoadingLogs } = useQuery<NotificationItem[]>({
+    queryKey: ["notification-logs", organizationId],
     queryFn: async () => {
-      const response = await api.get('notifications/');
+      const response = await api.get("notifications/");
       return (response.data?.data || []) as NotificationItem[];
     },
     refetchInterval: autoRefresh.refetchInterval,
   });
 
-  // Create / Update Mutation
   const saveMutation = useMutation({
     mutationFn: async (data: CreateChannelData) => {
       if (editingChannel) {
         await api.patch(`notifications/channels/${editingChannel.id}/`, data);
       } else {
-        await api.post('notifications/channels/', data);
+        await api.post("notifications/channels/", data);
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notification-channels', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-channels", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
       setShowForm(false);
       setEditingChannel(null);
     },
   });
 
-  // Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`notifications/channels/${id}/`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notification-channels', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
-      setDeleteChannel(null);
+      queryClient.invalidateQueries({ queryKey: ["notification-channels", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
+      if (inspectingChannel?.id === deleteChannel?.id) setInspectingChannel(null);
       setSelectedIds((prev) => prev.filter((item) => item !== deleteChannel?.id));
+      setDeleteChannel(null);
     },
   });
 
-  // Toggle Enable / Pause
   const handleToggleEnable = async (channel: NotificationChannel) => {
     try {
       await api.patch(`notifications/channels/${channel.id}/`, {
         enabled: !channel.enabled,
       });
-      queryClient.invalidateQueries({ queryKey: ['notification-channels', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-channels", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
     } catch (caughtError: unknown) {
- const err = apiFailure(caughtError);
-      console.error('Error toggling channel enabled state', err);
+      console.error("Error toggling channel enabled state", apiFailure(caughtError));
     }
   };
 
-  // Test Notification Action
   const handleTestChannel = async (channel: NotificationChannel) => {
     setTestingChannelId(channel.id);
     try {
       await api.post(`notifications/channels/${channel.id}/test/`);
-      queryClient.invalidateQueries({ queryKey: ['notification-logs', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-logs", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
     } catch (caughtError: unknown) {
- const err = apiFailure(caughtError);
-      console.error('Error sending test notification', err);
+      console.error("Error sending test notification", apiFailure(caughtError));
     } finally {
       setTestingChannelId(null);
     }
   };
 
-  // Retry Failed Notification
   const handleRetryNotification = async (notificationId: string) => {
     setRetryingLogId(notificationId);
     try {
       await api.post(`notifications/${notificationId}/retry/`);
-      queryClient.invalidateQueries({ queryKey: ['notification-logs', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-logs", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
     } catch (caughtError: unknown) {
- const err = apiFailure(caughtError);
-      console.error('Error retrying notification', err);
+      console.error("Error retrying notification", apiFailure(caughtError));
     } finally {
       setRetryingLogId(null);
     }
   };
 
-  // Bulk Actions
-  const handleBulkAction = async (action: 'enable' | 'disable' | 'test' | 'delete') => {
+  const handleBulkAction = async (action: "enable" | "disable" | "test" | "delete") => {
     if (selectedIds.length === 0) return;
     try {
-      await api.post('notifications/channels/bulk-action/', {
+      await api.post("notifications/channels/bulk-action/", {
         action,
         channel_ids: selectedIds,
       });
-      queryClient.invalidateQueries({ queryKey: ['notification-channels', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-logs', organizationId] });
-      queryClient.invalidateQueries({ queryKey: ['notification-stats', organizationId] });
-      if (action === 'delete') {
+      queryClient.invalidateQueries({ queryKey: ["notification-channels", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-logs", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["notification-stats", organizationId] });
+      if (action === "delete") {
         setSelectedIds([]);
+        setConfirmBulkDelete(false);
       }
     } catch (caughtError: unknown) {
- const err = apiFailure(caughtError);
-      console.error('Error executing bulk action', err);
+      console.error("Error executing bulk action", apiFailure(caughtError));
     }
   };
 
-  // Export CSV
   const handleExportCSV = async () => {
     try {
-      const response = await api.get('notifications/export-csv/', { responseType: 'blob' });
-      const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+      const response = await api.get("notifications/export-csv/", { responseType: "blob" });
+      const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
       const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
-      link.setAttribute('download', `sentinel_notificaciones_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute(
+        "download",
+        `sentinel_notificaciones_${new Date().toISOString().slice(0, 10)}.csv`
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
     } catch (caughtError: unknown) {
- const err = apiFailure(caughtError);
-      console.error('Error exporting CSV', err);
+      console.error("Error exporting CSV", apiFailure(caughtError));
     }
   };
 
-  // Copy helper
   const handleCopyEndpoint = (channel: NotificationChannel, e: React.MouseEvent) => {
     e.stopPropagation();
     let text: string;
-    if (channel.channel_type === 'telegram') text = channel.config?.chat_id || '';
-    else if (channel.channel_type === 'email') {
+    if (channel.channel_type === "telegram") text = channel.config?.chat_id || "";
+    else if (channel.channel_type === "email") {
       text = Array.isArray(channel.config?.recipients)
-        ? channel.config.recipients.join(', ')
-        : (channel.config?.recipients || '');
-    } else text = channel.config?.webhook_url || '';
+        ? channel.config.recipients.join(", ")
+        : channel.config?.recipients || "";
+    } else text = channel.config?.webhook_url || "";
 
     if (text) {
       navigator.clipboard.writeText(text);
@@ -262,139 +261,182 @@ export default function NotificationsPage() {
     }
   };
 
-  // Filter channels logic
-  const filteredChannels = channels.filter((ch) => {
-    const matchesSearch =
-      ch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ch.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ch.channel_type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      JSON.stringify(ch.config || {}).toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredChannels = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return channels.filter((ch) => {
+      if (
+        q &&
+        !ch.name.toLowerCase().includes(q) &&
+        !(ch.description || "").toLowerCase().includes(q) &&
+        !ch.channel_type.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      if (filterType === "all") return true;
+      if (filterType === "active") return ch.enabled;
+      if (filterType === "inactive") return !ch.enabled;
+      return ch.channel_type === filterType;
+    });
+  }, [channels, searchTerm, filterType]);
 
-    if (!matchesSearch) return false;
+  const filteredLogs = useMemo(() => {
+    return deliveryLogs.filter((log) =>
+      logStatusFilter === "all" ? true : log.status === logStatusFilter
+    );
+  }, [deliveryLogs, logStatusFilter]);
 
-    if (filterType === 'all') return true;
-    if (filterType === 'active') return ch.enabled;
-    if (filterType === 'inactive') return !ch.enabled;
-    return ch.channel_type === filterType;
-  });
-
-  // Filter logs logic
-  const filteredLogs = deliveryLogs.filter((log) => {
-    if (logStatusFilter === 'all') return true;
-    return log.status === logStatusFilter;
-  });
-
-  // Multi-select handlers
   const handleToggleSelect = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.length === filteredChannels.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(filteredChannels.map((c) => c.id));
-    }
+    if (selectedIds.length === filteredChannels.length) setSelectedIds([]);
+    else setSelectedIds(filteredChannels.map((c) => c.id));
   };
 
-  // Status pills for NOCToolbar
-  const statusPills: NOCStatusPill[] = [
-    { id: 'all', label: 'Todos', count: channels.length, variant: 'all' },
-    { id: 'active', label: 'Activos', count: channels.filter((c) => c.enabled).length, variant: 'success' },
-    { id: 'inactive', label: 'Pausados', count: channels.filter((c) => !c.enabled).length, variant: 'neutral' },
-    { id: 'telegram', label: 'Telegram', count: channels.filter((c) => c.channel_type === 'telegram').length, variant: 'info' },
-    { id: 'slack', label: 'Slack', count: channels.filter((c) => c.channel_type === 'slack').length, variant: 'info' },
-    { id: 'teams', label: 'Teams', count: channels.filter((c) => c.channel_type === 'teams').length, variant: 'info' },
-    { id: 'discord', label: 'Discord', count: channels.filter((c) => c.channel_type === 'discord').length, variant: 'info' },
-    { id: 'email', label: 'Email', count: channels.filter((c) => c.channel_type === 'email').length, variant: 'warning' },
-    { id: 'webhook', label: 'Webhooks', count: channels.filter((c) => c.channel_type === 'webhook').length, variant: 'neutral' },
+  const inspectingIndex = inspectingChannel
+    ? filteredChannels.findIndex((c) => c.id === inspectingChannel.id)
+    : -1;
+  const hasPrev = inspectingIndex > 0;
+  const hasNext = inspectingIndex >= 0 && inspectingIndex < filteredChannels.length - 1;
+
+  const statusChips: ToolbarStatusChip[] = [
+    {
+      key: "active",
+      label: "Activos",
+      count: channels.filter((c) => c.enabled).length,
+      tone: "success",
+    },
+    {
+      key: "inactive",
+      label: "Pausados",
+      count: channels.filter((c) => !c.enabled).length,
+      tone: "neutral",
+    },
   ];
 
-  return (
-    <div className="compact-workspace space-y-6 pb-24">
-      {/* 1. Header Toolbar */}
-      <NOCPageHeader queryKeys={["notification-channels","notification-stats","notification-logs"]}
-        badgeText="Canales de Notificación"
-        title="Canales de Notificación & Enrutamiento"
-        description="Configuración multicanal (Telegram, Slack, Teams, Discord, Email, Webhooks) con telemetría de latencia en tiempo real"
-        icon={<Send size={24} />}
-        actions={
-          <div className="flex items-center gap-2.5">
+  const isTypeSubfilter = !["all", "active", "inactive"].includes(filterType);
 
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-bg-card border border-border-base rounded-full text-xs font-semibold text-text-muted hover:text-text-main hover:bg-bg-dark transition-all shadow-sm"
-              title="Exportar auditoría de envíos a CSV"
-            >
-              <Download size={14} />
-              <span>Exportar CSV</span>
-            </button>
-            <AdminButton capability="notifications.update"
-              type="button"
-              onClick={() => {
-                setEditingChannel(null);
-                setShowForm(true);
-              }}
-              className="flex items-center gap-2 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-opacity shadow-md"
-            >
-              <Plus size={15} />
-              <span>Nuevo Canal</span>
-            </AdminButton>
-          </div>
-        }
+  return (
+    <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
+      <NOCPageHeader
+        queryKeys={["notification-stats", "notification-channels", "notification-logs"]}
+        title="Notificaciones & Canales"
+        badgeText="ENRUTAMIENTO MULTICANAL"
+        description="Configura integraciones (Telegram, Slack, Teams, Discord, SMTP, Webhook) con severidad mínima, horario de silencio y límites por hora."
+        icon={<Send size={26} />}
         autoRefresh={{
           enabled: autoRefresh.enabled,
           countdown: autoRefresh.countdown,
           onToggle: autoRefresh.toggle,
         }}
-      />
-
-      {/* 2. Top-level KPI Cards */}
-      <CompactModuleSummary items={[{label:'Canales',value:stats?.total_channels ?? null},{label:'Activos',value:stats?.enabled_channels ?? null},{label:'Entregadas',value:stats?.total_sent ?? null},{label:'Fallidas',value:stats?.total_failed ?? null}]} />
-
-      {/* 3. NOC Toolbar */}
-      <NOCToolbar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar por canal, tipo, chat ID, URL o destinatario..."
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        statusPills={statusPills}
-        selectedStatus={filterType}
-        onStatusChange={setFilterType}
-      />
-
-      {/* 4. Channels Content View: Grid or Compact Table */}
-      {isLoadingChannels ? (
-        <div className="flex items-center justify-center py-20 bg-bg-card rounded-2xl border border-border-base">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
-      ) : filteredChannels.length === 0 ? (
-        <div className="bg-bg-card border border-border-base rounded-2xl p-12 text-center shadow-lg">
-          <Send className="mx-auto text-text-dim mb-3" size={40} />
-          <h3 className="text-sm font-bold text-text-main mb-1">No se encontraron canales de notificación</h3>
-          <p className="text-text-muted text-xs font-sans max-w-sm mx-auto mb-4">
-            {searchTerm
-              ? 'No hay integraciones que coincidan con los términos de búsqueda.'
-              : 'Configura canales como Telegram, Slack, Teams o Email para recibir alertas instantáneas.'}
-          </p>
-          <AdminButton capability="notifications.update"
+        actions={
+          <AdminButton
+            capability="notifications.create"
             type="button"
             onClick={() => {
               setEditingChannel(null);
               setShowForm(true);
             }}
-            className="inline-flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-opacity"
+            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
-            <Plus size={14} />
-            <span>Crear Primer Canal</span>
+            <Plus size={15} />
+            <span>Nuevo canal</span>
           </AdminButton>
+        }
+      />
+
+      <CompactModuleSummary
+        items={[
+          { label: "Canales", value: stats?.total_channels ?? channels.length },
+          { label: "Activos", value: stats?.enabled_channels ?? channels.filter((c) => c.enabled).length },
+          { label: "Enviadas", value: stats?.total_sent ?? null },
+          { label: "Fallidas", value: stats?.total_failed ?? null },
+        ]}
+      />
+
+      <ModuleToolbar
+        testId="notifications-toolbar"
+        search={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Buscar canales por nombre, descripción o tipo..."
+        statusFilter={isTypeSubfilter ? "all" : filterType}
+        onStatusFilterChange={(val) =>
+          setFilterType(val as typeof filterType)
+        }
+        statusChips={statusChips}
+        activeFiltersCount={isTypeSubfilter ? 1 : 0}
+        onResetFilters={() => setFilterType("all")}
+        filterContent={
+          <div>
+            <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono mb-1.5">
+              Tipo de integración
+            </span>
+            <div className="grid grid-cols-1 gap-1">
+              {CHANNEL_TYPE_FILTERS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFilterType(opt.id)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                    filterType === opt.id
+                      ? "bg-accent-green/15 border-accent-green/40 text-accent-green font-semibold"
+                      : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+        density={density}
+        onDensityChange={setDensity}
+        onExportCSV={handleExportCSV}
+        canExport={deliveryLogs.length > 0}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
+
+      {isLoadingChannels ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="animate-spin text-accent-green" size={32} />
         </div>
-      ) : viewMode === 'table' ? (
+      ) : filteredChannels.length === 0 ? (
+        <EmptyState
+          capability="notifications.create"
+          icon={Send}
+          title={
+            searchTerm || filterType !== "all"
+              ? "No se encontraron canales con estos filtros"
+              : "No hay canales de notificación configurados"
+          }
+          description={
+            searchTerm || filterType !== "all"
+              ? "Prueba otra búsqueda o restablece los filtros."
+              : "Agrega un canal de Telegram, Slack, Teams, Discord, Correo o Webhook para recibir alertas."
+          }
+          actionLabel={
+            searchTerm || filterType !== "all" ? "Limpiar filtros" : "Nuevo canal"
+          }
+          onAction={() => {
+            if (searchTerm || filterType !== "all") {
+              setSearchTerm("");
+              setFilterType("all");
+            } else {
+              setEditingChannel(null);
+              setShowForm(true);
+            }
+          }}
+        />
+      ) : viewMode === "table" ? (
         <ChannelTableView
           channels={filteredChannels}
           selectedIds={selectedIds}
+          selectedChannelId={inspectingChannel?.id}
+          density={density}
           onToggleSelect={handleToggleSelect}
           onSelectAll={handleSelectAll}
           onOpenEdit={(c) => {
@@ -408,192 +450,99 @@ export default function NotificationsPage() {
           testingChannelId={testingChannelId}
         />
       ) : (
-        /* Grid View */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredChannels.map((channel) => {
             const Icon = TYPE_ICONS[channel.channel_type] || WebhookIcon;
-            const typeColor = TYPE_COLORS[channel.channel_type] || TYPE_COLORS.webhook;
             const isTesting = testingChannelId === channel.id;
-            const isSelected = selectedIds.includes(channel.id);
-
-            let endpointPreview: string;
-            if (channel.channel_type === 'telegram') {
-              endpointPreview = `Chat ID: ${channel.config?.chat_id || 'N/A'}`;
-            } else if (channel.channel_type === 'email') {
-              const rec = Array.isArray(channel.config?.recipients)
-                ? channel.config.recipients.join(', ')
-                : (channel.config?.recipients || 'N/A');
-              endpointPreview = rec;
-            } else {
-              endpointPreview = channel.config?.webhook_url || 'URL no configurada';
-            }
-
             return (
               <div
                 key={channel.id}
                 onClick={() => setInspectingChannel(channel)}
-                className={`bg-bg-card border rounded-2xl p-5 hover:border-accent-green/50 transition-all flex flex-col justify-between shadow-lg cursor-pointer group ${
-                  isSelected ? 'border-accent-green bg-accent-green/5' : 'border-border-base'
-                }`}
+                className="bg-bg-card border border-border-base hover:border-border-accent rounded-2xl p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all"
               >
-                <div>
-                  {/* Card Top: Checkbox, Icon, Name, Enabled Badge */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <div
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleSelect(channel.id);
-                        }}
-                        className="cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleSelect(channel.id)}
-                          className="rounded accent-accent-green cursor-pointer"
-                        />
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-accent-green/10 border border-accent-green/25 text-accent-green flex items-center justify-center shrink-0">
+                        <Icon size={17} />
                       </div>
-                      <div
-                        className={`w-10 h-10 rounded-xl ${typeColor.bg} border ${typeColor.border} flex items-center justify-center shrink-0 ${typeColor.text}`}
-                      >
-                        <Icon size={19} />
-                      </div>
-                      <div className="overflow-hidden">
-                        <h3 className="font-bold text-text-main truncate text-sm group-hover:text-accent-green transition-colors">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-text-main truncate">
                           {channel.name}
                         </h3>
-                        <p className="text-xs font-mono text-text-dim capitalize">
+                        <span className="text-[11px] font-mono text-text-dim capitalize">
                           {channel.channel_type}
-                        </p>
+                        </span>
                       </div>
                     </div>
-
-                    <AdminButton capability="notifications.update"
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleEnable(channel);
-                      }}
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-all ${
-                        channel.enabled
-                          ? 'bg-accent-green/10 text-accent-green border-accent-green/30 hover:bg-accent-green/20'
-                          : 'bg-bg-dark text-text-dim border-border-base hover:text-text-main'
-                      }`}
-                      title={channel.enabled ? 'Click para pausar' : 'Click para activar'}
-                    >
-                      {channel.enabled ? 'Activo' : 'Pausado'}
-                    </AdminButton>
+                    <StatusPill
+                      size="xs"
+                      label={channel.enabled ? "Activo" : "Pausado"}
+                      tone={channel.enabled ? "success" : "muted"}
+                      shape={channel.enabled ? "check" : "pause"}
+                    />
                   </div>
-
-                  {/* Channel Description */}
                   {channel.description && (
-                    <p className="text-xs text-text-muted line-clamp-1 mb-3 font-sans">
-                      {channel.description}
-                    </p>
+                    <p className="text-xs text-text-dim line-clamp-2">{channel.description}</p>
                   )}
-
-                  {/* Destination snippet with copy */}
-                  <div className="bg-bg-dark border border-border-base/60 rounded-xl p-2.5 font-mono text-xs text-text-muted flex items-center justify-between gap-2 mb-3">
-                    <span className="truncate text-xs" title={endpointPreview}>
-                      {endpointPreview}
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-mono text-text-muted">
+                    <span className="px-2 py-0.5 rounded-full bg-bg-dark border border-border-base">
+                      ≥ {channel.min_severity}
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCopyEndpoint(channel, e)}
-                      className="p-1 text-text-dim hover:text-text-main rounded transition-colors shrink-0"
-                      title="Copiar destino"
-                    >
-                      {copiedId === channel.id ? (
-                        <Check size={12} className="text-accent-green" />
-                      ) : (
-                        <Copy size={12} />
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Smart Routing Indicators */}
-                  <div className="flex flex-wrap items-center gap-1.5 mb-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                        channel.min_severity === 'critical'
-                          ? 'bg-accent-red/10 text-accent-red border-accent-red/30'
-                          : channel.min_severity === 'warning'
-                          ? 'bg-accent-yellow/10 text-accent-yellow border-accent-yellow/30'
-                          : 'bg-accent-blue/10 text-accent-blue border-accent-blue/30'
-                      }`}
-                    >
-                      {channel.min_severity === 'critical'
-                        ? 'Solo Críticas'
-                        : channel.min_severity === 'warning'
-                        ? 'Warning & Críticas'
-                        : 'Todas las Alertas'}
-                    </span>
-
                     {channel.quiet_hours_enabled && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono bg-bg-dark border border-border-base text-text-dim"
-                        title={`Horario de silencio: ${channel.quiet_hours_start} a ${channel.quiet_hours_end}`}
-                      >
-                        <Moon size={10} className="text-accent-purple" />
-                        {channel.quiet_hours_start}-{channel.quiet_hours_end}
+                      <span className="px-2 py-0.5 rounded-full bg-bg-dark border border-border-base inline-flex items-center gap-1 text-accent-purple">
+                        <Moon size={10} /> {channel.quiet_hours_start}–{channel.quiet_hours_end}
                       </span>
                     )}
-
                     {channel.rate_limit_per_hour > 0 && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono bg-bg-dark border border-border-base text-text-dim"
-                        title={`Límite: máx ${channel.rate_limit_per_hour} alertas/hora`}
-                      >
-                        <Gauge size={10} className="text-accent-yellow" />
-                        {channel.rate_limit_per_hour}/h
+                      <span className="px-2 py-0.5 rounded-full bg-bg-dark border border-border-base inline-flex items-center gap-1">
+                        <Gauge size={10} /> {channel.rate_limit_per_hour}/h
                       </span>
                     )}
                   </div>
                 </div>
-
-                {/* Card Footer Actions */}
                 <div
-                  className="pt-3 border-t border-border-base flex items-center justify-between"
+                  className="pt-3 border-t border-border-base/60 flex items-center justify-between gap-2"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <AdminButton capability="notifications.test"
+                  <button
                     type="button"
-                    onClick={() => handleTestChannel(channel)}
-                    disabled={isTesting}
-                    className="flex items-center gap-1 px-3 py-1.5 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-black rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
+                    onClick={(e) => handleCopyEndpoint(channel, e)}
+                    className="inline-flex items-center gap-1 text-xs text-text-dim hover:text-text-main cursor-pointer"
                   >
-                    {isTesting ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
-                    <span>{isTesting ? 'Probando...' : 'Probar Canal'}</span>
-                  </AdminButton>
-
-                  <div className="flex items-center gap-1">
-                    <button
+                    {copiedId === channel.id ? (
+                      <Check size={12} className="text-accent-green" />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                    <span>{copiedId === channel.id ? "Copiado" : "Destino"}</span>
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <AdminButton
+                      capability="notifications.test"
                       type="button"
-                      onClick={() => setInspectingChannel(channel)}
-                      className="p-1.5 text-text-dim hover:text-accent-blue hover:bg-accent-blue/10 rounded-lg transition-colors"
-                      title="Inspeccionar telemetría"
+                      disabled={isTesting}
+                      onClick={() => void handleTestChannel(channel)}
+                      className="p-1.5 rounded-lg bg-bg-dark border border-border-base text-text-muted hover:text-accent-green cursor-pointer"
+                      title="Probar canal"
                     >
-                      <SlidersHorizontal size={14} />
-                    </button>
-                    <AdminButton capability="notifications.update"
+                      {isTesting ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Play size={13} />
+                      )}
+                    </AdminButton>
+                    <AdminButton
+                      capability="notifications.update"
                       type="button"
                       onClick={() => {
                         setEditingChannel(channel);
                         setShowForm(true);
                       }}
-                      className="p-1.5 text-text-dim hover:text-accent-green hover:bg-accent-green/10 rounded-lg transition-colors"
+                      className="p-1.5 rounded-lg bg-bg-dark border border-border-base text-text-muted hover:text-text-main cursor-pointer"
                       title="Editar canal"
                     >
-                      <Pencil size={14} />
-                    </AdminButton>
-                    <AdminButton capability="notifications.delete"
-                      type="button"
-                      onClick={() => setDeleteChannel(channel)}
-                      className="p-1.5 text-text-dim hover:text-accent-red hover:bg-accent-red/10 rounded-lg transition-colors"
-                      title="Eliminar canal"
-                    >
-                      <Trash2 size={14} />
+                      <Pencil size={13} />
                     </AdminButton>
                   </div>
                 </div>
@@ -603,183 +552,181 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      {/* 5. Sticky Bottom Bulk Action Bar */}
       <NOCBulkActionBar
         selectedCount={selectedIds.length}
         onClearSelection={() => setSelectedIds([])}
         itemLabel="canales"
         actions={
           <div className="flex items-center gap-2">
-            <AdminButton capability="notifications.update"
+            <AdminButton
+              capability="notifications.update"
               type="button"
-              onClick={() => handleBulkAction('enable')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-black text-accent-green border border-accent-green/30 rounded-xl text-xs font-semibold transition-all"
+              onClick={() => void handleBulkAction("enable")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-black text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
-              <Power size={13} />
-              <span>Activar</span>
+              <Power size={13} /> Activar
             </AdminButton>
-            <AdminButton capability="notifications.update"
+            <AdminButton
+              capability="notifications.update"
               type="button"
-              onClick={() => handleBulkAction('disable')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark hover:bg-bg-card text-text-muted hover:text-text-main border border-border-base rounded-xl text-xs font-semibold transition-all"
+              onClick={() => void handleBulkAction("disable")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark hover:bg-bg-card text-text-muted hover:text-text-main border border-border-base rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
-              <Power size={13} />
-              <span>Pausar</span>
+              <Power size={13} /> Pausar
             </AdminButton>
-            <AdminButton capability="notifications.test"
+            <AdminButton
+              capability="notifications.test"
               type="button"
-              onClick={() => handleBulkAction('test')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-blue/10 hover:bg-accent-blue hover:text-white text-accent-blue border border-accent-blue/30 rounded-xl text-xs font-semibold transition-all"
+              onClick={() => void handleBulkAction("test")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500 hover:text-black text-sky-400 border border-sky-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
-              <Play size={13} />
-              <span>Probar en Lote</span>
+              <Play size={13} /> Probar
             </AdminButton>
-            <AdminButton capability="notifications.delete"
+            <AdminButton
+              capability="notifications.delete"
               type="button"
-              onClick={() => handleBulkAction('delete')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-red/10 hover:bg-accent-red hover:text-white text-accent-red border border-accent-red/30 rounded-xl text-xs font-semibold transition-all"
+              onClick={() => setConfirmBulkDelete(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 border border-rose-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
-              <Trash2 size={13} />
-              <span>Eliminar</span>
+              <Trash2 size={13} /> Eliminar
             </AdminButton>
           </div>
         }
       />
 
-      {/* 6. Recent Delivery Logs Section */}
-      <div className="bg-bg-card border border-border-base rounded-2xl p-6 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-base pb-4">
+      {/* Recent Delivery Logs */}
+      <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-base/60 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center text-accent-blue">
-              <FileCode2 size={17} />
+            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+              <FileCode2 size={16} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-text-main">
-                Historial Global de Auditoría & Envíos (Delivery Logs)
+              <h3 className="text-sm font-semibold text-text-main">
+                Historial de envíos (Delivery Logs)
               </h3>
               <p className="text-xs text-text-dim">
-                Registro secuencial de eventos despachados con código de estado HTTP y tiempo de respuesta
+                Registro de despachos con código HTTP y tiempo de respuesta.
               </p>
             </div>
           </div>
 
-          {/* Log Status Filter Pills */}
-          <div className="flex items-center gap-1.5 bg-bg-dark border border-border-base p-1 rounded-full text-xs">
-            <button
-              type="button"
-              onClick={() => setLogStatusFilter('all')}
-              className={`px-3 py-1 rounded-full font-medium transition-all ${
-                logStatusFilter === 'all'
-                  ? 'bg-accent-blue/20 text-accent-blue border border-accent-blue/40 shadow-xs'
-                  : 'text-text-dim hover:text-text-main'
-              }`}
-            >
-              Todos ({deliveryLogs.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setLogStatusFilter('sent')}
-              className={`px-3 py-1 rounded-full font-medium transition-all ${
-                logStatusFilter === 'sent'
-                  ? 'bg-accent-green/20 text-accent-green border border-accent-green/40 shadow-xs'
-                  : 'text-text-dim hover:text-text-main'
-              }`}
-            >
-              Exitosos ({deliveryLogs.filter((l) => l.status === 'sent').length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setLogStatusFilter('failed')}
-              className={`px-3 py-1 rounded-full font-medium transition-all ${
-                logStatusFilter === 'failed'
-                  ? 'bg-accent-red/20 text-accent-red border border-accent-red/40 shadow-xs'
-                  : 'text-text-dim hover:text-text-main'
-              }`}
-            >
-              Fallidos ({deliveryLogs.filter((l) => l.status === 'failed').length})
-            </button>
+          <div className="flex items-center gap-1 bg-bg-dark border border-border-base p-1 rounded-xl text-xs">
+            {(
+              [
+                { id: "all", label: `Todos (${deliveryLogs.length})` },
+                {
+                  id: "sent",
+                  label: `Exitosos (${deliveryLogs.filter((l) => l.status === "sent").length})`,
+                },
+                {
+                  id: "failed",
+                  label: `Fallidos (${deliveryLogs.filter((l) => l.status === "failed").length})`,
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLogStatusFilter(opt.id)}
+                className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
+                  logStatusFilter === opt.id
+                    ? "bg-bg-card text-text-main shadow-xs"
+                    : "text-text-dim hover:text-text-main"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Logs Table */}
         {isLoadingLogs ? (
           <div className="flex items-center justify-center py-10">
-            <Loader2 className="animate-spin text-accent-green" size={26} />
+            <Loader2 className="animate-spin text-accent-green" size={24} />
           </div>
         ) : filteredLogs.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-xs">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border-base/50 text-text-dim text-xs font-semibold">
-                  <th className="pb-3 px-2">Fecha y Hora</th>
-                  <th className="pb-3 px-2">Canal</th>
-                  <th className="pb-3 px-2">Título de la Notificación</th>
-                  <th className="pb-3 px-2">Severidad</th>
-                  <th className="pb-3 px-2 text-center">Estado</th>
-                  <th className="pb-3 px-2 text-center">HTTP / Latencia</th>
-                  <th className="pb-3 px-2">Respuesta / Error</th>
-                  <th className="pb-3 px-2 text-right">Acción</th>
+                <tr className={TABLE_HEAD_ROW}>
+                  <th className={TABLE_HEAD_CELL}>Cuándo</th>
+                  <th className={TABLE_HEAD_CELL}>Canal</th>
+                  <th className={TABLE_HEAD_CELL}>Notificación</th>
+                  <th className={TABLE_HEAD_CELL}>Estado</th>
+                  <th className={TABLE_HEAD_CELL}>HTTP / Latencia</th>
+                  <th className={TABLE_HEAD_CELL}>Detalle</th>
+                  <th className={`${TABLE_HEAD_CELL} text-right`}>Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-base/30">
+              <tbody className="divide-y divide-border-base/30 text-xs">
                 {filteredLogs.slice(0, 20).map((log) => {
                   const isRetrying = retryingLogId === log.id;
                   return (
-                    <tr key={log.id} className="hover:bg-bg-dark/50 transition-colors">
-                      <td className="py-3 px-2 text-text-dim whitespace-nowrap">
-                        {new Date(log.created_at).toLocaleString('es-ES', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit',
-                        })}
+                    <tr key={log.id} className="hover:bg-bg-card-hover/40 transition-colors">
+                      <td className="px-3 py-2.5 font-mono text-text-dim whitespace-nowrap">
+                        <RelativeTime value={log.created_at} />
                       </td>
-                      <td className="py-3 px-2 text-text-main font-bold whitespace-nowrap">
-                        {log.channel_name || 'Canal eliminado'}
+                      <td className="px-3 py-2.5 font-semibold text-text-main whitespace-nowrap">
+                        {log.channel_name || "Canal eliminado"}
                       </td>
-                      <td className="py-3 px-2 text-text-main font-semibold truncate max-w-xs" title={log.title}>
+                      <td className="px-3 py-2.5 text-text-main truncate max-w-[240px]">
                         {log.title}
                       </td>
-                      <td className="py-3 px-2 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                            log.severity === 'critical'
-                              ? 'bg-accent-red/10 text-accent-red border-accent-red/30'
-                              : log.severity === 'warning'
-                              ? 'bg-accent-yellow/10 text-accent-yellow border-accent-yellow/30'
-                              : 'bg-accent-blue/10 text-accent-blue border-accent-blue/30'
-                          }`}
-                        >
-                          {log.severity || 'info'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 text-center whitespace-nowrap">
-                        <StatusBadge
-                          status={log.status === 'sent' ? 'pass' : log.status === 'failed' ? 'fail' : 'slow'}
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <StatusPill
+                          size="xs"
+                          label={
+                            log.status === "sent"
+                              ? "Enviado"
+                              : log.status === "failed"
+                              ? "Fallido"
+                              : "Pendiente"
+                          }
+                          tone={
+                            log.status === "sent"
+                              ? "success"
+                              : log.status === "failed"
+                              ? "danger"
+                              : "warning"
+                          }
+                          shape={
+                            log.status === "sent"
+                              ? "check"
+                              : log.status === "failed"
+                              ? "error"
+                              : "clock"
+                          }
                         />
                       </td>
-                      <td className="py-3 px-2 text-center whitespace-nowrap text-text-muted font-mono">
-                        {log.http_status ? `HTTP ${log.http_status}` : '--'} • {log.duration_ms || 0}ms
+                      <td className="px-3 py-2.5 font-mono text-text-muted whitespace-nowrap">
+                        {log.http_status ? `HTTP ${log.http_status}` : "—"} ·{" "}
+                        {log.duration_ms || 0}ms
                       </td>
-                      <td className="py-3 px-2 text-text-muted truncate max-w-sm font-sans" title={log.error_message || log.response}>
+                      <td className="px-3 py-2.5 truncate max-w-[260px]">
                         {log.error_message ? (
-                          <span className="text-accent-red font-semibold">{log.error_message}</span>
+                          <span className="text-rose-400">{log.error_message}</span>
                         ) : (
-                          <span>{log.response || 'Despachado correctamente'}</span>
+                          <span className="text-text-dim">
+                            {log.response || "Despachado correctamente"}
+                          </span>
                         )}
                       </td>
-                      <td className="py-3 px-2 text-right whitespace-nowrap">
-                        {log.status === 'failed' && (
-                          <AdminButton capability="notifications.retry"
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        {log.status === "failed" && (
+                          <AdminButton
+                            capability="notifications.retry"
                             type="button"
-                            onClick={() => handleRetryNotification(log.id)}
+                            onClick={() => void handleRetryNotification(log.id)}
                             disabled={isRetrying}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-accent-yellow/10 hover:bg-accent-yellow hover:text-black text-accent-yellow border border-accent-yellow/30 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
-                            title="Reintentar entrega"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500 hover:text-black text-amber-300 border border-amber-500/30 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
                           >
-                            {isRetrying ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
-                            <span>Reintentar</span>
+                            {isRetrying ? (
+                              <Loader2 size={11} className="animate-spin" />
+                            ) : (
+                              <RotateCcw size={11} />
+                            )}
+                            Reintentar
                           </AdminButton>
                         )}
                       </td>
@@ -790,11 +737,12 @@ export default function NotificationsPage() {
             </table>
           </div>
         ) : (
-          <p className="text-text-dim text-xs py-8 text-center">No hay registros de envío para el filtro seleccionado.</p>
+          <p className="text-text-dim text-xs py-8 text-center">
+            No hay registros de envío para el filtro seleccionado.
+          </p>
         )}
       </div>
 
-      {/* Form Modal */}
       {showForm && (
         <ChannelForm
           channel={editingChannel}
@@ -808,11 +756,14 @@ export default function NotificationsPage() {
         />
       )}
 
-      {/* Detail Drawer */}
       <ChannelDetailDrawer
         channel={inspectingChannel}
         isOpen={!!inspectingChannel}
         onClose={() => setInspectingChannel(null)}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        onPrev={() => hasPrev && setInspectingChannel(filteredChannels[inspectingIndex - 1])}
+        onNext={() => hasNext && setInspectingChannel(filteredChannels[inspectingIndex + 1])}
         onOpenEdit={(c) => {
           setInspectingChannel(null);
           setEditingChannel(c);
@@ -825,13 +776,20 @@ export default function NotificationsPage() {
         retryingId={retryingLogId}
       />
 
-      {/* Delete Confirmation Modal */}
       <ConfirmDelete
         isOpen={!!deleteChannel}
-        itemName={deleteChannel?.name || 'este canal'}
+        itemName={deleteChannel?.name || "este canal"}
         isDeleting={deleteMutation.isPending}
         onConfirm={() => deleteChannel && deleteMutation.mutate(deleteChannel.id)}
         onClose={() => setDeleteChannel(null)}
+      />
+
+      <ConfirmDelete
+        isOpen={confirmBulkDelete}
+        itemName={`${selectedIds.length} canales seleccionados`}
+        isDeleting={false}
+        onConfirm={() => void handleBulkAction("delete")}
+        onClose={() => setConfirmBulkDelete(false)}
       />
     </div>
   );
