@@ -38,3 +38,33 @@ export function usePersistentViewMode(
 }
 
 export default usePersistentViewMode;
+
+export function usePersistentDensity(
+  moduleKey: string,
+  defaultDensity: 'compact' | 'comfortable' = 'compact'
+): ['compact' | 'comfortable', (density: 'compact' | 'comfortable') => void] {
+  const storageKey = `sentinel_table_density_${moduleKey}`;
+
+  const [density, setDensityState] = useState<'compact' | 'comfortable'>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === 'compact' || saved === 'comfortable') {
+        return saved;
+      }
+    } catch {
+      // Ignore localStorage access errors
+    }
+    return defaultDensity;
+  });
+
+  const setDensity = (next: 'compact' | 'comfortable') => {
+    setDensityState(next);
+    try {
+      localStorage.setItem(storageKey, next);
+    } catch {
+      // Ignore localStorage write errors
+    }
+  };
+
+  return [density, setDensity];
+}

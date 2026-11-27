@@ -1,4 +1,5 @@
 import { apiFailure } from '../../services/errors';
+import { fromDateTimeLocalValue, toDateTimeLocalValue } from '../../utils/dateTimeLocal';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
   Globe,
   Plug,
   Zap,
+  Lock,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import type { MaintenanceWindow, MaintenanceWindowTarget } from '../../types';
@@ -92,14 +94,42 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
   });
 
   // Fetch SSL certificates for picker
-  useQuery({
-queryKey: ['ssl-certs-picker'],
-queryFn: async () => {
-const res=await api.get('ssl-certificates/');
-return res.data?.data||[];
-},
-enabled: isOpen&&scopeType==='custom',
-});
+  const { data: sslCerts } = useQuery({
+    queryKey: ['ssl-certs-picker'],
+    queryFn: async () => {
+      const res = await api.get<{ data: { id: string; domain: string }[] }>('ssl-certificates/');
+      return res.data?.data || [];
+    },
+    enabled: isOpen && scopeType === 'custom',
+  });
+
+  // Fetch DNS, Domains, and Security Headers for complete target coverage
+  const { data: dnsRecords } = useQuery({
+    queryKey: ['dns-records-picker'],
+    queryFn: async () => {
+      const res = await api.get<{ data: { id: string; domain: string; record_type: string }[] }>('dns-records/');
+      return res.data?.data || [];
+    },
+    enabled: isOpen && scopeType === 'custom',
+  });
+
+  const { data: domainsList } = useQuery({
+    queryKey: ['domains-picker'],
+    queryFn: async () => {
+      const res = await api.get<{ data: { id: string; domain: string }[] }>('domains/');
+      return res.data?.data || [];
+    },
+    enabled: isOpen && scopeType === 'custom',
+  });
+
+  const { data: secHeadersList } = useQuery({
+    queryKey: ['sec-headers-picker'],
+    queryFn: async () => {
+      const res = await api.get<{ data: { id: string; name: string; url: string }[] }>('security-headers/');
+      return res.data?.data || [];
+    },
+    enabled: isOpen && scopeType === 'custom',
+  });
 
   // Initialize form
   useEffect(() => {
@@ -108,12 +138,12 @@ enabled: isOpen&&scopeType==='custom',
       setDescription(initialData.description || '');
       setStatus(initialData.status === 'in_progress' ? 'in_progress' : 'scheduled');
 
-      // Format for datetime-local: YYYY-MM-DDTHH:MM
+      // Format for datetime-local in browser local timezone
       if (initialData.start_time) {
-        setStartTime(new Date(initialData.start_time).toISOString().slice(0, 16));
+        setStartTime(toDateTimeLocalValue(initialData.start_time));
       }
       if (initialData.end_time) {
-        setEndTime(new Date(initialData.end_time).toISOString().slice(0, 16));
+        setEndTime(toDateTimeLocalValue(initialData.end_time));
       }
 
       setRecurrence(initialData.recurrence || 'none');
@@ -133,11 +163,11 @@ enabled: isOpen&&scopeType==='custom',
         setSelectedTargets(initialData.targets || []);
       }
     } else {
-      // Default: 2 hours from now
+      // Default: now to 2 hours from now (local timezone)
       const now = new Date();
       const inTwoHours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-      setStartTime(now.toISOString().slice(0, 16));
-      setEndTime(inTwoHours.toISOString().slice(0, 16));
+      setStartTime(toDateTimeLocalValue(now));
+      setEndTime(toDateTimeLocalValue(inTwoHours));
       setTitle('');
       setDescription('');
       setStatus('scheduled');
@@ -170,7 +200,11 @@ enabled: isOpen&&scopeType==='custom',
 
   const durationStr = getDurationDisplay();
 
-  const handleToggleTarget = (type: 'monitoring' | 'api_check' | 'ssl', id: string, name: string) => {
+  const handleToggleTarget = (
+    type: 'monitoring' | 'api_check' | 'ssl' | 'dns' | 'domain' | 'security_headers',
+    id: string,
+    name: string
+  ) => {
     setSelectedTargets((prev) => {
       const exists = prev.some((t) => t.target_type === type && t.target_id === id);
       if (exists) {
@@ -214,10 +248,11 @@ enabled: isOpen&&scopeType==='custom',
       title: title.trim(),
       description: description.trim(),
       status,
-      start_time: new Date(startTime).toISOString(),
-      end_time: new Date(endTime).toISOString(),
+      start_time: fromDateTimeLocalValue(startTime),
+      end_time: fromDateTimeLocalValue(endTime),
       recurrence,
-      recurrence_day_of_week: recurrence === 'weekly' ? recurrenceDay : null,
+      recurrence_day_of_week:
+        recurrence === 'weekly' || recurrence === 'biweekly' ? recurrenceDay : null,
       suppress_notifications: suppressNotifications,
       exclude_from_sla: excludeFromSla,
       publish_to_status_page: publishToStatusPage,
@@ -364,7 +399,7 @@ enabled: isOpen&&scopeType==='custom',
                 </select>
               </div>
 
-              {recurrence === 'weekly' && (
+              {(recurrence === 'weekly' || recurrence === 'biweekly') && (
                 <div>
                   <label className="block text-text-dim mb-1 font-mono">Día de la Semana:</label>
                   <select
@@ -490,6 +525,128 @@ enabled: isOpen&&scopeType==='custom',
                               className="rounded border-border-base bg-bg-dark text-accent-green focus:ring-0"
                             />
                             <span className="truncate text-text-main">{a.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {/* SSL Certificates */}
+                {sslCerts && sslCerts.length > 0 && (
+                  <div className="pt-2 border-t border-border-base/50">
+                    <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
+                      <Lock size={12} className="text-amber-400" /> Certificados SSL:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {sslCerts.map((cert) => {
+                        const isChecked = selectedTargets.some(
+                          (sel) => sel.target_type === 'ssl' && sel.target_id === cert.id
+                        );
+                        return (
+                          <label
+                            key={cert.id}
+                            className="flex items-center gap-2 p-1.5 rounded-lg bg-bg-card hover:bg-bg-card-hover border border-border-base/60 text-xs cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleToggleTarget('ssl', cert.id, cert.domain)}
+                              className="rounded border-border-base bg-bg-dark text-accent-green focus:ring-0"
+                            />
+                            <span className="truncate text-text-main">{cert.domain}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* DNS Records */}
+                {dnsRecords && dnsRecords.length > 0 && (
+                  <div className="pt-2 border-t border-border-base/50">
+                    <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
+                      <Globe size={12} className="text-sky-400" /> Registros DNS:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {dnsRecords.map((rec) => {
+                        const label = `${rec.domain} (${rec.record_type})`;
+                        const isChecked = selectedTargets.some(
+                          (sel) => sel.target_type === 'dns' && sel.target_id === rec.id
+                        );
+                        return (
+                          <label
+                            key={rec.id}
+                            className="flex items-center gap-2 p-1.5 rounded-lg bg-bg-card hover:bg-bg-card-hover border border-border-base/60 text-xs cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleToggleTarget('dns', rec.id, label)}
+                              className="rounded border-border-base bg-bg-dark text-accent-green focus:ring-0"
+                            />
+                            <span className="truncate text-text-main">{label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Domains WHOIS */}
+                {domainsList && domainsList.length > 0 && (
+                  <div className="pt-2 border-t border-border-base/50">
+                    <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
+                      <Globe size={12} className="text-emerald-400" /> Dominios WHOIS:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {domainsList.map((dom) => {
+                        const isChecked = selectedTargets.some(
+                          (sel) => sel.target_type === 'domain' && sel.target_id === dom.id
+                        );
+                        return (
+                          <label
+                            key={dom.id}
+                            className="flex items-center gap-2 p-1.5 rounded-lg bg-bg-card hover:bg-bg-card-hover border border-border-base/60 text-xs cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleToggleTarget('domain', dom.id, dom.domain)}
+                              className="rounded border-border-base bg-bg-dark text-accent-green focus:ring-0"
+                            />
+                            <span className="truncate text-text-main">{dom.domain}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Security Headers */}
+                {secHeadersList && secHeadersList.length > 0 && (
+                  <div className="pt-2 border-t border-border-base/50">
+                    <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
+                      <Shield size={12} className="text-cyan-400" /> Security Headers:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {secHeadersList.map((sh) => {
+                        const isChecked = selectedTargets.some(
+                          (sel) => sel.target_type === 'security_headers' && sel.target_id === sh.id
+                        );
+                        return (
+                          <label
+                            key={sh.id}
+                            className="flex items-center gap-2 p-1.5 rounded-lg bg-bg-card hover:bg-bg-card-hover border border-border-base/60 text-xs cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() =>
+                                handleToggleTarget('security_headers', sh.id, sh.name || sh.url)
+                              }
+                              className="rounded border-border-base bg-bg-dark text-accent-green focus:ring-0"
+                            />
+                            <span className="truncate text-text-main">{sh.name || sh.url}</span>
                           </label>
                         );
                       })}

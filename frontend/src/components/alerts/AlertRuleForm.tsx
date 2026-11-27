@@ -77,6 +77,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
   const [autoResolve, setAutoResolve] = useState<boolean>(true);
   const [enabled, setEnabled] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Simulation state
   const [simulating, setSimulating] = useState(false);
@@ -215,6 +216,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
     if (!name.trim()) return;
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await onSubmit({
         name: name.trim(),
@@ -228,6 +230,9 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
         auto_resolve: autoResolve,
       });
       onClose();
+    } catch (caughtError: unknown) {
+      const err = apiFailure(caughtError);
+      setSubmitError(err?.response?.data?.message || err?.message || 'Error al guardar la regla.');
     } finally {
       setSubmitting(false);
     }
@@ -260,6 +265,12 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {submitError && (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400 flex items-center gap-2">
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-text-muted mb-1.5">
               Nombre Descriptivo de la Regla

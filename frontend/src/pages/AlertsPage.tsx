@@ -1,21 +1,21 @@
-import { useAlertsWorkspace } from './workspaces/useAlertsWorkspace';
-import CompactModuleSummary from '../components/common/CompactModuleSummary';
-import AdminButton from '../components/common/AdminButton';
-import type { AlertSeverity, AlertStatus } from '../types/alerts';
-import EmptyState from '../components/common/EmptyState';
-import ConfirmDelete from '../components/common/ConfirmDelete';
-import AlertRuleForm from '../components/alerts/AlertRuleForm';
-import AlertRuleTableView from '../components/alerts/AlertRuleTableView';
-import AlertTableView from '../components/alerts/AlertTableView';
-import AlertCardsView from '../components/alerts/AlertCardsView';
-import AlertRuleCardsView from '../components/alerts/AlertRuleCardsView';
-import AlertInspectionDrawer from '../components/alerts/AlertInspectionDrawer';
-import AlertSnoozeModal from '../components/alerts/AlertSnoozeModal';
-import {
-  NOCPageHeader,
-  NOCToolbar,
-  NOCBulkActionBar,
-} from '../components/common/noc';
+import { useMemo, useState } from "react";
+import { useAlertsWorkspace } from "./workspaces/useAlertsWorkspace";
+import CompactModuleSummary from "../components/common/CompactModuleSummary";
+import AdminButton from "../components/common/AdminButton";
+import type { AlertRule, AlertSeverity, AlertStatus } from "../types/alerts";
+import EmptyState from "../components/common/EmptyState";
+import ConfirmDelete from "../components/common/ConfirmDelete";
+import AlertRuleForm from "../components/alerts/AlertRuleForm";
+import AlertRuleTableView from "../components/alerts/AlertRuleTableView";
+import AlertTableView from "../components/alerts/AlertTableView";
+import AlertCardsView from "../components/alerts/AlertCardsView";
+import AlertRuleCardsView from "../components/alerts/AlertRuleCardsView";
+import AlertInspectionDrawer from "../components/alerts/AlertInspectionDrawer";
+import AlertRuleInspectionDrawer from "../components/alerts/AlertRuleInspectionDrawer";
+import AlertSnoozeModal from "../components/alerts/AlertSnoozeModal";
+import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
+import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import { usePersistentDensity } from "../hooks/usePersistentViewMode";
 import {
   Bell,
   Plus,
@@ -28,17 +28,14 @@ import {
   CheckCircle2,
   CheckCheck,
   CheckSquare,
-  Square,
   Info,
   X,
-  Download,
   Moon,
   Eye,
-} from 'lucide-react';
+} from "lucide-react";
 
-type MainTab = 'alerts' | 'rules';
-type FilterStatus = 'all' | AlertStatus;
-type FilterSeverity = 'all' | AlertSeverity;
+type FilterStatus = "all" | "unresolved" | AlertStatus;
+type FilterSeverity = "all" | AlertSeverity;
 
 export default function AlertsPage() {
   const {
@@ -97,18 +94,88 @@ export default function AlertsPage() {
     handleSelectAllVisible,
     handleExportCSV,
     handleConfirmSnooze,
-    totalAlertsCount,
     isItemSnoozed,
   } = useAlertsWorkspace();
 
+  const [density, setDensity] = usePersistentDensity("alerts", "compact");
+  const [ruleStatusFilter, setRuleStatusFilter] = useState<"all" | "enabled" | "paused">("all");
+  const [selectedRule, setSelectedRule] = useState<AlertRule | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+
+  const visibleRules = useMemo(() => {
+    return filteredRules.filter((r) => {
+      if (ruleStatusFilter === "enabled") return r.enabled;
+      if (ruleStatusFilter === "paused") return !r.enabled;
+      return true;
+    });
+  }, [filteredRules, ruleStatusFilter]);
+
+  // Prev / Next navigation for Alert drawer
+  const selectedAlertIndex = selectedAlert
+    ? filteredAlerts.findIndex((a) => a.id === selectedAlert.id)
+    : -1;
+  const hasPrevAlert = selectedAlertIndex > 0;
+  const hasNextAlert =
+    selectedAlertIndex >= 0 && selectedAlertIndex < filteredAlerts.length - 1;
+
+  // Prev / Next navigation for Rule drawer
+  const selectedRuleIndex = selectedRule
+    ? visibleRules.findIndex((r) => r.id === selectedRule.id)
+    : -1;
+  const hasPrevRule = selectedRuleIndex > 0;
+  const hasNextRule =
+    selectedRuleIndex >= 0 && selectedRuleIndex < visibleRules.length - 1;
+
+  const alertStatusChips: ToolbarStatusChip[] = [
+    {
+      key: "active",
+      label: "Activas",
+      count: stats?.total_active ?? 0,
+      tone: "danger",
+      pulse: (stats?.active_critical ?? 0) > 0,
+    },
+    {
+      key: "acknowledged",
+      label: "Reconocidas",
+      count: stats?.acknowledged ?? 0,
+      tone: "warning",
+    },
+    {
+      key: "resolved",
+      label: "Resueltas",
+      count: stats?.resolved ?? 0,
+      tone: "success",
+    },
+  ];
+
+  const allRules = rules || [];
+  const ruleStatusChips: ToolbarStatusChip[] = [
+    {
+      key: "enabled",
+      label: "Activas",
+      count: allRules.filter((r) => r.enabled).length,
+      tone: "success",
+    },
+    {
+      key: "paused",
+      label: "Pausadas",
+      count: allRules.filter((r) => !r.enabled).length,
+      tone: "neutral",
+    },
+  ];
+
+  const activeFiltersCount =
+    activeTab === "alerts"
+      ? (severityFilter !== "all" ? 1 : 0) + (statusFilter === "unresolved" ? 1 : 0)
+      : 0;
+
   return (
     <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
-      {/* 1. TOP HEADER (Standard NOC Header) */}
       <NOCPageHeader
         queryKeys={["alerts-list", "alerts-stats", "alert-rules"]}
         title="Centro de Alertas Inteligentes & Umbrales"
-        badgeText="SMART ALERTS RADAR"
-        description="Deduplicación inteligente, anti-flapping, mitigación de fatiga (snooze), simulación previa y enlace directo a módulos."
+        badgeText="SMART ALERTS"
+        description="Deduplicación inteligente, anti-flapping, silenciado temporal, simulación previa y enlace directo a módulos."
         icon={<Bell size={26} />}
         autoRefresh={{
           enabled: autoRefresh.enabled,
@@ -122,227 +189,202 @@ export default function AlertsPage() {
               type="button"
               onClick={() => evaluateMutation.mutate()}
               disabled={evaluateMutation.isPending}
-              className="flex items-center gap-2 bg-accent-green/10 border border-accent-green/40 text-accent-green font-medium px-4 py-2 rounded-full text-sm hover:bg-accent-green/20 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 bg-bg-card border border-border-base text-text-muted hover:text-text-main hover:border-border-accent font-medium px-3.5 py-2 rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
               title="Ejecutar evaluación de reglas inmediatamente"
             >
               <RefreshCw
-                size={15}
-                className={evaluateMutation.isPending ? 'animate-spin' : ''}
+                size={14}
+                className={evaluateMutation.isPending ? "animate-spin" : ""}
               />
-              <span>
-                {evaluateMutation.isPending ? 'Evaluando...' : 'Evaluar Reglas Ahora'}
-              </span>
+              <span>{evaluateMutation.isPending ? "Evaluando..." : "Evaluar reglas"}</span>
             </AdminButton>
-            {activeTab === 'rules' && (
-              <AdminButton
-                capability="alerts.create"
-                type="button"
-                onClick={handleOpenCreateRule}
-                className="flex items-center gap-2 bg-accent-green text-black font-semibold px-5 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
-              >
-                <Plus size={16} />
-                Nueva Regla
-              </AdminButton>
-            )}
+            <AdminButton
+              capability="alerts.create"
+              type="button"
+              onClick={handleOpenCreateRule}
+              className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            >
+              <Plus size={15} />
+              <span>Nueva regla</span>
+            </AdminButton>
           </>
         }
       />
 
-      {/* Action Notification Banner */}
       {actionNotification && (
         <div
-          className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs font-sans animate-in fade-in slide-in-from-top-2 duration-200 ${
-            actionNotification.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-              : actionNotification.type === 'error'
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-              : 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+          className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs font-sans animate-in fade-in duration-200 ${
+            actionNotification.type === "success"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+              : actionNotification.type === "error"
+              ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+              : "bg-sky-500/10 border-sky-500/30 text-sky-400"
           }`}
         >
           <div className="flex items-center gap-2.5">
-            {actionNotification.type === 'success' && (
-              <CheckCircle2 size={16} className="shrink-0" />
-            )}
-            {actionNotification.type === 'error' && (
-              <AlertTriangle size={16} className="shrink-0" />
-            )}
-            {actionNotification.type === 'info' && <Info size={16} className="shrink-0" />}
+            {actionNotification.type === "success" && <CheckCircle2 size={15} className="shrink-0" />}
+            {actionNotification.type === "error" && <AlertTriangle size={15} className="shrink-0" />}
+            {actionNotification.type === "info" && <Info size={15} className="shrink-0" />}
             <span className="font-medium">{actionNotification.message}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionNotification(null)}
-            className="p-1 hover:bg-white/10 rounded-full transition-colors text-text-dim hover:text-text-main cursor-pointer"
+            className="p-1 hover:bg-white/10 rounded-full transition-colors cursor-pointer"
           >
             <X size={14} />
           </button>
         </div>
       )}
 
-      {/* 2. NOC COMMAND CENTER: KPI STRIP */}
       <CompactModuleSummary
         items={[
-          { label: 'Críticas activas', value: stats?.active_critical ?? null },
-          { label: 'Advertencias activas', value: stats?.active_warning ?? null },
-          { label: 'Reconocidas', value: stats?.acknowledged ?? null },
-          { label: 'Resueltas', value: stats?.resolved ?? null },
+          { label: "Críticas activas", value: stats?.active_critical ?? null },
+          { label: "Advertencias activas", value: stats?.active_warning ?? null },
+          { label: "Reconocidas", value: stats?.acknowledged ?? null },
+          { label: "Resueltas", value: stats?.resolved ?? null },
         ]}
       />
 
-      {/* 3. TOOLBAR: Omnibar Search + View Mode Switcher + Main Tab Switcher + Status Pills */}
-      <NOCToolbar
-        searchTerm={searchTerm}
+      <ModuleToolbar
+        testId="alerts-toolbar"
+        search={searchTerm}
         onSearchChange={setSearchTerm}
         searchPlaceholder={
-          activeTab === 'alerts'
-            ? 'Buscar por título, mensaje o módulo (SSL, DNS, API, WHOIS)...'
-            : 'Buscar por nombre de regla o métrica...'
+          activeTab === "alerts"
+            ? "Buscar por título, mensaje o módulo..."
+            : "Buscar por nombre de regla o condición..."
         }
+        statusFilter={activeTab === "alerts" ? statusFilter : ruleStatusFilter}
+        onStatusFilterChange={(val) => {
+          if (activeTab === "alerts") {
+            setStatusFilter(val as FilterStatus);
+          } else {
+            setRuleStatusFilter(val as "all" | "enabled" | "paused");
+          }
+        }}
+        statusChips={activeTab === "alerts" ? alertStatusChips : ruleStatusChips}
+        leftExtra={
+          <div className="inline-flex items-center rounded-xl bg-bg-dark border border-border-base p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("alerts");
+                setSelectedRule(null);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === "alerts"
+                  ? "bg-bg-card text-text-main shadow-xs"
+                  : "text-text-dim hover:text-text-main"
+              }`}
+            >
+              Alertas
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("rules");
+                setSelectedAlert(null);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === "rules"
+                  ? "bg-bg-card text-text-main shadow-xs"
+                  : "text-text-dim hover:text-text-main"
+              }`}
+            >
+              Reglas ({allRules.length})
+            </button>
+          </div>
+        }
+        activeFiltersCount={activeFiltersCount}
+        onResetFilters={() => {
+          setSeverityFilter("all");
+          if (activeTab === "alerts") setStatusFilter("all");
+          else setRuleStatusFilter("all");
+        }}
+        filterContent={
+          activeTab === "alerts" ? (
+            <div className="space-y-3">
+              <div>
+                <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono mb-1.5">
+                  Severidad
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(["all", "critical", "warning", "info"] as FilterSeverity[]).map((sv) => (
+                    <button
+                      key={sv}
+                      type="button"
+                      onClick={() => setSeverityFilter(sv)}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                        severityFilter === sv
+                          ? "bg-accent-green/15 border-accent-green/40 text-accent-green font-semibold"
+                          : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                      }`}
+                    >
+                      {sv === "all"
+                        ? "Todas"
+                        : sv === "critical"
+                        ? "Crítica"
+                        : sv === "warning"
+                        ? "Advertencia"
+                        : "Informativa"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="pt-2 border-t border-border-base/60 space-y-1.5">
+                <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono">
+                  Acciones rápidas
+                </span>
+                <AdminButton
+                  capability="alerts.acknowledge"
+                  type="button"
+                  onClick={() => acknowledgeAllMutation.mutate()}
+                  disabled={acknowledgeAllMutation.isPending || !stats?.total_active}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-text-muted hover:text-text-main text-xs font-medium disabled:opacity-40 cursor-pointer"
+                >
+                  <CheckCheck size={13} className="text-amber-400" />
+                  <span>Reconocer todas</span>
+                </AdminButton>
+                <AdminButton
+                  capability="alerts.resolve"
+                  type="button"
+                  onClick={() => resolveAllMutation.mutate()}
+                  disabled={
+                    resolveAllMutation.isPending ||
+                    (!stats?.total_active && !stats?.acknowledged)
+                  }
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-text-muted hover:text-accent-green text-xs font-medium disabled:opacity-40 cursor-pointer"
+                >
+                  <CheckSquare size={13} className="text-accent-green" />
+                  <span>Resolver todas</span>
+                </AdminButton>
+              </div>
+            </div>
+          ) : undefined
+        }
+        density={density}
+        onDensityChange={setDensity}
+        onExportCSV={activeTab === "alerts" ? handleExportCSV : undefined}
+        canExport={filteredAlerts.length > 0}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
-        categoryLabel="Vista:"
-        categories={[
-          { id: 'alerts', label: 'Alertas Activas & Historial' },
-          { id: 'rules', label: `Reglas de Umbral (${rules?.length || 0})` },
-        ]}
-        selectedCategory={activeTab}
-        onCategoryChange={(c) => setActiveTab(c as MainTab)}
-        statusPills={
-          activeTab === 'alerts'
-            ? [
-                { id: 'all', label: 'Todos', count: totalAlertsCount, variant: 'all' },
-                { id: 'unresolved', label: 'Sin resolver', variant: 'warning' },
-                {
-                  id: 'active',
-                  label: 'Activas',
-                  count: stats?.total_active || 0,
-                  variant: 'danger',
-                },
-                {
-                  id: 'acknowledged',
-                  label: 'Reconocidas',
-                  count: stats?.acknowledged || 0,
-                  variant: 'warning',
-                },
-                {
-                  id: 'resolved',
-                  label: 'Resueltas',
-                  count: stats?.resolved || 0,
-                  variant: 'success',
-                },
-              ]
-            : undefined
-        }
-        selectedStatus={statusFilter}
-        onStatusChange={(st) => setStatusFilter(st as FilterStatus)}
       />
 
-      {targetIdFilter && activeTab === 'alerts' && (
+      {targetIdFilter && activeTab === "alerts" && (
         <div className="flex items-center gap-2 text-xs text-text-muted rounded-xl border border-border-accent bg-bg-card px-3 py-2">
           <Bell size={14} className="text-accent-yellow" />
-          <span>Alertas del target seleccionado</span>
+          <span>Mostrando alertas del objetivo seleccionado</span>
           <button
             type="button"
             onClick={() => setSearchParams({})}
-            className="ml-auto text-accent-cyan hover:text-text-main"
+            className="ml-auto text-accent-cyan hover:text-text-main cursor-pointer"
           >
             Quitar filtro
           </button>
         </div>
       )}
 
-      {/* 4. SUB-ACTIONS BAR FOR ALERTS */}
-      {activeTab === 'alerts' && (
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-bg-card border border-border-base/70 p-3.5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            {/* Multi-select all checkbox */}
-            {filteredAlerts.length > 0 && (
-              <button
-                type="button"
-                onClick={handleSelectAllVisible}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-border-base bg-bg-dark text-text-dim hover:text-text-main transition-colors mr-1 cursor-pointer"
-                title="Seleccionar todas las alertas visibles"
-              >
-                {selectedAlertIds.length === filteredAlerts.length && filteredAlerts.length > 0 ? (
-                  <CheckSquare size={14} className="text-accent-green" />
-                ) : (
-                  <Square size={14} />
-                )}
-                <span>
-                  {selectedAlertIds.length === filteredAlerts.length && filteredAlerts.length > 0
-                    ? 'Deseleccionar'
-                    : 'Seleccionar Todo'}
-                </span>
-              </button>
-            )}
-
-            <span className="text-text-dim text-xs font-semibold mr-1">Severidad:</span>
-            {(['all', 'critical', 'warning', 'info'] as FilterSeverity[]).map((sv) => (
-              <button
-                key={sv}
-                type="button"
-                onClick={() => setSeverityFilter(sv)}
-                className={`px-3 py-1 rounded-full border text-xs capitalize transition-all cursor-pointer ${
-                  severityFilter === sv
-                    ? 'bg-accent-green/10 border-accent-green/40 text-accent-green font-semibold'
-                    : 'bg-bg-dark border-border-base/60 text-text-muted hover:text-text-main'
-                }`}
-              >
-                {sv === 'all'
-                  ? 'Todas'
-                  : sv === 'critical'
-                  ? 'Crítica'
-                  : sv === 'warning'
-                  ? 'Advertencia'
-                  : 'Informativa'}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Export CSV Button */}
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-border-base bg-bg-dark text-text-muted hover:text-accent-green text-xs font-medium transition-colors cursor-pointer"
-              title="Descargar inventario de alertas en CSV (UTF-8 BOM)"
-            >
-              <Download size={14} />
-              <span>Exportar CSV</span>
-            </button>
-
-            {/* Acknowledge All */}
-            <AdminButton
-              capability="alerts.acknowledge"
-              type="button"
-              onClick={() => acknowledgeAllMutation.mutate()}
-              disabled={acknowledgeAllMutation.isPending || !stats?.total_active}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-border-base bg-bg-dark text-text-muted hover:text-text-main text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer"
-              title="Marcar todas las alertas activas como reconocidas"
-            >
-              <CheckCheck size={14} className="text-accent-yellow" />
-              Reconocer Todas
-            </AdminButton>
-
-            {/* Resolve All */}
-            <AdminButton
-              capability="alerts.resolve"
-              type="button"
-              onClick={() => resolveAllMutation.mutate()}
-              disabled={
-                resolveAllMutation.isPending || (!stats?.total_active && !stats?.acknowledged)
-              }
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-border-base bg-bg-dark text-text-muted hover:text-accent-green text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer"
-              title="Marcar todas las alertas como resueltas"
-            >
-              <CheckSquare size={14} className="text-accent-green" />
-              Resolver Todas
-            </AdminButton>
-          </div>
-        </div>
-      )}
-
-      {/* 5. NOC BULK ACTION BAR */}
       <NOCBulkActionBar
         selectedCount={selectedAlertIds.length}
         itemLabel="alertas"
@@ -354,39 +396,37 @@ export default function AlertsPage() {
               type="button"
               onClick={() =>
                 bulkActionMutation.mutate({
-                  action: 'acknowledge',
+                  action: "acknowledge",
                   alert_ids: selectedAlertIds,
                 })
               }
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-yellow/15 border border-accent-yellow/40 text-accent-yellow hover:bg-accent-yellow/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <Eye size={13} />
-              Reconocer en Lote
+              Reconocer
             </AdminButton>
-
             <AdminButton
               capability="alerts.resolve"
               type="button"
               onClick={() =>
                 bulkActionMutation.mutate({
-                  action: 'resolve',
+                  action: "resolve",
                   alert_ids: selectedAlertIds,
                 })
               }
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green/15 border border-accent-green/40 text-accent-green hover:bg-accent-green/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle size={13} />
-              Resolver en Lote
+              Resolver
             </AdminButton>
-
             <AdminButton
               capability="alerts.snooze"
               type="button"
               onClick={() =>
                 setSnoozeTarget({
-                  type: 'bulk',
+                  type: "bulk",
                   name: `${selectedAlertIds.length} alertas seleccionadas`,
                 })
               }
@@ -394,24 +434,12 @@ export default function AlertsPage() {
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-400 hover:bg-amber-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <Moon size={13} />
-              Silenciar en Lote
+              Silenciar
             </AdminButton>
-
             <AdminButton
               capability="alerts.delete"
               type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `¿Estás seguro de eliminar permanentemente ${selectedAlertIds.length} alertas seleccionadas?`
-                  )
-                ) {
-                  bulkActionMutation.mutate({
-                    action: 'delete',
-                    alert_ids: selectedAlertIds,
-                  });
-                }
-              }}
+              onClick={() => setConfirmBulkDelete(true)}
               disabled={bulkActionMutation.isPending}
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-500/15 border border-rose-500/40 text-rose-400 hover:bg-rose-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
@@ -422,14 +450,13 @@ export default function AlertsPage() {
         }
       />
 
-      {/* 6. MAIN CONTENT: DUAL VIEW MODE (CARDS vs TABLE) */}
-      {activeTab === 'alerts' ? (
+      {activeTab === "alerts" ? (
         isLoadingAlerts ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="animate-spin text-accent-green" size={32} />
           </div>
-        ) : filteredAlerts && filteredAlerts.length > 0 ? (
-          viewMode === 'grid' ? (
+        ) : filteredAlerts.length > 0 ? (
+          viewMode === "grid" ? (
             <AlertCardsView
               alerts={filteredAlerts}
               selectedAlertIds={selectedAlertIds}
@@ -441,7 +468,7 @@ export default function AlertsPage() {
               onNavigate={navigate}
               onSnooze={(alert) =>
                 setSnoozeTarget({
-                  type: 'alert',
+                  type: "alert",
                   id: alert.id,
                   name: alert.title,
                   isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
@@ -457,13 +484,16 @@ export default function AlertsPage() {
             <AlertTableView
               alerts={filteredAlerts}
               selectedIds={selectedAlertIds}
+              selectedAlertId={selectedAlert?.id}
+              density={density}
+              getModuleName={getModuleName}
               onToggleSelect={handleToggleSelectAlert}
               onSelectAll={handleSelectAllVisible}
               onSelectAlert={setSelectedAlert}
               onSnooze={(alert, e) => {
                 e.stopPropagation();
                 setSnoozeTarget({
-                  type: 'alert',
+                  type: "alert",
                   id: alert.id,
                   name: alert.title,
                   isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
@@ -475,132 +505,156 @@ export default function AlertsPage() {
               }}
               onAcknowledge={(id, e) => {
                 e.stopPropagation();
-                updateAlertStatusMutation.mutate({ id, status: 'acknowledged' });
+                updateAlertStatusMutation.mutate({ id, status: "acknowledged" });
               }}
               onResolve={(id, e) => {
                 e.stopPropagation();
-                updateAlertStatusMutation.mutate({ id, status: 'resolved' });
+                updateAlertStatusMutation.mutate({ id, status: "resolved" });
               }}
               isCreatingIncident={createIncidentMutation.isPending}
             />
           )
         ) : (
           <EmptyState
-            capability="alerts.create"
+            capability="alerts.evaluate"
             icon={Bell}
             title={
-              searchTerm || statusFilter !== 'all' || severityFilter !== 'all'
-                ? 'No se encontraron alertas con los filtros aplicados'
-                : 'No hay alertas activas en el sistema'
+              searchTerm || statusFilter !== "all" || severityFilter !== "all"
+                ? "No se encontraron alertas con los filtros aplicados"
+                : "No hay alertas activas en el sistema"
             }
             description={
-              searchTerm || statusFilter !== 'all' || severityFilter !== 'all'
-                ? 'Prueba a cambiar el término de búsqueda o restablecer los filtros de estado y severidad.'
-                : 'Todos los servicios operan dentro de los umbrales normales sin infracciones reportadas.'
+              searchTerm || statusFilter !== "all" || severityFilter !== "all"
+                ? "Ajusta la búsqueda o restablece los filtros de estado y severidad."
+                : "Todos los servicios operan dentro de los umbrales configurados."
             }
             actionLabel={
-              searchTerm || statusFilter !== 'all' || severityFilter !== 'all'
-                ? 'Limpiar Filtros'
-                : 'Evaluar Reglas Ahora'
+              searchTerm || statusFilter !== "all" || severityFilter !== "all"
+                ? "Limpiar filtros"
+                : "Evaluar reglas ahora"
             }
             onAction={() => {
-              if (searchTerm || statusFilter !== 'all' || severityFilter !== 'all') {
-                setSearchTerm('');
-                setStatusFilter('all');
-                setSeverityFilter('all');
+              if (searchTerm || statusFilter !== "all" || severityFilter !== "all") {
+                setSearchTerm("");
+                setStatusFilter("all");
+                setSeverityFilter("all");
               } else {
                 evaluateMutation.mutate();
               }
             }}
           />
         )
-      ) : (
-        /* RULES TAB */
-        isLoadingRules ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin text-accent-green" size={32} />
-          </div>
-        ) : filteredRules && filteredRules.length > 0 ? (
-          viewMode === 'grid' ? (
-            <AlertRuleCardsView
-              rules={filteredRules}
-              isItemSnoozed={isItemSnoozed}
-              getModuleName={getModuleName}
-              onSnooze={(rule) =>
-                setSnoozeTarget({
-                  type: 'rule',
-                  id: rule.id,
-                  name: rule.name,
-                  isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
-                })
-              }
-              onEdit={handleOpenEditRule}
-              onDelete={setDeleteTarget}
-            />
-          ) : (
-            <AlertRuleTableView
-              rules={filteredRules}
-              onEdit={handleOpenEditRule}
-              onDelete={setDeleteTarget}
-              onSnooze={(rule) =>
-                setSnoozeTarget({
-                  type: 'rule',
-                  id: rule.id,
-                  name: rule.name,
-                  isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
-                })
-              }
-            />
-          )
+      ) : isLoadingRules ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="animate-spin text-accent-green" size={32} />
+        </div>
+      ) : visibleRules.length > 0 ? (
+        viewMode === "grid" ? (
+          <AlertRuleCardsView
+            rules={visibleRules}
+            isItemSnoozed={isItemSnoozed}
+            getModuleName={getModuleName}
+            onSnooze={(rule) =>
+              setSnoozeTarget({
+                type: "rule",
+                id: rule.id,
+                name: rule.name,
+                isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
+              })
+            }
+            onEdit={handleOpenEditRule}
+            onDelete={setDeleteTarget}
+          />
         ) : (
-          <EmptyState
-            capability="alerts.create"
-            icon={Sliders}
-            title={
-              searchTerm
-                ? 'No se encontraron reglas con los términos de búsqueda'
-                : 'No hay reglas de alerta configuradas'
+          <AlertRuleTableView
+            rules={visibleRules}
+            selectedRuleId={selectedRule?.id}
+            density={density}
+            getModuleName={getModuleName}
+            isItemSnoozed={isItemSnoozed}
+            onSelectRule={setSelectedRule}
+            onEdit={handleOpenEditRule}
+            onDelete={setDeleteTarget}
+            onSnooze={(rule) =>
+              setSnoozeTarget({
+                type: "rule",
+                id: rule.id,
+                name: rule.name,
+                isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
+              })
             }
-            description={
-              searchTerm
-                ? 'Prueba a cambiar el término de búsqueda para ver las reglas configuradas.'
-                : 'Define condiciones y umbrales automáticos para ser notificado de incidentes por Email, Telegram o Webhook.'
-            }
-            actionLabel={searchTerm ? 'Limpiar Filtro' : 'Crear Primera Regla'}
-            onAction={() => {
-              if (searchTerm) {
-                setSearchTerm('');
-              } else {
-                handleOpenCreateRule();
-              }
-            }}
           />
         )
+      ) : (
+        <EmptyState
+          capability="alerts.create"
+          icon={Sliders}
+          title={
+            searchTerm || ruleStatusFilter !== "all"
+              ? "No se encontraron reglas con los filtros aplicados"
+              : "No hay reglas de alerta configuradas"
+          }
+          description={
+            searchTerm || ruleStatusFilter !== "all"
+              ? "Prueba otro término de búsqueda o restablece el filtro."
+              : "Define condiciones y umbrales automáticos para recibir avisos por tus canales de notificación."
+          }
+          actionLabel={
+            searchTerm || ruleStatusFilter !== "all" ? "Limpiar filtros" : "Crear primera regla"
+          }
+          onAction={() => {
+            if (searchTerm || ruleStatusFilter !== "all") {
+              setSearchTerm("");
+              setRuleStatusFilter("all");
+            } else {
+              handleOpenCreateRule();
+            }
+          }}
+        />
       )}
 
-      {/* 7. SLIDE-OVER NOCDRAWER FOR ALERT INSPECTION */}
       <AlertInspectionDrawer
         alert={selectedAlert}
         activeTab={drawerTab}
         onTabChange={setDrawerTab}
         onClose={() => setSelectedAlert(null)}
+        hasPrev={hasPrevAlert}
+        hasNext={hasNextAlert}
+        onPrev={() => hasPrevAlert && setSelectedAlert(filteredAlerts[selectedAlertIndex - 1])}
+        onNext={() => hasNextAlert && setSelectedAlert(filteredAlerts[selectedAlertIndex + 1])}
         getModuleName={getModuleName}
         getModuleRoute={getModuleRoute}
         onNavigate={navigate}
         isItemSnoozed={isItemSnoozed}
         onCreateIncident={(id) => createIncidentMutation.mutate(id)}
         isCreatingIncident={createIncidentMutation.isPending}
-        onSnoozeAlert={(id, minutes) =>
-          snoozeAlertMutation.mutate({ id, minutes })
-        }
+        onSnoozeAlert={(id, minutes) => snoozeAlertMutation.mutate({ id, minutes })}
         isSnoozing={snoozeAlertMutation.isPending}
-        onUpdateStatus={(id, status) =>
-          updateAlertStatusMutation.mutate({ id, status })
-        }
+        onUpdateStatus={(id, status) => updateAlertStatusMutation.mutate({ id, status })}
         isUpdatingStatus={updateAlertStatusMutation.isPending}
       />
 
-      {/* 8. SNOOZE MODAL DIALOG */}
+      <AlertRuleInspectionDrawer
+        rule={selectedRule}
+        onClose={() => setSelectedRule(null)}
+        hasPrev={hasPrevRule}
+        hasNext={hasNextRule}
+        onPrev={() => hasPrevRule && setSelectedRule(visibleRules[selectedRuleIndex - 1])}
+        onNext={() => hasNextRule && setSelectedRule(visibleRules[selectedRuleIndex + 1])}
+        getModuleName={getModuleName}
+        isItemSnoozed={isItemSnoozed}
+        onEdit={handleOpenEditRule}
+        onSnooze={(rule) =>
+          setSnoozeTarget({
+            type: "rule",
+            id: rule.id,
+            name: rule.name,
+            isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
+          })
+        }
+        onDelete={setDeleteTarget}
+      />
+
       <AlertSnoozeModal
         target={snoozeTarget}
         snoozeMinutes={snoozeMinutes}
@@ -608,16 +662,15 @@ export default function AlertsPage() {
         onConfirm={handleConfirmSnooze}
         onRemoveSnooze={() => {
           setSnoozeMinutes(0);
-          if (snoozeTarget?.type === 'alert' && snoozeTarget.id) {
+          if (snoozeTarget?.type === "alert" && snoozeTarget.id) {
             snoozeAlertMutation.mutate({ id: snoozeTarget.id, minutes: 0 });
-          } else if (snoozeTarget?.type === 'rule' && snoozeTarget.id) {
+          } else if (snoozeTarget?.type === "rule" && snoozeTarget.id) {
             snoozeRuleMutation.mutate({ id: snoozeTarget.id, minutes: 0 });
           }
         }}
         onClose={() => setSnoozeTarget(null)}
       />
 
-      {/* 9. CREATE / EDIT RULE MODAL */}
       {showRuleModal && (
         <AlertRuleForm
           rule={editingRule}
@@ -626,13 +679,25 @@ export default function AlertsPage() {
         />
       )}
 
-      {/* 10. DELETE CONFIRMATION MODAL */}
       <ConfirmDelete
         isOpen={!!deleteTarget}
-        itemName={deleteTarget?.name || 'esta regla'}
+        itemName={deleteTarget?.name || "esta regla"}
         isDeleting={deleteRuleMutation.isPending}
         onConfirm={() => deleteTarget && deleteRuleMutation.mutate(deleteTarget.id)}
         onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDelete
+        isOpen={confirmBulkDelete}
+        itemName={`${selectedAlertIds.length} alertas seleccionadas`}
+        isDeleting={bulkActionMutation.isPending}
+        onConfirm={() => {
+          bulkActionMutation.mutate(
+            { action: "delete", alert_ids: selectedAlertIds },
+            { onSettled: () => setConfirmBulkDelete(false) }
+          );
+        }}
+        onClose={() => setConfirmBulkDelete(false)}
       />
     </div>
   );
