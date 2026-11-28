@@ -172,8 +172,8 @@ export default function AlertsPage() {
     <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
       <NOCPageHeader
         queryKeys={["alerts-list", "alerts-stats", "alert-rules"]}
-        title="Centro de Alertas Inteligentes & Umbrales"
-        badgeText="SMART ALERTS"
+        title="Alertas"
+        badgeText="ALERTAS INTELIGENTES"
         description="Deduplicación inteligente, anti-flapping, silenciado temporal, simulación previa y enlace directo a módulos."
         icon={<Bell size={26} />}
         autoRefresh={{

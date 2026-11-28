@@ -81,4 +81,20 @@ class ProbeSecurityTests(TestCase):
         self.assertIn("SENTININE_TOKEN_FILE", data["docker_command"])
         self.assertIn("--user 10001:10001", data["docker_command"])
         self.assertNotIn(":latest", data["docker_command"])
+        self.assertIn("SENTININE_TOKEN_FILE", data["installation"]["compose_yaml"])
+        self.assertNotIn(data["raw_token"], data["installation"]["compose_yaml"])
         self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_installation_info_exposes_real_control_host_and_proxy_policy(self):
+        self.client.force_authenticate(self.viewer)
+        with patch.dict("os.environ", {"SENTI9_CONTROL_URL": "https://sentinel.example.test"}):
+            response = self.client.get("/api/v1/agent-probes/installation-info/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        data = response.data["data"]
+        self.assertTrue(data["configured"])
+        self.assertEqual(data["control_host"], "sentinel.example.test")
+        self.assertEqual(data["server_url"], "https://sentinel.example.test")
+        self.assertFalse(data["supports_http_proxy"])
+        self.assertEqual(data["custom_ca_env"], "SENTININE_CONTROL_CA_FILE")
+        self.assertEqual(data["platforms"], ["linux", "compose", "windows"])

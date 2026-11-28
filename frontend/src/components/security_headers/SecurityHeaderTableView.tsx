@@ -1,22 +1,29 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpDown,
+  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
   ExternalLink,
   Loader2,
+  Minus,
   Pause,
   Pencil,
   Play,
   RefreshCw,
   ShieldAlert,
   Trash2,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
-import type { SecurityHeaderTarget } from "../../types/security_headers";
-import GradeBadge from "../common/GradeBadge";
+import type {
+  DirectiveInfo,
+  SecurityHeaderTarget,
+} from "../../types/security_headers";
 import SelectionCheckbox from "../common/SelectionCheckbox";
 import RelativeTime from "../common/connectivity/RelativeTime";
 import RowActionMenu, {
@@ -29,15 +36,18 @@ import {
   TABLE_HEAD_ROW,
   getTableRowClass,
 } from "../common/connectivity/tableTokens";
-import { hasMeasurement, securityHealthTone } from "../../utils/healthPresentation";
+import { hasMeasurement } from "../../utils/healthPresentation";
 import {
   SECURITY_STATE_META,
   calculateSecurityGrade,
-  getSecurityHeaderDisplayUrl,
+  formatSecurityCadence,
+  getCoreHeadersCoverage,
+  getGradeScaleClasses,
+  getNormalizedSiteIdentity,
   getSecurityHeaderHealthState,
   getSecurityHeaderIssueLabel,
-  getSecurityHistorySlotMeta,
-  getSecurityLatencyColorClass,
+  getSecurityScoreTrend,
+  getShortSecurityIssueLabel,
   type SecurityHeaderDensity,
   type SecurityHeaderGroup,
   type SecurityHeaderSortField,
@@ -64,6 +74,28 @@ export interface SecurityHeaderTableViewProps {
   canScan: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+}
+
+function headerChipStyle(status: DirectiveInfo["status"]): {
+  cls: string;
+  label: string;
+} {
+  if (status === "missing" || status === "danger" || status === "invalid") {
+    return {
+      cls: "bg-rose-500/12 border border-rose-500/40 text-rose-300 line-through decoration-rose-400/70",
+      label: status === "missing" ? "ausente" : "insegura",
+    };
+  }
+  if (status === "warning") {
+    return {
+      cls: "bg-amber-500/12 border border-amber-500/40 text-amber-300",
+      label: "mejorable",
+    };
+  }
+  return {
+    cls: "bg-bg-dark/60 border border-border-base/60 text-text-dim",
+    label: "óptima",
+  };
 }
 
 export default function SecurityHeaderTableView({
@@ -114,14 +146,16 @@ export default function SecurityHeaderTableView({
     const isWarning = state === "warning";
     const measured = hasMeasurement(target.last_checked_at);
     const grade = target.last_grade || calculateSecurityGrade(target.last_score);
-    const issueLabel = getSecurityHeaderIssueLabel(target);
-    const displayUrl = getSecurityHeaderDisplayUrl(target.url);
-
-    const recent = target.recent_results || [];
-    const paddedSlots = [
-      ...Array.from({ length: Math.max(0, 8 - recent.length) }).map(() => null),
-      ...recent.slice(-8),
-    ];
+    const gradeScale = getGradeScaleClasses(grade);
+    const fullIssue = getSecurityHeaderIssueLabel(target);
+    const shortIssue = getShortSecurityIssueLabel(target);
+    const identity = getNormalizedSiteIdentity(target);
+    const coverage = getCoreHeadersCoverage(target);
+    const trend = getSecurityScoreTrend(target.recent_results);
+    const cadence = formatSecurityCadence(target.check_interval_seconds);
+    const exposedStack = target.info_leak_detected
+      ? target.server_header || target.powered_by_header || "stack"
+      : null;
 
     const rowBgClass = isSelected
       ? "bg-accent-green/[0.04]"
@@ -140,7 +174,8 @@ export default function SecurityHeaderTableView({
               id: "scan",
               label: "Auditar ahora",
               icon: <RefreshCw size={13} className="text-accent-green" />,
-              disabled: isScanning || target.scan_availability?.status === "cooldown",
+              disabled:
+                isScanning || target.scan_availability?.status === "cooldown",
               onClick: () => onScan(target.id),
             },
           ]
@@ -149,13 +184,13 @@ export default function SecurityHeaderTableView({
         ? [
             {
               id: "edit",
-              label: "Editar endpoint",
+              label: "Editar sitio",
               icon: <Pencil size={13} className="text-sky-400" />,
               onClick: () => onEdit(target),
             },
             {
               id: "toggle",
-              label: target.enabled ? "Pausar escaneo" : "Reanudar escaneo",
+              label: target.enabled ? "Pausar auditoría" : "Reanudar auditoría",
               icon: target.enabled ? (
                 <Pause size={13} className="text-amber-400" />
               ) : (
@@ -180,7 +215,7 @@ export default function SecurityHeaderTableView({
         ? [
             {
               id: "delete",
-              label: "Eliminar endpoint",
+              label: "Eliminar sitio",
               icon: <Trash2 size={13} />,
               danger: true,
               dividerBefore: true,
@@ -205,7 +240,7 @@ export default function SecurityHeaderTableView({
             onSelectTarget(target);
           }
         }}
-        className={`group ${rowHeightClass} cursor-pointer transition-colors border-b border-border-base/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-green/60 ${rowBgClass}`}
+        className={`group ${rowHeightClass} [&_td]:py-0 cursor-pointer transition-colors border-b border-border-base/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-green/60 ${rowBgClass}`}
       >
         {/* 1. Checkbox */}
         <td
@@ -222,23 +257,24 @@ export default function SecurityHeaderTableView({
           />
         </td>
 
-        {/* 2. Estado + motivo conciso */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[210px]`}>
-          <div className="flex items-center gap-2 min-w-0">
+        {/* 2. Estado + motivo corto (detalle completo en tooltip y panel) */}
+        <td className={`${paddingY} px-3 whitespace-nowrap w-[196px]`}>
+          <div className="flex items-center gap-1.5 min-w-0">
             <StatusPill
               size="xs"
               label={meta.label}
               tone={meta.tone}
               shape={meta.shape}
+              title={fullIssue || meta.label}
             />
-            {issueLabel && (
+            {shortIssue && (
               <span
-                className={`inline-flex items-center gap-1 truncate font-mono text-[11px] ${
+                className={`inline-flex items-center gap-1 font-mono text-[11px] whitespace-nowrap ${
                   isCritical ? "text-rose-300" : "text-amber-300"
                 }`}
-                title={target.last_error_message || issueLabel}
+                title={target.last_error_message || fullIssue || shortIssue}
               >
-                {target.info_leak_detected && !target.last_error_message ? (
+                {shortIssue === "Fuga" ? (
                   <ShieldAlert size={11} className="shrink-0 text-amber-400" />
                 ) : (
                   <AlertTriangle
@@ -248,37 +284,63 @@ export default function SecurityHeaderTableView({
                     }`}
                   />
                 )}
-                <span className="truncate">{issueLabel}</span>
+                <span>{shortIssue}</span>
               </span>
             )}
           </div>
         </td>
 
-        {/* 3. Endpoint (flexible single line: white name + muted display URL without https://) */}
+        {/* 3. Sitio (sin duplicar nombre=host, chip Uptime, chip fuga de servidor) */}
         <td className={`${paddingY} px-3 max-w-0`}>
           <div className="flex min-w-0 items-center gap-2">
             <span
-              className={`shrink-0 max-w-[46%] truncate font-semibold text-xs transition-colors ${
+              className={`truncate font-semibold text-xs transition-colors ${
+                identity.secondary ? "shrink-0 max-w-[42%]" : "min-w-0"
+              } ${
                 isPaused
                   ? "text-slate-400"
                   : "text-text-main group-hover:text-accent-green"
               }`}
-              title={target.name}
+              title={identity.primary}
             >
-              {target.name}
+              {identity.primary}
             </span>
-            <span
-              className="truncate font-mono text-[11px] text-text-dim"
-              title={target.url}
-            >
-              {displayUrl}
-            </span>
+            {identity.secondary && (
+              <span
+                className="truncate font-mono text-[11px] text-text-dim min-w-0"
+                title={target.url}
+              >
+                {identity.secondary}
+              </span>
+            )}
+            {exposedStack && (
+              <span
+                title={`Cabecera expuesta: ${exposedStack}`}
+                className="hidden xl:inline-flex items-center gap-1 shrink-0 max-w-[140px] truncate rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300"
+              >
+                <ShieldAlert size={10} className="shrink-0" />
+                <span className="truncate">Expone {exposedStack}</span>
+              </span>
+            )}
+            {target.linked_monitoring_target && (
+              <Link
+                to={`/monitoring?selected=${target.linked_monitoring_target.id}`}
+                onClick={(e) => e.stopPropagation()}
+                title={`Ver en Uptime: ${target.linked_monitoring_target.name}`}
+                className="hidden lg:inline-flex items-center gap-0.5 shrink-0 max-w-[110px] truncate rounded-md border border-border-base/80 bg-bg-dark/80 px-1.5 py-0.5 font-mono text-[10px] text-text-muted hover:border-accent-green/50 hover:text-accent-green transition-colors"
+              >
+                <ArrowUpRight size={10} className="shrink-0" />
+                <span className="truncate">
+                  {target.linked_monitoring_target.name}
+                </span>
+              </Link>
+            )}
             <a
               href={target.url}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              title="Abrir URL"
+              title="Abrir sitio"
               aria-label={`Abrir ${target.url}`}
               className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-text-dim hover:text-accent-green transition-opacity"
             >
@@ -287,111 +349,96 @@ export default function SecurityHeaderTableView({
           </div>
         </td>
 
-        {/* 4. Score & Grade */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[118px]`}>
+        {/* 4. Puntuación compacta (F · 37, sin solapamiento, escala de color real) */}
+        <td className={`${paddingY} px-3 whitespace-nowrap overflow-hidden`}>
           {target.last_error_message ? (
             <span className="font-mono text-xs font-semibold text-rose-400">
               Error
             </span>
-          ) : measured ? (
-            <div className="flex items-center gap-1.5">
-              <GradeBadge
-                grade={grade}
-                score={target.last_score}
-                tone={securityHealthTone(target)}
-              />
-              {target.last_score !== null && (
-                <span className="font-mono text-xs text-text-muted">
-                  {target.last_score}
-                </span>
-              )}
-            </div>
-          ) : (
-            <span className="font-mono text-xs text-text-dim">—</span>
-          )}
-        </td>
-
-        {/* 5. Blindaje Crítico */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[156px]`}>
-          {measured && !target.last_error_message ? (
-            <div className="flex items-center gap-1 font-mono text-[10px]">
-              <span
-                className={`px-1.5 py-0.5 rounded ${
-                  target.has_hsts
-                    ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-semibold"
-                    : "bg-bg-dark border border-border-base/60 text-text-dim"
-                }`}
-                title={target.has_hsts ? "HSTS presente" : "HSTS ausente"}
-              >
-                HSTS
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded ${
-                  target.has_csp
-                    ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-semibold"
-                    : "bg-bg-dark border border-border-base/60 text-text-dim"
-                }`}
-                title={target.has_csp ? "CSP presente" : "CSP ausente"}
-              >
-                CSP
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded ${
-                  target.has_xfo
-                    ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-semibold"
-                    : "bg-bg-dark border border-border-base/60 text-text-dim"
-                }`}
-                title={
-                  target.has_xfo
-                    ? "X-Frame-Options presente"
-                    : "X-Frame-Options ausente"
-                }
-              >
-                XFO
-              </span>
-            </div>
-          ) : (
-            <span className="font-mono text-xs text-text-dim">—</span>
-          )}
-        </td>
-
-        {/* 6. Latencia (own threshold color) */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[86px]`}>
-          {target.last_response_time_ms !== null &&
-          target.last_response_time_ms !== undefined ? (
+          ) : measured && grade ? (
             <span
-              className={`font-mono text-xs ${getSecurityLatencyColorClass(
-                target.last_response_time_ms,
-              )}`}
+              title={`Grado ${grade} · ${target.last_score ?? 0}/100 pts · meta ≥ ${target.score_target ?? 70}`}
+              className={`inline-flex items-center justify-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap ${gradeScale.pill}`}
             >
-              {target.last_response_time_ms} ms
+              <span>{grade}</span>
+              <span className="opacity-60">·</span>
+              <span>
+                {target.last_score !== null ? Math.round(target.last_score) : "—"}
+              </span>
             </span>
           ) : (
             <span className="font-mono text-xs text-text-dim">—</span>
           )}
         </td>
 
-        {/* 7. Historial (8 barras reales) */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[98px]`}>
-          <div
-            className="flex items-center gap-[3px] h-3 w-20"
-            aria-label={`Historial de auditorías de ${target.name}`}
-          >
-            {paddedSlots.map((slot, idx) => {
-              const slotMeta = getSecurityHistorySlotMeta(slot);
-              return (
-                <div
-                  key={slot?.id || idx}
-                  title={slotMeta.tooltip}
-                  className={`flex-1 h-full rounded-[2px] ${slotMeta.cls}`}
-                />
-              );
-            })}
-          </div>
+        {/* 5. Cabeceras (semántica correcta: rojo = ausente, ámbar = mejorable, tenue = presente) */}
+        <td className={`${paddingY} px-3 whitespace-nowrap overflow-hidden`}>
+          {measured && !target.last_error_message ? (
+            <div className="flex items-center gap-1.5 font-mono text-[10px] min-w-0">
+              <span
+                className="text-[11px] text-text-muted tabular-nums shrink-0"
+                title={`${coverage.present} de ${coverage.total} cabeceras clave presentes`}
+              >
+                {coverage.present}/{coverage.total}
+              </span>
+              <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+                {coverage.chips.map((chip) => {
+                  const style = headerChipStyle(chip.status);
+                  return (
+                    <span
+                      key={chip.key}
+                      className={`px-1.5 py-0.5 rounded font-medium shrink-0 ${style.cls}`}
+                      title={`${chip.name}: ${style.label}`}
+                    >
+                      {chip.shortCode}
+                    </span>
+                  );
+                })}
+                {coverage.extraCount > 0 && (
+                  <span
+                    className="px-1 py-0.5 rounded text-text-dim shrink-0"
+                    title={`${coverage.extraCount} cabeceras adicionales evaluadas en el panel`}
+                  >
+                    +{coverage.extraCount}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <span className="font-mono text-xs text-text-dim">—</span>
+          )}
         </td>
 
-        {/* 8. Último análisis */}
-        <td className={`${paddingY} px-3 whitespace-nowrap w-[112px]`}>
+        {/* 6. Tendencia de puntuación (reemplaza barras repetitivas) */}
+        <td
+          className={`${paddingY} px-3 whitespace-nowrap overflow-hidden text-xs`}
+          title={trend.tooltip}
+        >
+          {trend.direction === "up" ? (
+            <span className="inline-flex items-center gap-1 font-mono text-emerald-400 font-semibold tabular-nums">
+              <TrendingUp size={12} className="shrink-0" />
+              <span>{trend.label}</span>
+            </span>
+          ) : trend.direction === "down" ? (
+            <span className="inline-flex items-center gap-1 font-mono text-rose-400 font-semibold tabular-nums">
+              <TrendingDown size={12} className="shrink-0" />
+              <span>{trend.label}</span>
+            </span>
+          ) : trend.direction === "flat" ? (
+            <span className="inline-flex items-center gap-1 font-sans text-text-dim truncate max-w-full">
+              <Minus size={11} className="shrink-0 opacity-70" />
+              <span className="truncate">{trend.label}</span>
+            </span>
+          ) : (
+            <span className="font-mono text-text-dim">—</span>
+          )}
+        </td>
+
+        {/* 7. Último análisis (cadencia en tooltip) */}
+        <td
+          className={`${paddingY} px-3 whitespace-nowrap overflow-hidden`}
+          title={`Frecuencia: ${cadence}`}
+        >
           <RelativeTime
             value={target.last_checked_at}
             emptyLabel="Sin ejecutar"
@@ -399,9 +446,9 @@ export default function SecurityHeaderTableView({
           />
         </td>
 
-        {/* 9. Acciones (hover / focus / touch via RowActionMenu) */}
+        {/* 8. Acciones */}
         <td
-          className={`${paddingY} px-3 text-right whitespace-nowrap w-[96px]`}
+          className={`${paddingY} px-3 text-right whitespace-nowrap w-[88px]`}
           onClick={(e) => e.stopPropagation()}
         >
           <RowActionMenu
@@ -465,17 +512,16 @@ export default function SecurityHeaderTableView({
       className="connectivity-directory-table w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-xl font-sans"
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1020px] table-fixed text-left text-xs text-text-main border-collapse">
+        <table className="w-full min-w-[1000px] table-fixed text-left text-xs text-text-main border-collapse">
           <colgroup>
             <col className="w-10" />
-            <col className="w-[210px]" />
+            <col className="w-[196px]" />
             <col />
-            <col className="w-[118px]" />
-            <col className="w-[156px]" />
-            <col className="w-[86px]" />
-            <col className="w-[98px]" />
-            <col className="w-[112px]" />
-            <col className="w-[96px]" />
+            <col className="w-[88px]" />
+            <col className="w-[216px]" />
+            <col className="w-[152px]" />
+            <col className="w-[120px]" />
+            <col className="w-[88px]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-bg-dark/95 backdrop-blur-md border-b border-border-base">
             <tr
@@ -484,19 +530,18 @@ export default function SecurityHeaderTableView({
               <th scope="col" className="px-3 w-10">
                 <SelectionCheckbox
                   checked={allSelected}
-                  label="Seleccionar todos los recursos de esta página"
+                  label="Seleccionar todos los sitios de esta página"
                   onChange={onSelectAll}
                 />
               </th>
               {sortHeader("status", "Estado", "Ordenar por estado")}
-              {sortHeader("name", "Endpoint", "Ordenar por nombre")}
+              {sortHeader("name", "Sitio", "Ordenar por sitio")}
               {sortHeader("score", "Score", "Ordenar por puntuación")}
               <th scope="col" className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>
-                Blindaje
+                Cabeceras
               </th>
-              {sortHeader("latency", "Latencia", "Ordenar por latencia HTTP")}
               <th scope="col" className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>
-                Historial
+                Tendencia
               </th>
               {sortHeader("checked", "Último análisis", "Ordenar por fecha")}
               <th
@@ -520,7 +565,7 @@ export default function SecurityHeaderTableView({
                     onClick={() => onToggleGroup(group.key)}
                     className="bg-bg-dark/70 hover:bg-bg-dark cursor-pointer transition-colors border-y border-border-base/60 select-none"
                   >
-                    <td colSpan={9} className="py-1.5 px-3">
+                    <td colSpan={8} className="py-1.5 px-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           {isCollapsed ? (

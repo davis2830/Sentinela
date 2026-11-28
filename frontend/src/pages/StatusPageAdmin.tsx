@@ -50,7 +50,7 @@ export default function StatusPageAdmin() {
     <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
       {/* 1. TOP HEADER (Standard NOC Header) */}
       <NOCPageHeader autoRefresh={{enabled:autoRefresh.enabled,countdown:autoRefresh.countdown,onToggle:autoRefresh.toggle}} queryKeys={["status-page-pages","status-page-stats","status-page-maintenances","status-page-subscribers"]}
-        title="Administración de Status Page"
+        title="Página de estado"
         badgeText="ESTADO PÚBLICO"
         description="Portales de transparencia multi-empresa, publicación de componentes, mantenimientos y suscriptores."
         icon={<Activity size={26} />}

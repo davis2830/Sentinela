@@ -1,4 +1,4 @@
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, X } from "lucide-react";
 import type { APICheckRecentResult, APICheckTarget } from "../../types/api_checks";
 import SelectionCheckbox from "../common/SelectionCheckbox";
 import RelativeTime from "../common/connectivity/RelativeTime";
@@ -13,6 +13,7 @@ import {
   getLatencyOwnColor,
   getMethodBadgeClass,
   getSchemaContractSummary,
+  isAPICheckStale,
   stripProtocol,
   type APICheckDensity,
 } from "./useAPIChecks";
@@ -69,10 +70,11 @@ export default function APICheckCard({
   onDelete,
 }: APICheckCardProps) {
   const isCompact = density === "compact";
+  const stale = isAPICheckStale(target);
   const state = getAPICheckHealthState(target);
   const meta = API_STATE_META[state];
   const isFail = state === "fail";
-  const isWarn = state === "slow" || state === "rate_limited";
+  const isWarn = state === "slow" || state === "rate_limited" || state === "stale";
   const forceCheckbox = isSelected || hasAnySelection;
 
   const failureReason = getApiFailureReason(target);
@@ -206,15 +208,17 @@ export default function APICheckCard({
           </span>
         ) : schemaSummary ? (
           <span
-            className={
+            className={`inline-flex items-center gap-1 ${
               schemaSummary.valid === true
                 ? "text-emerald-400"
                 : schemaSummary.valid === false
                   ? "text-rose-400"
                   : "text-text-muted"
-            }
+            }`}
           >
-            {schemaSummary.label}
+            <span>{schemaSummary.label}</span>
+            {schemaSummary.valid === true && <Check size={11} aria-hidden="true" />}
+            {schemaSummary.valid === false && <X size={11} aria-hidden="true" />}
           </span>
         ) : (
           <span className="text-text-dim text-[11px] font-sans">
@@ -222,7 +226,9 @@ export default function APICheckCard({
               ? "Monitoreo en pausa"
               : state === "pending"
                 ? "Esperando primera ejecución"
-                : `HTTP ${target.last_http_status ?? target.expected_status}`}
+                : state === "stale"
+                  ? "Sin actualizar"
+                  : "Correcto"}
           </span>
         )}
       </div>
@@ -268,6 +274,7 @@ export default function APICheckCard({
         <RelativeTime
           value={target.last_checked_at}
           emptyLabel="Sin ejecutar"
+          className={stale ? "text-amber-400 font-semibold" : ""}
         />
       </div>
     </div>

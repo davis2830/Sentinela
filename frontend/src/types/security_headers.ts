@@ -2,9 +2,15 @@ export type SecurityGrade = "A+" | "A" | "B" | "C" | "D" | "F";
 
 export interface DirectiveInfo {
   present: boolean;
-  status: "optimal" | "warning" | "danger" | "invalid" | "missing";
+  status: "optimal" | "warning" | "danger" | "invalid" | "missing" | "optional";
   value: string | null;
   notes?: string;
+  weight?: number;
+  points_earned?: number;
+  points_potential?: number;
+  optional?: boolean;
+  covered_by_csp?: boolean;
+  deprecated?: boolean;
   max_age?: number | null;
   include_subdomains?: boolean;
   preload?: boolean;
@@ -66,6 +72,10 @@ export interface SecurityHeaderTarget {
   last_error_message?: string | null;
   headers_found_count?: number | null;
   headers_missing_count?: number | null;
+  header_statuses?: Record<string, DirectiveInfo["status"]>;
+  linked_monitoring_target?: { id: string; name: string } | null;
+  check_interval_seconds?: number;
+  score_target?: number;
   recent_results?: SecurityHeaderRecentResult[];
   alert_summary?: SecurityHeaderAlertSummary;
   created_at: string;

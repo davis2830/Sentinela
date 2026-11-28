@@ -9,9 +9,7 @@ from rest_framework.exceptions import ValidationError
 VERSION = "1.8.0"
 
 
-def profile(probe, platform="linux", distribution="registry"):
-    if platform not in ("linux", "windows") or distribution not in ("registry", "local"):
-        raise ValidationError("Plataforma o distribución no válida.")
+def _control_config():
     server = os.environ.get("SENTI9_CONTROL_URL", "").rstrip("/")
     parsed = urlsplit(server)
     try:
@@ -31,12 +29,84 @@ def profile(probe, platform="linux", distribution="registry"):
         and parsed.path in ("", "/")
     )
     configured = configured and not bool(re.search(r"[\s\"'$`;]", server))
-    identifier = str(probe.pk).split("-")[0]
-    name, volume = f"senti9-{identifier}", f"senti9-{identifier}-state"
     image = os.environ.get("SENTI9_IMAGE", f"davis1924/senti9:{VERSION}")
     if not re.fullmatch(r"[a-zA-Z0-9._/:@-]+", image):
         raise ValidationError("Referencia de imagen no válida.")
     available = os.environ.get("SENTI9_DISTRIBUTION_READY", "false").lower() == "true"
+    return server, parsed, development, configured, image, available
+
+
+def installation_info():
+    """Read-only server metadata for Senti9 requirements & installation guide."""
+    server, parsed, development, configured, image, _available = _control_config()
+    control_host = None
+    if configured and parsed.hostname:
+        control_host = f"{parsed.hostname}:{parsed.port}" if parsed.port else parsed.hostname
+    return {
+        "version": VERSION,
+        "image": image,
+        "configured": configured,
+        "development": development,
+        "server_url": server if configured else None,
+        "control_host": control_host,
+        "scheme": parsed.scheme if configured else None,
+        "supports_http_proxy": False,
+        "custom_ca_env": "SENTININE_CONTROL_CA_FILE",
+        "poll_interval_seconds": 10,
+        "platforms": ["linux", "compose", "windows"],
+    }
+
+
+def _build_compose_yaml(*, name, volume, image, server, development):
+    env_lines = [
+        f'      SENTININE_SERVER: "{server}"',
+        "      SENTININE_TOKEN_FILE: /run/secrets/sentinine_token",
+        "      SENTININE_STATE_DIR: /data",
+        f"      SENTININE_ENV: {'development' if development else 'production'}",
+    ]
+    if development:
+        env_lines.append('      SENTININE_ALLOW_HTTP: "true"')
+    extra_hosts = (
+        "\n    extra_hosts:\n      - \"host.docker.internal:host-gateway\""
+        if development
+        else ""
+    )
+    return (
+        "services:\n"
+        "  senti9:\n"
+        f"    image: {image}\n"
+        f"    container_name: {name}\n"
+        "    restart: unless-stopped\n"
+        '    user: "10001:10001"\n'
+        "    read_only: true\n"
+        "    cap_drop: [ALL]\n"
+        '    security_opt: ["no-new-privileges:true"]\n'
+        "    pids_limit: 128\n"
+        "    mem_limit: 256m\n"
+        "    cpus: 1.0\n"
+        "    tmpfs:\n"
+        "      - /tmp:rw,noexec,nosuid,size=16m,mode=1777\n"
+        "    environment:\n"
+        + "\n".join(env_lines)
+        + f"{extra_hosts}\n"
+        "    secrets:\n"
+        "      - sentinine_token\n"
+        "    volumes:\n"
+        f"      - {volume}:/data\n\n"
+        "secrets:\n"
+        "  sentinine_token:\n"
+        f"    file: ./{name}-token.txt\n\n"
+        "volumes:\n"
+        f"  {volume}:\n"
+    )
+
+
+def profile(probe, platform="linux", distribution="registry"):
+    if platform not in ("linux", "windows") or distribution not in ("registry", "local"):
+        raise ValidationError("Plataforma o distribución no válida.")
+    server, _parsed, development, configured, image, available = _control_config()
+    identifier = str(probe.pk).split("-")[0]
+    name, volume = f"senti9-{identifier}", f"senti9-{identifier}-state"
     args = [
         "docker run -d",
         f"--name {name}",
@@ -76,6 +146,17 @@ def profile(probe, platform="linux", distribution="registry"):
         "volume_name": volume,
         "token_preparation": preparation,
         "command": join.join(args) if configured else "",
+        "compose_yaml": (
+            _build_compose_yaml(
+                name=name,
+                volume=volume,
+                image=image,
+                server=server,
+                development=development,
+            )
+            if configured
+            else ""
+        ),
         "diagnostic_command": f"docker exec {name} python -m diagnostics",
         "status_command": f"docker exec {name} python -m delivery status",
         "drain_command": f"docker exec {name} python -m delivery drain",

@@ -1,6 +1,17 @@
 import { useEffect, useRef } from "react";
-export function useDialogFocus(open: boolean, focusKey?: string | number) {
+
+export interface UseDialogFocusOptions {
+  /** Focus the dialog container instead of the first button (avoids spurious focus rings on nav arrows). */
+  focusContainer?: boolean;
+}
+
+export function useDialogFocus(
+  open: boolean,
+  focusKey?: string | number,
+  options?: UseDialogFocusOptions,
+) {
   const ref = useRef<HTMLDivElement>(null);
+  const focusContainer = Boolean(options?.focusContainer);
   useEffect(() => {
     if (!open || !ref.current) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -29,13 +40,17 @@ export function useDialogFocus(open: boolean, focusKey?: string | number) {
             details.contains(el) && details.querySelector("summary") !== el,
         );
       });
-    (
-      root.querySelector<HTMLElement>(
-        '[data-autofocus]:not([disabled]), input:not([disabled]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea:not([disabled]), select:not([disabled])',
-      ) ||
-      controls()[0] ||
-      root
-    ).focus();
+    if (focusContainer) {
+      root.focus({ preventScroll: true });
+    } else {
+      (
+        root.querySelector<HTMLElement>(
+          '[data-autofocus]:not([disabled]), input:not([disabled]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea:not([disabled]), select:not([disabled])',
+        ) ||
+        controls()[0] ||
+        root
+      ).focus();
+    }
     const trap = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
       const list = controls();
@@ -71,6 +86,6 @@ export function useDialogFocus(open: boolean, focusKey?: string | number) {
       document.body.style.overflow = previousOverflow;
       if (previous?.isConnected) previous.focus();
     };
-  }, [open, focusKey]);
+  }, [open, focusKey, focusContainer]);
   return ref;
 }

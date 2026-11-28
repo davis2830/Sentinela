@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Globe, Plug, ShieldAlert, type LucideIcon } from "lucide-react";
 import type { APICheckTarget, HTTPMethod } from "../../types/api_checks";
 import { hasMeasurement } from "../../utils/healthPresentation";
@@ -12,6 +12,7 @@ export type APICheckHealthState =
   | "fail"
   | "rate_limited"
   | "slow"
+  | "stale"
   | "pass"
   | "paused"
   | "pending";
@@ -57,26 +58,33 @@ export const API_STATE_META: Record<APICheckHealthState, APICheckStateMeta> = {
     textClass: "text-amber-400",
     rank: 2,
   },
+  stale: {
+    label: "Sin actualizar",
+    tone: "warning",
+    shape: "clock",
+    textClass: "text-amber-400",
+    rank: 3,
+  },
   pass: {
     label: "Correcto",
     tone: "success",
     shape: "check",
     textClass: "text-emerald-400",
-    rank: 3,
+    rank: 4,
   },
   paused: {
     label: "Pausado",
     tone: "muted",
     shape: "pause",
     textClass: "text-slate-400",
-    rank: 4,
+    rank: 5,
   },
   pending: {
     label: "Pendiente",
     tone: "neutral",
     shape: "clock",
     textClass: "text-slate-400",
-    rank: 5,
+    rank: 6,
   },
 };
 
@@ -89,9 +97,80 @@ export const ALL_HTTP_METHODS: HTTPMethod[] = [
   "HEAD",
 ];
 
-export function getAPICheckHealthState(
+/**
+ * Returns true when an active, previously-measured endpoint has not run
+ * for more than 3× its configured check cadence.
+ */
+export function isAPICheckStale(
   target: APICheckTarget,
-): APICheckHealthState {
+  nowMs: number = Date.now(),
+): boolean {
+  if (!target.enabled || !hasMeasurement(target.last_checked_at)) return false;
+  const checkedAt = Date.parse(target.last_checked_at as string);
+  if (!Number.isFinite(checkedAt)) return false;
+  const cadenceSec = Math.max(target.check_interval || 60, 30);
+  return nowMs - checkedAt > cadenceSec * 3 * 1000;
+}
+
+export function getAPICheckAgeMinutes(
+  iso: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!iso) return null;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return null;
+  return Math.max(1, Math.floor((nowMs - ts) / 60_000));
+}
+
+export interface GlobalMonitoringStaleness {
+  isStale: boolean;
+  minutesSinceLastRun: number;
+  staleCount: number;
+  activeMeasuredCount: number;
+}
+
+/**
+ * Detects when background monitoring has stopped across all active measured endpoints.
+ */
+export function getGlobalMonitoringStaleness(
+  targets: APICheckTarget[],
+  nowMs: number = Date.now(),
+): GlobalMonitoringStaleness {
+  const activeMeasured = targets.filter(
+    (t) => t.enabled && hasMeasurement(t.last_checked_at),
+  );
+  if (activeMeasured.length === 0) {
+    return {
+      isStale: false,
+      minutesSinceLastRun: 0,
+      staleCount: 0,
+      activeMeasuredCount: 0,
+    };
+  }
+  let staleCount = 0;
+  let newestMs = 0;
+  for (const t of activeMeasured) {
+    if (isAPICheckStale(t, nowMs)) staleCount++;
+    const ts = Date.parse(t.last_checked_at as string);
+    if (Number.isFinite(ts) && ts > newestMs) newestMs = ts;
+  }
+  const allStale = staleCount === activeMeasured.length;
+  const minutesSinceLastRun =
+    newestMs > 0 ? Math.max(1, Math.floor((nowMs - newestMs) / 60_000)) : 0;
+  return {
+    isStale: allStale && minutesSinceLastRun >= 1,
+    minutesSinceLastRun,
+    staleCount,
+    activeMeasuredCount: activeMeasured.length,
+  };
+}
+
+/**
+ * State of the last recorded execution (ignoring staleness).
+ */
+export function getAPICheckRawState(
+  target: APICheckTarget,
+): Exclude<APICheckHealthState, "stale"> {
   if (!target.enabled) return "paused";
   if (!hasMeasurement(target.last_checked_at) || !target.last_status) {
     return "pending";
@@ -105,6 +184,16 @@ export function getAPICheckHealthState(
   if (s === "slow" || s === "degraded") return "slow";
   if (s === "pass" || s === "up" || s === "ok") return "pass";
   return "pending";
+}
+
+export function getAPICheckHealthState(
+  target: APICheckTarget,
+  nowMs: number = Date.now(),
+): APICheckHealthState {
+  const raw = getAPICheckRawState(target);
+  if (raw === "paused" || raw === "pending") return raw;
+  if (isAPICheckStale(target, nowMs)) return "stale";
+  return raw;
 }
 
 /**
@@ -196,7 +285,7 @@ export function getSchemaContractSummary(
       failed: 0,
       passed: total,
       valid: true,
-      label: `${total} ${total === 1 ? "campo" : "campos"} ✓`,
+      label: `${total} ${total === 1 ? "campo" : "campos"}`,
     };
   }
   if (valid === false) {
@@ -207,7 +296,7 @@ export function getSchemaContractSummary(
       failed,
       passed,
       valid: false,
-      label: `${passed} de ${total} ✗`,
+      label: `${passed} de ${total}`,
     };
   }
   return {
@@ -219,14 +308,17 @@ export function getSchemaContractSummary(
   };
 }
 
+/**
+ * Full human-readable failure reason (for tooltips and detail drawer).
+ */
 export function getApiFailureReason(target: APICheckTarget): string | null {
   if (!target.enabled) return null;
   if (target.failure_reason) return target.failure_reason;
-  const state = getAPICheckHealthState(target);
-  if (state === "pass" || state === "paused" || state === "pending") {
+  const rawState = getAPICheckRawState(target);
+  if (rawState === "pass" || rawState === "paused" || rawState === "pending") {
     return null;
   }
-  if (state === "rate_limited") return "429 · límite de velocidad";
+  if (rawState === "rate_limited") return "429 · límite de velocidad";
   if (target.last_http_status === null || target.last_http_status === undefined) {
     return "sin respuesta";
   }
@@ -234,13 +326,45 @@ export function getApiFailureReason(target: APICheckTarget): string | null {
     return `${target.last_http_status} ≠ ${target.expected_status}`;
   }
   if (
-    state === "slow" &&
+    rawState === "slow" &&
     target.last_response_time_ms !== null &&
     target.last_response_time_ms !== undefined
   ) {
     return `${Math.round(target.last_response_time_ms)} ms > ${target.expected_response_time_ms} ms`;
   }
   return null;
+}
+
+/**
+ * Compact non-truncating reason for table rows (full details stay in tooltip & panel).
+ */
+export function getShortApiFailureReason(target: APICheckTarget): string | null {
+  if (!target.enabled) return null;
+  const rawState = getAPICheckRawState(target);
+  if (rawState === "pass" || rawState === "paused" || rawState === "pending") {
+    return null;
+  }
+  if (rawState === "rate_limited") return "429";
+  if (target.last_http_status === null || target.last_http_status === undefined) {
+    return "Sin respuesta";
+  }
+  if (target.last_http_status !== target.expected_status) {
+    return `${target.last_http_status} ≠ ${target.expected_status}`;
+  }
+  if (target.last_schema_valid === false) {
+    return "Contrato";
+  }
+  const full = (target.failure_reason || "").toLowerCase();
+  if (full.includes("schema") || full.includes("contrato") || full.includes("json")) {
+    return "Contrato";
+  }
+  if (full.includes("header") || full.includes("cabecera")) {
+    return "Cabeceras";
+  }
+  if (rawState === "slow") {
+    return `> ${target.expected_response_time_ms} ms`;
+  }
+  return "Error";
 }
 
 export function buildSafeCurl(target: APICheckTarget): string {
@@ -277,6 +401,7 @@ export interface APICheckSummaryMetrics {
   failCount: number;
   rateLimitedCount: number;
   slowCount: number;
+  staleCount: number;
   passCount: number;
   pausedCount: number;
   pendingCount: number;
@@ -285,6 +410,7 @@ export interface APICheckSummaryMetrics {
 
 interface UseAPIChecksArgs {
   targets: APICheckTarget[];
+  statusFilter?: string;
   hostFilter: string;
   schemaFilter: APICheckSchemaFilter;
   sortField: APICheckSortField;
@@ -294,12 +420,25 @@ interface UseAPIChecksArgs {
 
 export function useAPIChecks({
   targets,
+  statusFilter = "all",
   hostFilter,
   schemaFilter,
   sortField,
   sortAsc,
   groupBy,
 }: UseAPIChecksArgs) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const globalStaleness = useMemo(
+    () => getGlobalMonitoringStaleness(targets, nowMs),
+    [targets, nowMs],
+  );
+
   const facets = useMemo(() => {
     const hosts = new Set<string>();
     const methods = new Set<HTTPMethod>();
@@ -317,6 +456,7 @@ export function useAPIChecks({
     let failCount = 0;
     let rateLimitedCount = 0;
     let slowCount = 0;
+    let staleCount = 0;
     let passCount = 0;
     let pausedCount = 0;
     let pendingCount = 0;
@@ -324,10 +464,11 @@ export function useAPIChecks({
     let latencyCount = 0;
 
     for (const t of targets) {
-      const st = getAPICheckHealthState(t);
+      const st = getAPICheckHealthState(t, nowMs);
       if (st === "fail") failCount++;
       else if (st === "rate_limited") rateLimitedCount++;
       else if (st === "slow") slowCount++;
+      else if (st === "stale") staleCount++;
       else if (st === "pass") passCount++;
       else if (st === "paused") pausedCount++;
       else pendingCount++;
@@ -347,16 +488,20 @@ export function useAPIChecks({
       failCount,
       rateLimitedCount,
       slowCount,
+      staleCount,
       passCount,
       pausedCount,
       pendingCount,
       avgLatencyMs:
         latencyCount > 0 ? Math.round(latencySum / latencyCount) : null,
     };
-  }, [targets]);
+  }, [targets, nowMs]);
 
   const sortedTargets = useMemo(() => {
     const filtered = targets.filter((t) => {
+      if (statusFilter === "stale" && !isAPICheckStale(t, nowMs)) {
+        return false;
+      }
       if (hostFilter !== "all" && extractApiHost(t.url) !== hostFilter) {
         return false;
       }
@@ -374,8 +519,8 @@ export function useAPIChecks({
       let cmp = 0;
       if (sortField === "status") {
         cmp =
-          API_STATE_META[getAPICheckHealthState(a)].rank -
-          API_STATE_META[getAPICheckHealthState(b)].rank;
+          API_STATE_META[getAPICheckHealthState(a, nowMs)].rank -
+          API_STATE_META[getAPICheckHealthState(b, nowMs)].rank;
       } else if (sortField === "name") {
         cmp = a.name.localeCompare(b.name);
       } else if (sortField === "method") {
@@ -392,14 +537,14 @@ export function useAPIChecks({
       if (cmp !== 0) return cmp * dir;
       return a.name.localeCompare(b.name);
     });
-  }, [targets, hostFilter, schemaFilter, sortField, sortAsc]);
+  }, [targets, statusFilter, hostFilter, schemaFilter, sortField, sortAsc, nowMs]);
 
   const groupedTargets = useMemo<APICheckGroup[] | null>(() => {
     if (groupBy === "none") return null;
     const map = new Map<string, APICheckGroup & { order: number }>();
 
     for (const t of sortedTargets) {
-      const state = getAPICheckHealthState(t);
+      const state = getAPICheckHealthState(t, nowMs);
       let key: string;
       let label: string;
       let icon: LucideIcon;
@@ -428,7 +573,12 @@ export function useAPIChecks({
         map.set(key, group);
       }
       group.targets.push(t);
-      if (state === "fail" || state === "slow" || state === "rate_limited") {
+      if (
+        state === "fail" ||
+        state === "slow" ||
+        state === "rate_limited" ||
+        state === "stale"
+      ) {
         group.problemCount++;
       }
     }
@@ -447,7 +597,7 @@ export function useAPIChecks({
         targets: item.targets,
         problemCount: item.problemCount,
       }));
-  }, [sortedTargets, groupBy]);
+  }, [sortedTargets, groupBy, nowMs]);
 
-  return { facets, summary, sortedTargets, groupedTargets };
+  return { facets, summary, globalStaleness, sortedTargets, groupedTargets };
 }

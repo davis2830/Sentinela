@@ -72,11 +72,12 @@ export default function APICheckToolbar({
     onGroupByChange("none");
   };
 
-  const failCount = stats?.fail_count ?? summary.failCount;
+  const staleCount = summary.staleCount;
+  const failCount = staleCount > 0 ? summary.failCount : (stats?.fail_count ?? summary.failCount);
   const rateLimitedCount =
-    stats?.rate_limited_count ?? summary.rateLimitedCount;
-  const slowCount = stats?.slow_count ?? summary.slowCount;
-  const passCount = stats?.pass_count ?? summary.passCount;
+    staleCount > 0 ? summary.rateLimitedCount : (stats?.rate_limited_count ?? summary.rateLimitedCount);
+  const slowCount = staleCount > 0 ? summary.slowCount : (stats?.slow_count ?? summary.slowCount);
+  const passCount = staleCount > 0 ? summary.passCount : (stats?.pass_count ?? summary.passCount);
   const pausedCount = stats?.paused_count ?? summary.pausedCount;
   const pendingCount = stats?.pending_count ?? summary.pendingCount;
   const avgLatency =
@@ -107,6 +108,14 @@ export default function APICheckToolbar({
       count: slowCount,
       tone: "warning",
       title: "Endpoints cuya latencia superó su límite configurado",
+    },
+    {
+      key: "stale",
+      label: `${staleCount} sin actualizar`,
+      count: staleCount,
+      tone: "warning",
+      hideWhenZero: true,
+      title: "Endpoints cuyo último check superó 3 veces su cadencia configurada",
     },
     {
       key: "pass",
@@ -190,14 +199,14 @@ export default function APICheckToolbar({
 
             <div className="space-y-1">
               <label className="block text-[11px] font-medium text-text-muted">
-                Contrato Schema
+                Contrato
               </label>
               <select
                 value={schemaFilter}
                 onChange={(e) =>
                   onSchemaFilterChange(e.target.value as APICheckSchemaFilter)
                 }
-                aria-label="Filtrar por contrato Schema"
+                aria-label="Filtrar por contrato"
                 className="w-full bg-bg-dark border border-border-base rounded-lg px-2 py-1.5 text-xs text-text-main focus:border-accent-green focus:outline-none cursor-pointer"
               >
                 <option value="all">Todos</option>

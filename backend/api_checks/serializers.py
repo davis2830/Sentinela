@@ -176,6 +176,10 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
         ):
             data["request_headers"] = {}
             data["request_body"] = {}
+        else:
+            from .services import mask_request_headers
+
+            data["request_headers"] = mask_request_headers(data.get("request_headers") or {})
         return data
 
     class Meta:

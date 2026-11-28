@@ -13,6 +13,7 @@ from .views import (
     OrganizationMemberExportCSVView,
     OrganizationMemberResendInviteView,
     OrganizationMembersView,
+    OrganizationNavSummaryView,
     OrganizationSubscriptionView,
     ValidateInvitationView,
 )
@@ -26,6 +27,7 @@ urlpatterns = [
     path("", OrganizationListView.as_view(), name="organization_list"),
     path("current/", OrganizationCurrentView.as_view(), name="organization_current"),
     path("current/subscription/", OrganizationSubscriptionView.as_view(), name="organization_subscription"),
+    path("current/nav-summary/", OrganizationNavSummaryView.as_view(), name="organization_nav_summary"),
     path("current/invoices/", OrganizationInvoicesView.as_view(), name="organization_invoices"),
     path("current/change-plan/", OrganizationChangePlanView.as_view(), name="organization_change_plan"),
     path("current/export/", OrganizationExportBackupView.as_view(), name="organization_export_backup"),

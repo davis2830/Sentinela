@@ -1,5 +1,4 @@
 import React from 'react';
-import AutomaticRefreshControl from '../AutomaticRefreshControl';
 import ReloadDataButton from '../ReloadDataButton';
 
 
@@ -50,9 +49,8 @@ export default function NOCPageHeader({
         )}
       </div>
 
-      {(actions || autoRefresh || queryKeys) && <div data-testid="module-header-actions" className="flex min-w-0 flex-wrap items-center justify-end gap-2.5">
+      {(actions || queryKeys) && <div data-testid="module-header-actions" className="flex min-w-0 flex-wrap items-center justify-end gap-2.5">
         {actions}
-        {autoRefresh && <AutomaticRefreshControl {...autoRefresh} />}
         {queryKeys && <ReloadDataButton queryKeys={queryKeys} scanIntervalSeconds={autoRefresh?.ready === false ? undefined : autoRefresh?.intervalSeconds} />}
       </div>}
     </div>

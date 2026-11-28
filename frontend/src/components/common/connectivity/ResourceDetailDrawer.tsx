@@ -69,7 +69,7 @@ export default function ResourceDetailDrawer({
   onEscapeIntercept,
   onClose,
 }: ResourceDetailDrawerProps) {
-  const drawerRef = useDialogFocus(true, focusKey);
+  const drawerRef = useDialogFocus(true, focusKey, { focusContainer: true });
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {

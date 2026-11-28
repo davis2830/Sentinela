@@ -61,10 +61,25 @@ export interface ProbeInstallation {
   volume_name: string;
   token_preparation: string;
   command: string;
+  compose_yaml?: string;
   diagnostic_command: string;
   status_command: string;
   drain_command: string;
   resume_command: string;
   registry_instruction: string;
   notice: string;
+}
+
+export interface Senti9InstallationInfo {
+  version: string;
+  image: string;
+  configured: boolean;
+  development: boolean;
+  server_url: string | null;
+  control_host: string | null;
+  scheme: "https" | "http" | null;
+  supports_http_proxy: boolean;
+  custom_ca_env: string;
+  poll_interval_seconds: number;
+  platforms: ("linux" | "compose" | "windows")[];
 }

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type {
+  DirectiveInfo,
   SecurityGrade,
   SecurityHeaderRecentResult,
   SecurityHeaderTarget,
@@ -33,64 +34,97 @@ export type SecurityHeaderProtectionFilter =
   | "missing_xfo";
 export type SecurityHeaderDensity = TableDensity;
 
-export const STANDARD_SECURITY_HEADERS = [
+export interface StandardHeaderSpec {
+  key: string;
+  shortCode: string;
+  name: string;
+  weight: number;
+  optional: boolean;
+  description: string;
+}
+
+/**
+ * Mirrors backend `security_headers/services.py` SECURITY_HEADERS 1:1.
+ * Core 6 headers sum to 100 pts; COOP and CORP are optional recommendations (0 penalty).
+ */
+export const STANDARD_SECURITY_HEADERS: readonly StandardHeaderSpec[] = [
   {
     key: "content-security-policy",
+    shortCode: "CSP",
     name: "Content-Security-Policy",
-    weight: 25,
+    weight: 30,
+    optional: false,
     description:
       "Previene XSS, inyección de datos y clickjacking restringiendo los orígenes de contenido.",
   },
   {
     key: "strict-transport-security",
+    shortCode: "HSTS",
     name: "Strict-Transport-Security (HSTS)",
-    weight: 20,
+    weight: 25,
+    optional: false,
     description:
       "Fuerza conexiones HTTPS seguras y protege contra ataques de degradación SSL/TLS.",
   },
   {
     key: "x-frame-options",
+    shortCode: "XFO",
     name: "X-Frame-Options",
     weight: 15,
+    optional: false,
     description:
-      "Protege contra Clickjacking evitando que el sitio sea embebido en iframes no autorizados.",
+      "Protege contra Clickjacking evitando que el sitio sea embebido en iframes (o usa CSP frame-ancestors).",
   },
   {
     key: "x-content-type-options",
+    shortCode: "XCTO",
     name: "X-Content-Type-Options",
     weight: 10,
+    optional: false,
     description:
       "Previene el MIME-sniffing obligando al navegador a respetar el Content-Type declarado.",
   },
   {
     key: "referrer-policy",
+    shortCode: "RP",
     name: "Referrer-Policy",
     weight: 10,
+    optional: false,
     description:
       "Controla cuánta información de referencia (URL previa) se transmite en peticiones salientes.",
   },
   {
     key: "permissions-policy",
+    shortCode: "PP",
     name: "Permissions-Policy",
     weight: 10,
+    optional: false,
     description:
-      "Restringe el acceso del navegador a características de hardware (cámara, micrófono, geolocalización).",
+      "Restringe el acceso del navegador a características sensibles de hardware (cámara, micrófono, geolocalización).",
   },
   {
     key: "cross-origin-opener-policy",
+    shortCode: "COOP",
     name: "Cross-Origin-Opener-Policy (COOP)",
-    weight: 5,
+    weight: 0,
+    optional: true,
     description:
-      "Aísla el contexto de navegación impidiendo accesos maliciosos entre orígenes.",
+      "Opcional: aísla el contexto de navegación impidiendo accesos no autorizados entre ventanas de distinto origen.",
   },
   {
     key: "cross-origin-resource-policy",
+    shortCode: "CORP",
     name: "Cross-Origin-Resource-Policy (CORP)",
-    weight: 5,
+    weight: 0,
+    optional: true,
     description:
-      "Bloquea lectura no autorizada de recursos estáticos desde otros dominios.",
+      "Opcional: bloquea lecturas no autorizadas de recursos estáticos desde otros dominios.",
   },
 ] as const;
+
+export const CORE_SECURITY_HEADERS = STANDARD_SECURITY_HEADERS.filter(
+  (h) => !h.optional,
+);
 
 export function calculateSecurityGrade(
   score: number | null,
@@ -104,16 +138,86 @@ export function calculateSecurityGrade(
   return "F";
 }
 
+export function getGradeScaleClasses(grade: string | null): {
+  pill: string;
+  text: string;
+} {
+  const g = (grade || "").toUpperCase();
+  if (g === "A+" || g === "A" || g === "B") {
+    return {
+      pill: "bg-emerald-500/12 border-emerald-500/35 text-emerald-400",
+      text: "text-emerald-400",
+    };
+  }
+  if (g === "C" || g === "D") {
+    return {
+      pill: "bg-amber-500/12 border-amber-500/35 text-amber-300",
+      text: "text-amber-300",
+    };
+  }
+  if (g === "F") {
+    return {
+      pill: "bg-rose-500/12 border-rose-500/35 text-rose-400",
+      text: "text-rose-400",
+    };
+  }
+  return {
+    pill: "bg-bg-dark border-border-base text-text-dim",
+    text: "text-text-dim",
+  };
+}
+
 export function getSecurityHeaderHost(url: string): string {
   try {
-    return new URL(url).hostname || url;
+    return new URL(url).hostname.toLowerCase() || url.toLowerCase();
   } catch {
-    return url.replace(/^https?:\/\//i, "").split("/")[0] || url;
+    return (
+      url
+        .replace(/^https?:\/\//i, "")
+        .split("/")[0]
+        .toLowerCase() || url.toLowerCase()
+    );
   }
 }
 
 export function getSecurityHeaderDisplayUrl(url: string): string {
-  return url.replace(/^https?:\/\//i, "").replace(/\/+$/, "") || url;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.host.toLowerCase();
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return path ? `${host}${path}${parsed.search}` : host;
+  } catch {
+    return url.replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase() || url;
+  }
+}
+
+/**
+ * Avoids repeating identical name + URL (e.g. "Servixcloud.gctechops.com" twice)
+ * and normalizes hostnames to lowercase.
+ */
+export function getNormalizedSiteIdentity(target: SecurityHeaderTarget): {
+  primary: string;
+  secondary: string | null;
+} {
+  const displayUrl = getSecurityHeaderDisplayUrl(target.url);
+  const host = getSecurityHeaderHost(target.url);
+  const rawName = (target.name || "").trim();
+  const normName = rawName
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+
+  if (!rawName || normName === displayUrl.toLowerCase() || normName === host) {
+    return { primary: displayUrl, secondary: null };
+  }
+  return { primary: rawName, secondary: displayUrl };
+}
+
+export function formatSecurityCadence(seconds?: number | null): string {
+  const sec = seconds || 21600;
+  if (sec >= 3600 && sec % 3600 === 0) return `cada ${sec / 3600} h`;
+  if (sec >= 60 && sec % 60 === 0) return `cada ${sec / 60} min`;
+  return `cada ${sec} s`;
 }
 
 export function getSecurityHeaderHealthState(
@@ -123,9 +227,79 @@ export function getSecurityHeaderHealthState(
   if (!target.last_checked_at || target.last_score === null) {
     return "unmeasured";
   }
+  const threshold = target.score_target ?? 70;
   if (target.last_error_message || target.last_score < 50) return "critical";
-  if (target.last_score < 70 || target.info_leak_detected) return "warning";
+  if (target.last_score < threshold || target.info_leak_detected) {
+    return "warning";
+  }
   return "healthy";
+}
+
+/**
+ * Exact per-header status synchronized with backend latest SecurityHeaderResult.
+ */
+export function getTargetHeaderStatuses(
+  target: SecurityHeaderTarget,
+): Record<string, DirectiveInfo["status"]> {
+  if (
+    target.header_statuses &&
+    Object.keys(target.header_statuses).length > 0
+  ) {
+    return target.header_statuses;
+  }
+  return {
+    "content-security-policy": target.has_csp ? "optimal" : "missing",
+    "strict-transport-security": target.has_hsts ? "optimal" : "missing",
+    "x-frame-options": target.has_xfo ? "optimal" : "missing",
+  };
+}
+
+export function getCoreHeadersCoverage(target: SecurityHeaderTarget): {
+  present: number;
+  total: number;
+  missing: number;
+  chips: {
+    key: string;
+    shortCode: string;
+    name: string;
+    status: DirectiveInfo["status"];
+  }[];
+  extraCount: number;
+} {
+  const statuses = getTargetHeaderStatuses(target);
+  const allCore = CORE_SECURITY_HEADERS.map((h) => ({
+    key: h.key,
+    shortCode: h.shortCode,
+    name: h.name,
+    status: (statuses[h.key] || "missing") as DirectiveInfo["status"],
+    weight: h.weight,
+  }));
+
+  const present = allCore.filter(
+    (h) => h.status === "optimal" || h.status === "warning",
+  ).length;
+  const missing = allCore.length - present;
+
+  // Sort chips by urgency so problems jump out first: missing/danger/invalid -> warning -> optimal
+  const rank = (s: DirectiveInfo["status"]) => {
+    if (s === "missing" || s === "danger" || s === "invalid") return 0;
+    if (s === "warning") return 1;
+    return 2;
+  };
+  const ordered = [...allCore].sort((a, b) => {
+    const r = rank(a.status) - rank(b.status);
+    if (r !== 0) return r;
+    return b.weight - a.weight;
+  });
+
+  const visible = ordered.slice(0, 3);
+  return {
+    present,
+    total: allCore.length,
+    missing,
+    chips: visible,
+    extraCount: Math.max(0, ordered.length - visible.length),
+  };
 }
 
 export function getSecurityHeaderIssueLabel(
@@ -134,30 +308,124 @@ export function getSecurityHeaderIssueLabel(
   if (!target.enabled || !target.last_checked_at) return null;
   if (target.last_error_message) {
     const low = target.last_error_message.toLowerCase();
-    if (low.includes("timeout")) return "sin respuesta · tiempo agotado";
-    if (low.includes("connection") || low.includes("resolve") || low.includes("dns")) {
-      return "sin respuesta · error de conexión";
+    if (low.includes("timeout")) return "Sin respuesta · tiempo agotado";
+    if (
+      low.includes("connection") ||
+      low.includes("resolve") ||
+      low.includes("dns")
+    ) {
+      return "Sin respuesta · error de conexión";
     }
-    return "error al auditar destino";
+    return "Error al auditar sitio";
+  }
+  const threshold = target.score_target ?? 70;
+  const { missing } = getCoreHeadersCoverage(target);
+  if (target.last_score !== null && target.last_score < 50) {
+    return missing > 0
+      ? `${missing} ${missing === 1 ? "cabecera crítica ausente" : "cabeceras críticas ausentes"}`
+      : `Puntuación baja (${target.last_score}/100)`;
   }
   if (target.info_leak_detected) {
     const exposed =
       target.server_header || target.powered_by_header || "cabecera de stack";
-    return `fuga: ${exposed}`;
+    return `Expone ${exposed}`;
   }
-  if (target.last_score !== null && target.last_score < 50) {
-    const missing = target.headers_missing_count;
-    return missing
-      ? `${missing} cabeceras críticas ausentes`
-      : `puntuación baja (${target.last_score}/100)`;
-  }
-  if (target.last_score !== null && target.last_score < 70) {
-    const missing = target.headers_missing_count;
-    return missing
-      ? `faltan ${missing} cabeceras`
-      : `puntuación media (${target.last_score}/100)`;
+  if (target.last_score !== null && target.last_score < threshold) {
+    return missing > 0
+      ? `Faltan ${missing} ${missing === 1 ? "cabecera" : "cabeceras"}`
+      : `Bajo meta (${target.last_score}/${threshold})`;
   }
   return null;
+}
+
+/**
+ * Compact non-truncating reason for table rows.
+ */
+export function getShortSecurityIssueLabel(
+  target: SecurityHeaderTarget,
+): string | null {
+  if (!target.enabled || !target.last_checked_at) return null;
+  if (target.last_error_message) return "Sin respuesta";
+  const threshold = target.score_target ?? 70;
+  const { missing } = getCoreHeadersCoverage(target);
+  if (target.last_score !== null && target.last_score < threshold) {
+    if (missing > 0) {
+      return `${missing} ${missing === 1 ? "ausente" : "ausentes"}`;
+    }
+    return `Meta ${threshold}`;
+  }
+  if (target.info_leak_detected) return "Fuga";
+  return null;
+}
+
+export interface ScoreTrendSummary {
+  direction: "up" | "down" | "flat" | "none";
+  delta: number;
+  label: string;
+  tooltip: string;
+}
+
+export function getSecurityScoreTrend(
+  recentResults?: SecurityHeaderRecentResult[],
+): ScoreTrendSummary {
+  const valid = (recentResults || []).filter((r) => !r.error_message);
+  if (valid.length === 0) {
+    return {
+      direction: "none",
+      delta: 0,
+      label: "—",
+      tooltip: "Sin historial suficiente",
+    };
+  }
+  if (valid.length === 1) {
+    return {
+      direction: "flat",
+      delta: 0,
+      label: "1.ª auditoría",
+      tooltip: `Primera auditoría: ${valid[0].score}/100`,
+    };
+  }
+
+  const oldest = valid[0];
+  const latest = valid[valid.length - 1];
+  const delta = Math.round((latest.score - oldest.score) * 10) / 10;
+
+  // Duration spanned by recent valid checks
+  const spanLabel = (() => {
+    if (!oldest.checked_at || !latest.checked_at) return "";
+    const diffMs = Math.max(
+      0,
+      Date.parse(latest.checked_at) - Date.parse(oldest.checked_at),
+    );
+    const hours = Math.floor(diffMs / 3_600_000);
+    if (hours >= 24) return ` ${Math.floor(hours / 24)} d`;
+    if (hours >= 1) return ` ${hours} h`;
+    const mins = Math.max(1, Math.floor(diffMs / 60_000));
+    return ` ${mins} min`;
+  })();
+
+  if (delta > 0) {
+    return {
+      direction: "up",
+      delta,
+      label: `+${delta}`,
+      tooltip: `Subió ${delta} pts (${oldest.score} → ${latest.score}) en las últimas ${valid.length} auditorías`,
+    };
+  }
+  if (delta < 0) {
+    return {
+      direction: "down",
+      delta,
+      label: `${delta}`,
+      tooltip: `Bajó ${Math.abs(delta)} pts (${oldest.score} → ${latest.score}) en las últimas ${valid.length} auditorías`,
+    };
+  }
+  return {
+    direction: "flat",
+    delta: 0,
+    label: spanLabel ? `Sin cambios ·${spanLabel}` : "Sin cambios",
+    tooltip: `Sin cambios (${latest.score}/100) durante las últimas ${valid.length} auditorías`,
+  };
 }
 
 export function getSecurityLatencyColorClass(
@@ -167,48 +435,6 @@ export function getSecurityLatencyColorClass(
   if (ms > 1500) return "text-rose-400 font-semibold";
   if (ms > 800) return "text-amber-300";
   return "text-text-main";
-}
-
-export function getSecurityHistorySlotMeta(
-  result: SecurityHeaderRecentResult | null,
-): { cls: string; tooltip: string } {
-  if (!result) {
-    return {
-      cls: "bg-slate-800/70 border border-slate-700/60",
-      tooltip: "Sin medición",
-    };
-  }
-  const timeStr = result.checked_at
-    ? new Date(result.checked_at).toLocaleString("es-ES", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
-  if (result.error_message) {
-    return {
-      cls: "bg-rose-500",
-      tooltip: `${timeStr} · Error: ${result.error_message}`,
-    };
-  }
-  const suffix = result.leaks_count > 0 ? ` · ${result.leaks_count} fuga(s)` : "";
-  if (result.score < 50) {
-    return {
-      cls: "bg-rose-500",
-      tooltip: `${timeStr} · ${result.grade || "F"} (${result.score}/100)${suffix}`,
-    };
-  }
-  if (result.score < 70 || result.leaks_count > 0) {
-    return {
-      cls: "bg-amber-400",
-      tooltip: `${timeStr} · ${result.grade || "C"} (${result.score}/100)${suffix}`,
-    };
-  }
-  return {
-    cls: "bg-emerald-500",
-    tooltip: `${timeStr} · ${result.grade || "A"} (${result.score}/100)`,
-  };
 }
 
 export const SECURITY_STATE_META: Record<
@@ -323,7 +549,12 @@ export function useSecurityHeaders({
       if (t.enabled && t.last_checked_at && t.info_leak_detected) {
         leaksCount++;
       }
-      if (t.enabled && t.last_checked_at && t.last_score !== null && !t.last_error_message) {
+      if (
+        t.enabled &&
+        t.last_checked_at &&
+        t.last_score !== null &&
+        !t.last_error_message
+      ) {
         scoreSum += t.last_score;
         scoreCount++;
       }
@@ -344,7 +575,10 @@ export function useSecurityHeaders({
   const sortedTargets = useMemo(() => {
     const filtered = targets.filter((t) => {
       if (leakFilter === "with_leaks" && !t.info_leak_detected) return false;
-      if (leakFilter === "clean" && (t.info_leak_detected || !t.last_checked_at)) {
+      if (
+        leakFilter === "clean" &&
+        (t.info_leak_detected || !t.last_checked_at)
+      ) {
         return false;
       }
       if (

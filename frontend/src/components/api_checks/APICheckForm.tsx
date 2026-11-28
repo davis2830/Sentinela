@@ -1,46 +1,73 @@
-import ModalSurface from "../common/ModalSurface";
-import AdminButton from "../common/AdminButton";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Code2,
+  Eye,
+  EyeOff,
+  FileCode2,
+  Loader2,
+  Lock,
+  Play,
+  Plus,
+  ShieldAlert,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Wand2,
+  X,
+  XCircle,
+} from "lucide-react";
+import { api } from "../../services/api";
+import { useAuthStore } from "../../store/authStore";
+import type { SubscriptionSummary } from "../../types/organization";
+import type {
+  APICheckTarget,
+  APITestRequestResult,
+  CreateAPICheckTargetData,
+  HTTPMethod,
+} from "../../types/api_checks";
 import CheckIntervalSelector, {
   formatCheckInterval,
   getDefaultCheckInterval,
 } from "../common/connectivity/CheckIntervalSelector";
-import { apiFailure } from "../../services/errors";
-import { useConfigurationDiagnostic } from "../../hooks/useConfigurationDiagnostic";
-import ConfigurationDiagnosticNotice from "../../components/common/ConfigurationDiagnosticNotice";
-import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "../../services/api";
-import type {
-  APICheckTarget,
-  CreateAPICheckTargetData,
-  HTTPMethod,
-  APITestRequestResult,
-} from "../../types/api_checks";
+import ModalSurface from "../common/ModalSurface";
+import APIContractBuilder from "./APIContractBuilder";
 import {
-  X,
-  Loader2,
-  Plug,
-  Code2,
-  CheckCircle2,
-  Lock,
-  Plus,
-  Trash2,
-  AlertTriangle,
-  Zap,
-  Sparkles,
-  Clock,
-} from "lucide-react";
+  contractRowsToObject,
+  objectToContractRows,
+  type ContractFieldRow,
+} from "./contractSchema";
+import {
+  defaultExpectedStatusForMethod,
+  isPrivateOrLocalUrl,
+  looksLikeCurl,
+  parseCurlCommand,
+  suggestEndpointNameFromUrl,
+} from "./curlParser";
 
 interface APICheckFormProps {
-  target?: APICheckTarget | null;
+  target: APICheckTarget | null;
   onSubmit: (data: CreateAPICheckTargetData) => Promise<void>;
   onClose: () => void;
 }
 
 type AuthType = "none" | "basic" | "bearer" | "apikey";
-type BodyMode = "kv" | "raw";
-type SchemaMode = "builder" | "raw";
+type FormTab = "auth" | "headers" | "body" | "contract";
+
+interface KeyValuePair {
+  key: string;
+  value: string;
+  masked?: boolean;
+}
 
 const HTTP_METHODS: HTTPMethod[] = [
   "GET",
@@ -51,20 +78,174 @@ const HTTP_METHODS: HTTPMethod[] = [
   "HEAD",
 ];
 
-interface KeyValuePair {
-  key: string;
-  value: string;
+const ALERT_FAILURE_OPTIONS = [1, 2, 3, 5] as const;
+const REDACTED_MARKER = "••••••••";
+
+const RAW_BODY_PLACEHOLDER = `{
+  "event": "healthcheck",
+  "active": true
+}`;
+
+function humanizeHttpFailure(statusCode: number | null): string {
+  if (statusCode === 401) return "credencial rechazada";
+  if (statusCode === 403) return "acceso denegado";
+  if (statusCode === 404) return "ruta no encontrada";
+  if (statusCode === 405) return "método no permitido";
+  if (statusCode === 429) return "límite de velocidad";
+  if (statusCode !== null && statusCode >= 500) return "error del servidor";
+  return "";
 }
 
-const schemaType = (value: unknown): SchemaFieldPair["type"] =>
-  ["string", "integer", "float", "boolean", "list", "dict"].includes(
-    String(value),
-  )
-    ? (value as SchemaFieldPair["type"])
-    : "string";
-interface SchemaFieldPair {
-  field: string;
-  type: "string" | "integer" | "float" | "boolean" | "list" | "dict";
+function parseInitialHeaders(headers?: Record<string, string>) {
+  let authType: AuthType = "none";
+  let authUser = "";
+  let authPass = "";
+  let authToken = "";
+  let apiKeyHeader = "X-API-Key";
+  let apiKeyValue = "";
+  let hasStoredBearer = false;
+  let hasStoredBasic = false;
+  let hasStoredApiKey = false;
+  const customHeaders: KeyValuePair[] = [];
+
+  if (headers && typeof headers === "object") {
+    for (const [rawKey, rawVal] of Object.entries(headers)) {
+      const lower = rawKey.toLowerCase();
+      const val = String(rawVal ?? "");
+      if (lower === "authorization") {
+        if (val.toLowerCase().startsWith("bearer ")) {
+          authType = "bearer";
+          const token = val.slice(7).trim();
+          if (token.includes(REDACTED_MARKER)) {
+            hasStoredBearer = true;
+            authToken = "";
+          } else {
+            authToken = token;
+          }
+          continue;
+        }
+        if (val.toLowerCase().startsWith("basic ")) {
+          authType = "basic";
+          const b64 = val.slice(6).trim();
+          if (b64.includes(REDACTED_MARKER)) {
+            hasStoredBasic = true;
+          } else {
+            try {
+              const decoded = atob(b64);
+              const colonIdx = decoded.indexOf(":");
+              if (colonIdx >= 0) {
+                authUser = decoded.slice(0, colonIdx);
+                authPass = decoded.slice(colonIdx + 1);
+              }
+            } catch {
+              hasStoredBasic = true;
+            }
+          }
+          continue;
+        }
+      }
+      if (
+        authType === "none" &&
+        /^(x-api-key|api-key|x-auth-token)$/i.test(rawKey)
+      ) {
+        authType = "apikey";
+        apiKeyHeader = rawKey;
+        if (val.includes(REDACTED_MARKER)) {
+          hasStoredApiKey = true;
+          apiKeyValue = "";
+        } else {
+          apiKeyValue = val;
+        }
+        continue;
+      }
+      customHeaders.push({
+        key: rawKey,
+        value: val,
+        masked: val.includes(REDACTED_MARKER),
+      });
+    }
+  }
+
+  return {
+    authType,
+    authUser,
+    authPass,
+    authToken,
+    apiKeyHeader,
+    apiKeyValue,
+    hasStoredBearer,
+    hasStoredBasic,
+    hasStoredApiKey,
+    customHeaders,
+  };
+}
+
+function MethodDropdown({
+  value,
+  onChange,
+}: {
+  value: HTTPMethod;
+  onChange: (next: HTTPMethod) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((p) => !p)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Método HTTP"
+        className="h-10 min-w-[92px] flex items-center justify-between gap-2 bg-bg-dark border border-border-base hover:border-border-accent rounded-xl px-3 text-xs font-mono font-bold text-text-main transition-colors cursor-pointer !min-h-0"
+      >
+        <span>{value}</span>
+        <ChevronDown size={13} className="text-text-dim" />
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full mt-1 z-30 w-28 rounded-xl border border-border-accent/80 bg-bg-dark p-1 shadow-2xl"
+        >
+          {HTTP_METHODS.map((m) => {
+            const active = m === value;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(m);
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-colors !min-h-0 ${
+                  active
+                    ? "bg-accent-green/15 text-accent-green"
+                    : "text-text-main hover:bg-bg-card-hover"
+                }`}
+              >
+                <span>{m}</span>
+                {active && <Check size={12} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function APICheckForm({
@@ -72,1069 +253,1499 @@ export default function APICheckForm({
   onSubmit,
   onClose,
 }: APICheckFormProps) {
-  const [activeTab, setActiveTab] = useState<"auth" | "body" | "schema">(
-    "auth",
-  );
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [method, setMethod] = useState<HTTPMethod>("GET");
-  const [expectedStatus, setExpectedStatus] = useState<number>(200);
-  const [expectedTimeMs, setExpectedTimeMs] = useState<number>(2000);
-  const [checkInterval, setCheckInterval] = useState<number>(300);
-  const [alertAfterFailures, setAlertAfterFailures] = useState<number>(2);
-  const { data: subscription } = useQuery<
-    import("../../types/organization").SubscriptionSummary
-  >({
-    queryKey: ["subscription-summary"],
+  const organization = useAuthStore((state) => state.user?.organization);
+  const { data: subscription } = useQuery<SubscriptionSummary>({
+    queryKey: ["org-subscription", organization?.id],
     queryFn: async () =>
       (await api.get("organizations/current/subscription/")).data?.data,
-    staleTime: 60000,
+    enabled: Boolean(organization?.id),
+    staleTime: 60_000,
   });
-  const serverMinInterval = subscription?.limits?.min_check_interval_seconds;
-  const minInterval = serverMinInterval ?? 300;
-  useEffect(() => {
-    if (serverMinInterval === undefined) return;
-    if (target) {
-      setCheckInterval((prev) =>
-        Math.max(prev || target.check_interval || serverMinInterval, serverMinInterval),
+  const minInterval = subscription?.limits?.min_check_interval_seconds || 300;
+  const defaultInterval = getDefaultCheckInterval(minInterval);
+
+  const initialParsed = useMemo(
+    () => parseInitialHeaders(target?.request_headers),
+    [target],
+  );
+
+  // Core identity
+  const [method, setMethod] = useState<HTTPMethod>(target?.method || "GET");
+  const [url, setUrl] = useState(target?.url || "");
+  const [name, setName] = useState(target?.name || "");
+  const [nameTouched, setNameTouched] = useState(Boolean(target?.name));
+
+  // Thresholds & cadence
+  const [expectedStatus, setExpectedStatus] = useState(
+    target?.expected_status ?? 200,
+  );
+  const [statusTouched, setStatusTouched] = useState(Boolean(target));
+  const [expectedTimeMs, setExpectedTimeMs] = useState(
+    target?.expected_response_time_ms ?? 2000,
+  );
+  const [checkInterval, setCheckInterval] = useState(
+    target?.check_interval || defaultInterval,
+  );
+  const [alertAfterFailures, setAlertAfterFailures] = useState(
+    target?.alert_after_failures ?? 2,
+  );
+  const [enabled, setEnabled] = useState(target?.enabled ?? true);
+
+  // Import cURL popover
+  const [showCurlImport, setShowCurlImport] = useState(false);
+  const [curlInput, setCurlInput] = useState("");
+  const [curlFeedback, setCurlFeedback] = useState<string | null>(null);
+
+  // Advanced tabs (collapsed by default on create unless populated)
+  const hasInitialAdvanced = Boolean(
+    target &&
+      (initialParsed.authType !== "none" ||
+        initialParsed.customHeaders.length > 0 ||
+        (target.request_body && Object.keys(target.request_body).length > 0) ||
+        (target.expected_schema &&
+          Object.keys(target.expected_schema).length > 0)),
+  );
+  const [advancedOpen, setAdvancedOpen] = useState(hasInitialAdvanced);
+  const [activeTab, setActiveTab] = useState<FormTab>("auth");
+
+  // Auth state
+  const [authType, setAuthType] = useState<AuthType>(initialParsed.authType);
+  const [authUser, setAuthUser] = useState(initialParsed.authUser);
+  const [authPass, setAuthPass] = useState(initialParsed.authPass);
+  const [authToken, setAuthToken] = useState(initialParsed.authToken);
+  const [apiKeyHeader, setApiKeyHeader] = useState(initialParsed.apiKeyHeader);
+  const [apiKeyValue, setApiKeyValue] = useState(initialParsed.apiKeyValue);
+  const [hasStoredBearer, setHasStoredBearer] = useState(
+    initialParsed.hasStoredBearer,
+  );
+  const [hasStoredBasic, setHasStoredBasic] = useState(
+    initialParsed.hasStoredBasic,
+  );
+  const [hasStoredApiKey, setHasStoredApiKey] = useState(
+    initialParsed.hasStoredApiKey,
+  );
+  const [showBearerSecret, setShowBearerSecret] = useState(false);
+  const [showApiKeySecret, setShowApiKeySecret] = useState(false);
+  const [showBasicPass, setShowBasicPass] = useState(false);
+
+  // Custom request headers state
+  const [customHeaders, setCustomHeaders] = useState<KeyValuePair[]>(
+    initialParsed.customHeaders.length > 0
+      ? initialParsed.customHeaders
+      : [{ key: "", value: "" }],
+  );
+
+  // Request body state
+  const [bodyMode, setBodyMode] = useState<"kv" | "raw">(() => {
+    if (target?.request_body && Object.keys(target.request_body).length > 0) {
+      const hasComplex = Object.values(target.request_body).some(
+        (v) => typeof v === "object" && v !== null,
       );
-    } else {
-      setCheckInterval(getDefaultCheckInterval(serverMinInterval));
+      return hasComplex ? "raw" : "kv";
     }
-  }, [serverMinInterval, target]);
-  const [enabled, setEnabled] = useState<boolean>(true);
+    return "kv";
+  });
+  const [bodyPairs, setBodyPairs] = useState<KeyValuePair[]>(() => {
+    if (target?.request_body && Object.keys(target.request_body).length > 0) {
+      return Object.entries(target.request_body).map(([k, v]) => ({
+        key: k,
+        value: typeof v === "object" ? JSON.stringify(v) : String(v),
+      }));
+    }
+    return [{ key: "", value: "" }];
+  });
+  const [requestBodyJson, setRequestBodyJson] = useState(() =>
+    target?.request_body && Object.keys(target.request_body).length > 0
+      ? JSON.stringify(target.request_body, null, 2)
+      : "",
+  );
+  const [bodyJsonError, setBodyJsonError] = useState<string | null>(null);
 
-  // Authentication states
-  const [authType, setAuthType] = useState<AuthType>("none");
-  const [authUser, setAuthUser] = useState("");
-  const [authPass, setAuthPass] = useState("");
-  const [authToken, setAuthToken] = useState("");
-  const [apiKeyHeader, setApiKeyHeader] = useState("X-API-Key");
-  const [apiKeyValue, setApiKeyValue] = useState("");
+  // Contract state
+  const [contractRows, setContractRows] = useState<ContractFieldRow[]>(() =>
+    objectToContractRows(target?.expected_schema),
+  );
+  const [contractError, setContractError] = useState<string | null>(null);
 
-  // Body states
-  const [bodyMode, setBodyMode] = useState<BodyMode>("kv");
-  const [bodyPairs, setBodyPairs] = useState<KeyValuePair[]>([
-    { key: "", value: "" },
-  ]);
-  const [requestBodyJson, setRequestBodyJson] = useState("");
-
-  // Schema states
-  const [schemaMode, setSchemaMode] = useState<SchemaMode>("builder");
-  const [schemaFields, setSchemaFields] = useState<SchemaFieldPair[]>([
-    { field: "", type: "string" },
-  ]);
-  const [expectedSchemaJson, setExpectedSchemaJson] = useState("");
-
-  // Live Test states
-  const diagnostic = useConfigurationDiagnostic();
-  const [isTesting, setIsTesting] = useState(false);
+  // Live Test state
+  const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<APITestRequestResult | null>(
     null,
   );
-  const [schemaAutoGenerated, setSchemaAutoGenerated] = useState(false);
+  const [showTestBody, setShowTestBody] = useState(false);
+  const [contractApplied, setContractApplied] = useState(false);
 
-  const [jsonError, setJsonError] = useState<string | null>(null);
+  // Form submission state
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Populate data if editing
+  // Fetch real notification channels to show honest "Nadie será notificado" banner
+  const { data: notificationChannels } = useQuery<
+    { id: string; name: string; enabled: boolean }[]
+  >({
+    queryKey: ["notification-channels-summary", organization?.id],
+    queryFn: async () => {
+      try {
+        const res = await api.get("notifications/channels/");
+        const raw = res.data?.data ?? res.data ?? [];
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const activeChannels = useMemo(
+    () => (notificationChannels || []).filter((c) => c.enabled),
+    [notificationChannels],
+  );
+
+  const isPrivateHost = useMemo(() => isPrivateOrLocalUrl(url), [url]);
+  const isMutatingMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  const supportsBody = method !== "GET" && method !== "HEAD";
+  const supportsContract = method !== "HEAD";
+
+  // Auto-suggest name when creating and user hasn't typed a custom name
   useEffect(() => {
-    if (target) {
-      setName(target.name || "");
-      setUrl(target.url || "");
-      setMethod((target.method as HTTPMethod) || "GET");
-      setExpectedStatus(target.expected_status || 200);
-      setExpectedTimeMs(target.expected_response_time_ms || 2000);
-      setCheckInterval(target.check_interval || 60);
-      setAlertAfterFailures(target.alert_after_failures ?? 2);
-      setEnabled(target.enabled ?? true);
+    if (nameTouched) return;
+    const suggested = suggestEndpointNameFromUrl(url);
+    setName(suggested);
+  }, [url, nameTouched]);
 
-      // Parse Auth from request_headers
-      const headers = target.request_headers || {};
-      const authHeader =
-        headers["Authorization"] || headers["authorization"] || "";
-      if (authHeader.startsWith("Basic ")) {
-        setAuthType("basic");
-        try {
-          const decoded = atob(authHeader.replace("Basic ", ""));
-          const [u, p] = decoded.split(":");
-          setAuthUser(u || "");
-          setAuthPass(p || "");
-        } catch {
-          // keep empty
-        }
-      } else if (authHeader.startsWith("Bearer ")) {
-        setAuthType("bearer");
-        setAuthToken(authHeader.replace("Bearer ", ""));
-      } else {
-        const apiKeyEntry = Object.entries(headers).find(
-          ([k]) =>
-            k.toLowerCase() === "x-api-key" ||
-            k.toLowerCase() === "apikey" ||
-            k.toLowerCase() === "api-key",
-        );
-        if (apiKeyEntry) {
-          setAuthType("apikey");
-          setApiKeyHeader(apiKeyEntry[0]);
-          setApiKeyValue(apiKeyEntry[1]);
-        } else {
-          setAuthType("none");
-        }
-      }
+  const handleMethodChange = (nextMethod: HTTPMethod) => {
+    setMethod(nextMethod);
+    if (!statusTouched) {
+      setExpectedStatus(defaultExpectedStatusForMethod(nextMethod));
+    }
+    if ((nextMethod === "GET" || nextMethod === "HEAD") && activeTab === "body") {
+      setActiveTab("auth");
+    }
+  };
 
-      // Parse Body
-      const body = target.request_body;
-      if (body && typeof body === "object" && Object.keys(body).length > 0) {
-        setBodyMode("raw");
-        setRequestBodyJson(JSON.stringify(body, null, 2));
-      } else {
-        setBodyMode("kv");
-        setBodyPairs([{ key: "", value: "" }]);
-      }
+  const applyParsedCurl = (rawCurl: string): boolean => {
+    const parsed = parseCurlCommand(rawCurl);
+    if (!parsed) {
+      setCurlFeedback(
+        "No se pudo interpretar el comando cURL. Asegúrate de incluir una URL http:// o https://.",
+      );
+      return false;
+    }
 
-      // Parse Schema
-      const schema = target.expected_schema;
-      if (
-        schema &&
-        typeof schema === "object" &&
-        Object.keys(schema).length > 0
-      ) {
-        const fields = Object.entries(schema).map(([field, type]) => ({
-          field,
-          type: schemaType(type),
-        }));
-        setSchemaFields(
-          fields.length > 0 ? fields : [{ field: "", type: "string" }],
-        );
-        setExpectedSchemaJson(JSON.stringify(schema, null, 2));
-      } else {
-        setSchemaFields([{ field: "", type: "string" }]);
-        setExpectedSchemaJson("");
-      }
+    setMethod(parsed.method);
+    setUrl(parsed.url);
+    if (!nameTouched) {
+      setName(suggestEndpointNameFromUrl(parsed.url));
+    }
+    if (!statusTouched) {
+      setExpectedStatus(defaultExpectedStatusForMethod(parsed.method));
+    }
+
+    // Parse headers & auth
+    const parsedHeaders = parseInitialHeaders(parsed.headers);
+    if (parsed.basicUser !== undefined) {
+      setAuthType("basic");
+      setAuthUser(parsed.basicUser);
+      setAuthPass(parsed.basicPass || "");
+      setHasStoredBasic(false);
     } else {
-      setName("");
-      setUrl("");
-      setMethod("GET");
-      setExpectedStatus(200);
-      setExpectedTimeMs(2000);
-      setEnabled(true);
-      setAuthType("none");
-      setAuthUser("");
-      setAuthPass("");
-      setAuthToken("");
-      setApiKeyHeader("X-API-Key");
-      setApiKeyValue("");
-      setBodyMode("kv");
-      setBodyPairs([{ key: "", value: "" }]);
-      setRequestBodyJson("");
-      setSchemaMode("builder");
-      setSchemaFields([{ field: "", type: "string" }]);
-      setExpectedSchemaJson("");
-      setTestResult(null);
+      setAuthType(parsedHeaders.authType);
+      setAuthUser(parsedHeaders.authUser);
+      setAuthPass(parsedHeaders.authPass);
+      setAuthToken(parsedHeaders.authToken);
+      setApiKeyHeader(parsedHeaders.apiKeyHeader);
+      setApiKeyValue(parsedHeaders.apiKeyValue);
+      setHasStoredBearer(false);
+      setHasStoredBasic(false);
+      setHasStoredApiKey(false);
     }
-  }, [target]);
 
-  // Body Pair handlers
-  const addBodyPair = () =>
-    setBodyPairs([...bodyPairs, { key: "", value: "" }]);
-  const removeBodyPair = (index: number) =>
-    setBodyPairs(bodyPairs.filter((_, i) => i !== index));
-  const updateBodyPair = (
-    index: number,
-    field: "key" | "value",
-    val: string,
-  ) => {
-    const updated = [...bodyPairs];
-    updated[index][field] = val;
-    setBodyPairs(updated);
-  };
-
-  // Schema Field handlers
-  const addSchemaField = () =>
-    setSchemaFields([...schemaFields, { field: "", type: "string" }]);
-  const removeSchemaField = (index: number) =>
-    setSchemaFields(schemaFields.filter((_, i) => i !== index));
-  const updateSchemaField = (
-    index: number,
-    key: "field" | "type",
-    val: string,
-  ) => {
-    const updated = [...schemaFields];
-    if (key === "field") updated[index].field = val;
-    else updated[index].type = schemaType(val);
-    setSchemaFields(updated);
-  };
-
-  // Live Test Execution Handler
-  const handleTestRequest = async () => {
-    if (!url.trim()) return;
-    setIsTesting(true);
-    setTestResult(null);
-    setSchemaAutoGenerated(false);
-
-    // Build headers from Auth tab
-    const headers: Record<string, string> = {};
-    if (authType === "basic" && authUser.trim()) {
-      const token = btoa(`${authUser.trim()}:${authPass}`);
-      headers["Authorization"] = `Basic ${token}`;
-    } else if (authType === "bearer" && authToken.trim()) {
-      headers["Authorization"] = `Bearer ${authToken.trim()}`;
-    } else if (
-      authType === "apikey" &&
-      apiKeyHeader.trim() &&
-      apiKeyValue.trim()
+    if (parsedHeaders.customHeaders.length > 0) {
+      setCustomHeaders(parsedHeaders.customHeaders);
+      setAdvancedOpen(true);
+    }
+    if (
+      parsedHeaders.authType !== "none" ||
+      parsed.basicUser !== undefined
     ) {
-      headers[apiKeyHeader.trim()] = apiKeyValue.trim();
+      setAdvancedOpen(true);
     }
 
-    // Build body
-    let body: Record<string, unknown> = {};
-    if (method !== "GET" && method !== "HEAD") {
-      if (bodyMode === "kv") {
-        bodyPairs.forEach((pair) => {
-          if (pair.key.trim()) {
-            let parsedVal: string | number | boolean = pair.value.trim();
-            if (parsedVal === "true") parsedVal = true;
-            else if (parsedVal === "false") parsedVal = false;
-            else if (!isNaN(Number(parsedVal)) && parsedVal !== "")
-              parsedVal = Number(parsedVal);
-            body[pair.key.trim()] = parsedVal;
-          }
-        });
-      } else if (requestBodyJson.trim()) {
-        try {
-          body = JSON.parse(requestBodyJson);
-        } catch {
-          // ignore or empty
-        }
+    if (parsed.body) {
+      setAdvancedOpen(true);
+      try {
+        const jsonObj = JSON.parse(parsed.body);
+        setRequestBodyJson(JSON.stringify(jsonObj, null, 2));
+        setBodyMode("raw");
+        setBodyJsonError(null);
+      } catch {
+        setRequestBodyJson(parsed.body);
+        setBodyMode("raw");
       }
     }
+
+    setCurlFeedback(null);
+    setCurlInput("");
+    setShowCurlImport(false);
+    setError(null);
+    return true;
+  };
+
+  const handleUrlChange = (val: string) => {
+    if (looksLikeCurl(val)) {
+      applyParsedCurl(val);
+      return;
+    }
+    setUrl(val);
+  };
+
+  const buildRequestHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = {};
+
+    for (const pair of customHeaders) {
+      const k = pair.key.trim();
+      const v = pair.value.trim();
+      if (k && v) {
+        headers[k] = v;
+      }
+    }
+
+    if (authType === "basic") {
+      if (authUser.trim() || authPass) {
+        headers["Authorization"] = `Basic ${btoa(`${authUser}:${authPass}`)}`;
+      } else if (hasStoredBasic) {
+        headers["Authorization"] = `Basic ${REDACTED_MARKER}`;
+      }
+    } else if (authType === "bearer") {
+      if (authToken.trim()) {
+        headers["Authorization"] = `Bearer ${authToken.trim()}`;
+      } else if (hasStoredBearer) {
+        headers["Authorization"] = `Bearer ${REDACTED_MARKER}`;
+      }
+    } else if (authType === "apikey") {
+      const headerKey = apiKeyHeader.trim() || "X-API-Key";
+      if (apiKeyValue.trim()) {
+        headers[headerKey] = apiKeyValue.trim();
+      } else if (hasStoredApiKey) {
+        headers[headerKey] = REDACTED_MARKER;
+      }
+    }
+
+    return headers;
+  };
+
+  const buildRequestBody = (): {
+    body: Record<string, unknown>;
+    error: string | null;
+  } => {
+    if (!supportsBody) return { body: {}, error: null };
+
+    if (bodyMode === "kv") {
+      const body: Record<string, unknown> = {};
+      for (const pair of bodyPairs) {
+        const k = pair.key.trim();
+        if (!k) continue;
+        const v = pair.value.trim();
+        if (v === "true") body[k] = true;
+        else if (v === "false") body[k] = false;
+        else if (v !== "" && !Number.isNaN(Number(v))) body[k] = Number(v);
+        else body[k] = v;
+      }
+      return { body, error: null };
+    }
+
+    const trimmed = requestBodyJson.trim();
+    if (!trimmed) return { body: {}, error: null };
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return {
+          body: {},
+          error: "El cuerpo JSON debe ser un objeto válido ({ ... }).",
+        };
+      }
+      return { body: parsed as Record<string, unknown>, error: null };
+    } catch {
+      return {
+        body: {},
+        error: "El cuerpo JSON tiene errores de sintaxis.",
+      };
+    }
+  };
+
+  const handleTestEndpoint = async () => {
+    const cleanUrl = url.trim();
+    if (!cleanUrl) {
+      setError("Ingresa una URL válida antes de probar.");
+      return;
+    }
+    const { body, error: bodyErr } = buildRequestBody();
+    if (bodyErr) {
+      setError(bodyErr);
+      setAdvancedOpen(true);
+      setActiveTab("body");
+      return;
+    }
+
+    setError(null);
+    setTesting(true);
+    setTestResult(null);
+    setContractApplied(false);
 
     try {
-      const response = await diagnostic.run("api-checks/test-request/", {
-        url: url.trim(),
+      const response = await api.post("api-checks/test-request/", {
+        url: cleanUrl,
         method,
-        headers,
-        body,
+        headers: buildRequestHeaders(),
+        body: supportsBody ? body : undefined,
+        target_id: target?.id,
       });
       setTestResult(response.data?.data as APITestRequestResult);
-    } catch (caughtError: unknown) {
-      const err = apiFailure(caughtError);
-      if (diagnostic.isLimit(err)) return;
+    } catch (err: unknown) {
+      const axiosErr = err as {
+        response?: { data?: { message?: string; error?: string } };
+      };
       setTestResult({
         success: false,
-        status_code: err.response?.data?.data?.status_code || null,
+        status_code: null,
         response_time_ms: null,
         headers: {},
         body: null,
         is_json: false,
         size_bytes: 0,
         error:
-          err.response?.data?.message ||
-          err.message ||
-          "Error al conectar con el endpoint remoto.",
+          axiosErr?.response?.data?.message ||
+          axiosErr?.response?.data?.error ||
+          "Error de conexión al probar el endpoint.",
       });
     } finally {
-      setIsTesting(false);
+      setTesting(false);
     }
   };
 
-  // Auto-generate JSON Schema from response
-  const handleAutoGenerateSchema = () => {
-    if (!testResult) return;
-
-    if (
-      testResult.schema_inferred &&
-      Object.keys(testResult.schema_inferred).length > 0
-    ) {
-      const entries = Object.entries(testResult.schema_inferred);
-      const fields: SchemaFieldPair[] = entries.map(([field, type]) => ({
-        field,
-        type: schemaType(type),
-      }));
-      setSchemaFields(fields);
-      setExpectedSchemaJson(
-        JSON.stringify(testResult.schema_inferred, null, 2),
-      );
-    }
-
-    if (testResult.status_code) {
-      setExpectedStatus(testResult.status_code);
-    }
-    if (testResult.response_time_ms) {
-      setExpectedTimeMs(
-        Math.max(Math.round(testResult.response_time_ms * 2), 500),
-      );
-    }
-
-    setSchemaAutoGenerated(true);
-    setActiveTab("schema");
+  const handleGenerateContractFromTest = () => {
+    if (!testResult?.schema_inferred) return;
+    const rows = objectToContractRows(testResult.schema_inferred);
+    if (rows.length === 0) return;
+    setContractRows(rows);
+    setContractError(null);
+    setContractApplied(true);
+    setAdvancedOpen(true);
+    setActiveTab("contract");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setJsonError(null);
-    if (!name.trim() || !url.trim()) return;
+    setError(null);
 
-    // 1. Build Headers
-    const headers: Record<string, string> = {};
-    if (authType === "basic" && authUser.trim()) {
-      const token = btoa(`${authUser.trim()}:${authPass}`);
-      headers["Authorization"] = `Basic ${token}`;
-    } else if (authType === "bearer" && authToken.trim()) {
-      headers["Authorization"] = `Bearer ${authToken.trim()}`;
-    } else if (
-      authType === "apikey" &&
-      apiKeyHeader.trim() &&
-      apiKeyValue.trim()
-    ) {
-      headers[apiKeyHeader.trim()] = apiKeyValue.trim();
-    }
-
-    // 2. Build Request Body
-    let body: Record<string, unknown> = {};
-    if (method !== "GET" && method !== "HEAD") {
-      if (bodyMode === "kv") {
-        bodyPairs.forEach((pair) => {
-          if (pair.key.trim()) {
-            let parsedVal: string | number | boolean = pair.value.trim();
-            if (parsedVal === "true") parsedVal = true;
-            else if (parsedVal === "false") parsedVal = false;
-            else if (!isNaN(Number(parsedVal)) && parsedVal !== "")
-              parsedVal = Number(parsedVal);
-            body[pair.key.trim()] = parsedVal;
-          }
-        });
-      } else if (requestBodyJson.trim()) {
-        try {
-          body = JSON.parse(requestBodyJson);
-        } catch {
-          setJsonError(
-            'El campo "Cuerpo de Petición (Body JSON)" no contiene un formato JSON válido.',
-          );
-          return;
-        }
-      }
-    }
-
-    // 3. Build Expected Schema
-    let schema: Record<string, string> = {};
-    if (schemaMode === "builder") {
-      schemaFields.forEach((item) => {
-        if (item.field.trim()) {
-          schema[item.field.trim()] = item.type;
-        }
-      });
-    } else if (expectedSchemaJson.trim()) {
-      try {
-        schema = JSON.parse(expectedSchemaJson);
-      } catch {
-        setJsonError(
-          'El campo "Esquema Esperado JSON" no contiene un formato JSON válido.',
-        );
-        return;
-      }
-    }
-
-    if (
-      !schema ||
-      typeof schema !== "object" ||
-      Array.isArray(schema) ||
-      Object.entries(schema).some(
-        ([key, value]) =>
-          !key ||
-          !["string", "integer", "float", "boolean", "list", "dict"].includes(
-            value,
-          ),
-      )
-    ) {
-      setJsonError(
-        "El contrato JSON debe contener campos de primer nivel con tipos string, integer, float, boolean, list o dict. Los esquemas anidados no están disponibles.",
-      );
+    const cleanUrl = url.trim();
+    if (!cleanUrl) {
+      setError("La URL del endpoint es obligatoria.");
       return;
     }
+    if (contractError) {
+      setError(contractError);
+      setAdvancedOpen(true);
+      setActiveTab("contract");
+      return;
+    }
+
+    const { body, error: bodyErr } = buildRequestBody();
+    if (bodyErr) {
+      setError(bodyErr);
+      setAdvancedOpen(true);
+      setActiveTab("body");
+      return;
+    }
+
+    const expectedSchema = supportsContract
+      ? contractRowsToObject(contractRows)
+      : {};
+    const finalName =
+      name.trim() || suggestEndpointNameFromUrl(cleanUrl) || cleanUrl;
+
     setSubmitting(true);
     try {
       await onSubmit({
-        name: name.trim(),
-        url: url.trim(),
+        name: finalName,
+        url: cleanUrl,
         method,
-        expected_status: Number(expectedStatus),
-        expected_response_time_ms: Number(expectedTimeMs),
-        check_interval: Math.max(Number(checkInterval), minInterval),
-        alert_after_failures: Math.max(1, Math.min(10, Number(alertAfterFailures) || 2)),
+        expected_status: Number(expectedStatus) || 200,
+        expected_response_time_ms: Number(expectedTimeMs) || 2000,
+        check_interval: Number(checkInterval) || defaultInterval,
+        alert_after_failures: Number(alertAfterFailures) || 2,
         enabled,
-        request_headers: headers,
+        request_headers: buildRequestHeaders(),
         request_body: body,
-        expected_schema: schema,
+        expected_schema: expectedSchema,
       });
-      onClose();
     } catch (err: unknown) {
-      setJsonError(
-        apiFailure(err).message ||
-          "No se pudo guardar el endpoint. Verifica la URL y la configuración.",
+      const axiosErr = err as {
+        response?: { data?: { message?: string; error?: string } };
+      };
+      setError(
+        axiosErr?.response?.data?.message ||
+          axiosErr?.response?.data?.error ||
+          "No se pudo guardar el endpoint. Verifica los campos.",
       );
-    } finally {
       setSubmitting(false);
     }
   };
 
+  const contractFieldCount = contractRows.filter((r) => r.field.trim()).length;
+  const customHeaderCount = customHeaders.filter(
+    (h) => h.key.trim() && h.value.trim(),
+  ).length;
+  const inferredFieldCount = testResult?.schema_inferred
+    ? Object.keys(testResult.schema_inferred).length
+    : 0;
+  const testStatusMatches =
+    testResult?.success &&
+    testResult.status_code !== null &&
+    testResult.status_code === Number(expectedStatus);
+
+  const tabs: { id: FormTab; label: string; badge?: string | number }[] = [
+    {
+      id: "auth",
+      label: "Autenticación",
+      badge: authType !== "none" ? "•" : undefined,
+    },
+    {
+      id: "headers",
+      label: "Cabeceras",
+      badge: customHeaderCount > 0 ? customHeaderCount : undefined,
+    },
+    {
+      id: "body",
+      label: "Cuerpo",
+      badge:
+        supportsBody &&
+        (bodyMode === "raw"
+          ? requestBodyJson.trim().length > 0
+          : bodyPairs.some((p) => p.key.trim()))
+          ? "•"
+          : undefined,
+    },
+    {
+      id: "contract",
+      label: "Contrato",
+      badge: contractFieldCount > 0 ? contractFieldCount : undefined,
+    },
+  ];
+
   return createPortal(
-    <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
       <ModalSurface
-        label={target ? "Editar API Check Target" : "Nuevo API Check Target"}
         onClose={onClose}
-        className="bg-bg-card border border-border-base rounded-3xl p-6 sm:p-8 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl"
+        label={target ? "Editar endpoint" : "Agregar endpoint"}
+        className="w-full max-w-2xl bg-bg-card border border-border-accent/70 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        <div className="flex items-center justify-between mb-5 border-b border-border-base/70 pb-4">
-          <h2 className="text-xl font-bold text-text-main flex items-center gap-2 font-sans">
-            <Plug size={22} className="text-accent-green" />
-            {target ? "Editar API Check Target" : "Nuevo API Check Target"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-main transition-colors p-1"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {jsonError && (
-          <div className="mb-4 p-3.5 bg-accent-red/10 border border-accent-red/30 rounded-2xl text-accent-red text-xs flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" />
-            <span>{jsonError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Main Config */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Nombre del Servicio / API
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="ej. Micoope en Línea / Auth API"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Método HTTP
-              </label>
-              <select
-                value={method}
-                onChange={(e) => {
-                  setMethod(e.target.value as HTTPMethod);
-                  setTestResult(null);
-                }}
-                className="w-full bg-bg-dark border border-border-base rounded-xl px-3 py-2.5 text-sm text-text-main focus:outline-none focus:border-accent-green font-mono font-bold cursor-pointer"
-              >
-                {HTTP_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-text-muted">
-                URL del Endpoint REST
-              </label>
-              <span className="text-xs text-text-dim">
-                Protocolo HTTP o HTTPS
-              </span>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="url"
-                required
-                placeholder="ej. https://api.micoope.com.gt/v1/health"
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setTestResult(null);
-                }}
-                className="flex-1 bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green font-mono"
-              />
-              <AdminButton
-                capability="api_checks.test"
-                type="button"
-                onClick={handleTestRequest}
-                disabled={!url.trim() || isTesting}
-                className="px-4 py-2.5 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-black font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 shrink-0 cursor-pointer shadow-sm"
-                title="Ejecutar prueba HTTP instantánea estilo Postman"
-              >
-                {isTesting ? (
-                  <>
-                    <Loader2 className="animate-spin" size={15} />
-                    <span>Probando...</span>
-                  </>
-                ) : (
-                  <>
-                    <Zap size={15} className="text-accent-yellow" />
-                    <span>Probar configuración</span>
-                  </>
-                )}
-              </AdminButton>
-            </div>
-            <ConfigurationDiagnosticNotice
-              notice={diagnostic.notice}
-              remaining={diagnostic.remaining}
-            />
-          </div>
-
-          {!["GET", "HEAD"].includes(method) && (
-            <p
-              role="note"
-              className="border border-amber-500/35 bg-amber-500/10 rounded-xl p-3 text-xs text-amber-200 flex items-start gap-2"
-            >
-              <AlertTriangle size={15} className="shrink-0 text-amber-400 mt-0.5" />
-              <span>
-                <strong>Este método ({method}) puede modificar datos.</strong>{" "}
-                Se ejecutará en cada ciclo de monitoreo. Usa un endpoint de
-                prueba con permisos mínimos.
-              </span>
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border-base shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-text-main">
+              {target ? "Editar endpoint" : "Agregar endpoint"}
+            </h2>
+            <p className="text-xs text-text-dim mt-0.5">
+              Valida código HTTP, latencia y contrato JSON desde la nube.
             </p>
-          )}
-          {/* LIVE TEST RESPONSE VIEWER (Postman-style preview) */}
-          {testResult && (
-            <div
-              className={`p-4 rounded-2xl border text-xs animate-in fade-in duration-200 ${
-                testResult.success
-                  ? testResult.status_code && testResult.status_code < 400
-                    ? "bg-accent-green/5 border-accent-green/30"
-                    : "bg-accent-yellow/5 border-accent-yellow/30"
-                  : "bg-accent-red/5 border-accent-red/30"
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCurlImport((p) => !p);
+                setCurlFeedback(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
+                showCurlImport
+                  ? "bg-accent-green/15 border-accent-green/45 text-accent-green"
+                  : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border-base/50">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-text-main flex items-center gap-1.5">
-                    {testResult.success ? (
-                      <CheckCircle2 size={15} className="text-accent-green" />
-                    ) : (
-                      <AlertTriangle size={15} className="text-accent-red" />
-                    )}
-                    Respuesta del Endpoint:
-                  </span>
-                  {testResult.status_code && (
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-mono font-bold text-xs ${
-                        testResult.status_code < 300
-                          ? "bg-accent-green/15 text-accent-green border border-accent-green/30"
-                          : testResult.status_code < 400
-                            ? "bg-accent-blue/15 text-accent-blue border border-accent-blue/30"
-                            : "bg-accent-red/15 text-accent-red border border-accent-red/30"
-                      }`}
-                    >
-                      HTTP {testResult.status_code}
-                    </span>
-                  )}
-                  {testResult.response_time_ms !== null && (
-                    <span className="px-2 py-0.5 rounded-full font-mono text-xs bg-bg-dark text-text-muted border border-border-base flex items-center gap-1">
-                      <Clock size={11} />
-                      {testResult.response_time_ms} ms
-                    </span>
-                  )}
-                </div>
+              <Terminal size={13} />
+              <span>Importar cURL</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar modal"
+              className="h-8 w-8 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        </div>
 
-                {/* Auto-generate Schema Button */}
-                {testResult.success && (
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col flex-1 min-h-0"
+        >
+          {/* Scrollable Body */}
+          <div className="p-5 space-y-4 overflow-y-auto flex-1">
+            {error && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
+                <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-400" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Collapsible Import cURL box */}
+            {showCurlImport && (
+              <div className="rounded-xl border border-accent-green/35 bg-bg-dark/90 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-text-main">
+                    Pega un comando cURL para rellenar el formulario
+                  </span>
+                  <span className="text-[11px] text-text-dim">
+                    También puedes pegarlo directo en la URL
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder='curl -X POST "https://api.empresa.com/v1/health" -H "Authorization: Bearer ..."'
+                  value={curlInput}
+                  onChange={(e) => {
+                    setCurlInput(e.target.value);
+                    setCurlFeedback(null);
+                  }}
+                  className="w-full bg-bg-card border border-border-base rounded-lg p-2.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                />
+                {curlFeedback && (
+                  <p className="text-[11px] text-rose-400">{curlFeedback}</p>
+                )}
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={handleAutoGenerateSchema}
-                    className="flex items-center gap-1 px-3 py-1 bg-accent-green/15 border border-accent-green/40 text-accent-green hover:bg-accent-green hover:text-black rounded-full font-bold text-xs transition-all cursor-pointer shadow-xs"
-                    title="Ajustar parámetros y schema automáticamente con esta respuesta"
+                    onClick={() => setShowCurlImport(false)}
+                    className="px-3 py-1.5 rounded-lg border border-border-base text-xs text-text-muted hover:text-text-main cursor-pointer !min-h-0"
                   >
-                    <Sparkles size={12} />
-                    <span>
-                      {schemaAutoGenerated
-                        ? "Schema Aplicado"
-                        : "Auto-generar Config & Schema"}
-                    </span>
+                    Cancelar
                   </button>
-                )}
-              </div>
-
-              {/* Response Body Inspector */}
-              <div className="mt-2.5">
-                <div className="text-xs text-text-dim mb-1 font-mono flex items-center justify-between">
-                  <span>
-                    Cuerpo de Respuesta{" "}
-                    {testResult.is_json ? "(JSON)" : "(Texto)"}:
-                  </span>
-                  <span>{testResult.size_bytes} bytes</span>
+                  <button
+                    type="button"
+                    onClick={() => applyParsedCurl(curlInput)}
+                    className="px-3 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
+                  >
+                    Aplicar cURL
+                  </button>
                 </div>
-                <pre className="p-3 bg-bg-dark rounded-xl border border-border-base/70 font-mono text-xs text-text-main max-h-36 overflow-y-auto whitespace-pre-wrap break-all leading-relaxed">
-                  {testResult.success
-                    ? typeof testResult.body === "object"
-                      ? JSON.stringify(testResult.body, null, 2)
-                      : String(
-                          testResult.body || "Sin contenido en la respuesta.",
-                        )
-                    : testResult.error}
-                </pre>
+              </div>
+            )}
+
+            {/* Method + URL single row */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="api-endpoint-url"
+                className="block text-xs font-medium text-text-muted"
+              >
+                Endpoint
+              </label>
+              <div className="flex items-center gap-2">
+                <MethodDropdown value={method} onChange={handleMethodChange} />
+                <input
+                  id="api-endpoint-url"
+                  data-autofocus
+                  type="text"
+                  required
+                  placeholder="https://api.empresa.com/v1/health (o pega un comando cURL)"
+                  value={url}
+                  onChange={(e) => handleUrlChange(e.target.value)}
+                  className="flex-1 h-10 bg-bg-dark border border-border-base rounded-xl px-3.5 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                />
+              </div>
+
+              {/* SSRF / Private IP notice */}
+              {isPrivateHost && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-start gap-2">
+                  <ShieldAlert size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                  <span>
+                    API Endpoints ejecuta verificaciones desde la nube y bloquea
+                    direcciones privadas o locales por seguridad. Para hosts
+                    internos, monitorea desde{" "}
+                    <Link
+                      to="/monitoring"
+                      className="underline font-semibold text-amber-100 hover:text-white"
+                    >
+                      Uptime con un Guardián Senti9
+                    </Link>
+                    .
+                  </span>
+                </div>
+              )}
+
+              {/* Mutating method safety warning */}
+              {isMutatingMethod && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                  <span>
+                    Este método (<strong className="font-mono">{method}</strong>)
+                    puede modificar datos y se ejecutará en cada ciclo. Usa un
+                    endpoint de prueba o credenciales con permisos mínimos.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Name (auto-filled from host + path, editable) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="api-endpoint-name"
+                className="block text-xs font-medium text-text-muted"
+              >
+                Nombre
+              </label>
+              <input
+                id="api-endpoint-name"
+                type="text"
+                required
+                placeholder="api.empresa.com · /v1/health"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameTouched(e.target.value.trim().length > 0);
+                }}
+                className="w-full h-10 bg-bg-dark border border-border-base rounded-xl px-3.5 text-sm text-text-main focus:outline-none focus:border-accent-green"
+              />
+            </div>
+
+            {/* Thresholds: Éxito si responde + Lento si supera */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="api-expected-status"
+                  className="block text-xs font-medium text-text-muted"
+                >
+                  Éxito si responde
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-dim">
+                    HTTP
+                  </span>
+                  <input
+                    id="api-expected-status"
+                    type="number"
+                    required
+                    min={100}
+                    max={599}
+                    value={expectedStatus}
+                    onChange={(e) => {
+                      setExpectedStatus(Number(e.target.value));
+                      setStatusTouched(true);
+                    }}
+                    className="w-full h-10 bg-bg-dark border border-border-base rounded-xl pl-12 pr-3 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="api-slow-threshold"
+                  className="block text-xs font-medium text-text-muted"
+                >
+                  Lento si supera
+                </label>
+                <div className="relative">
+                  <input
+                    id="api-slow-threshold"
+                    type="number"
+                    required
+                    min={10}
+                    max={30000}
+                    step={1}
+                    value={expectedTimeMs}
+                    onChange={(e) => setExpectedTimeMs(Number(e.target.value))}
+                    className="w-full h-10 bg-bg-dark border border-border-base rounded-xl pl-3.5 pr-11 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-dim">
+                    ms
+                  </span>
+                </div>
               </div>
             </div>
-          )}
 
-          {/* Thresholds */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Status Esperado
-              </label>
-              <input
-                type="number"
-                required
-                min={100}
-                max={599}
-                value={expectedStatus}
-                onChange={(e) => setExpectedStatus(Number(e.target.value))}
-                className="w-full bg-bg-dark border border-border-base rounded-xl px-3 py-2.5 text-sm text-text-main focus:outline-none focus:border-accent-green font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Max Latencia (ms)
-              </label>
-              <input
-                type="number"
-                required
-                min={10}
-                max={30000}
-                step={1}
-                value={expectedTimeMs}
-                onChange={(e) => setExpectedTimeMs(Number(e.target.value))}
-                className="w-full bg-bg-dark border border-border-base rounded-xl px-3 py-2.5 text-sm text-text-main focus:outline-none focus:border-accent-green font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">
-                Frecuencia de Check
-              </label>
+            {/* Frequency chips (real commercial intervals: 30 s · 1 min · 5 min) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-text-muted">Frecuencia</span>
+                <span className="text-[11px] text-text-dim">
+                  Mínimo de tu plan: {formatCheckInterval(minInterval)}
+                </span>
+              </div>
               <CheckIntervalSelector
                 value={checkInterval}
                 minAllowedInterval={minInterval}
                 onChange={setCheckInterval}
-                variant="select"
+                variant="buttons"
               />
-              <p className="mt-1 text-xs text-text-dim">
-                Mínimo de tu plan: {formatCheckInterval(minInterval)}.
-              </p>
             </div>
-          </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 text-xs">
-            <div>
-              <label
-                htmlFor="api-alert-after-failures"
-                className="font-semibold text-text-main block"
-              >
-                Alertar tras fallos consecutivos
-              </label>
-              <span className="text-[11px] text-text-dim">
-                Evita falsas alarmas por parpadeos puntuales de APIs externas.
-              </span>
-            </div>
-            <select
-              id="api-alert-after-failures"
-              value={alertAfterFailures}
-              onChange={(e) => setAlertAfterFailures(Number(e.target.value))}
-              className="bg-bg-dark border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:border-accent-green focus:outline-none cursor-pointer shrink-0"
-            >
-              <option value={1}>1 fallo (inmediato)</option>
-              <option value={2}>2 fallos seguidos (recomendado)</option>
-              <option value={3}>3 fallos seguidos</option>
-              <option value={5}>5 fallos seguidos</option>
-            </select>
-          </div>
-
-          {/* Advanced Configuration Tabs */}
-          <div className="border border-border-base/70 rounded-2xl p-4 bg-bg-dark/40 space-y-4">
-            <div className="flex border-b border-border-base/60 gap-4 text-xs font-medium pb-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("auth")}
-                className={`pb-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === "auth"
-                    ? "border-b-2 border-accent-green text-accent-green font-bold"
-                    : "text-text-dim hover:text-text-main"
+            {/* Live Test Result Panel */}
+            {testResult && (
+              <div
+                className={`rounded-xl border p-3.5 space-y-2.5 text-xs ${
+                  testResult.success && testStatusMatches
+                    ? "border-emerald-500/35 bg-emerald-500/10"
+                    : testResult.success
+                      ? "border-amber-500/35 bg-amber-500/10"
+                      : "border-rose-500/35 bg-rose-500/10"
                 }`}
               >
-                <Lock size={14} />
-                Autenticación & Tokens
-              </button>
-
-              {method !== "GET" && method !== "HEAD" && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("body")}
-                  className={`pb-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    activeTab === "body"
-                      ? "border-b-2 border-accent-green text-accent-green font-bold"
-                      : "text-text-dim hover:text-text-main"
-                  }`}
-                >
-                  <Code2 size={14} />
-                  Cuerpo (Body Payload)
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("schema")}
-                className={`pb-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === "schema"
-                    ? "border-b-2 border-accent-green text-accent-green font-bold"
-                    : "text-text-dim hover:text-text-main"
-                }`}
-              >
-                <CheckCircle2 size={14} />
-                Validación de Schema
-                {schemaFields.some((f) => f.field.trim()) && (
-                  <span className="w-2 h-2 rounded-full bg-accent-green" />
-                )}
-              </button>
-            </div>
-
-            {/* TAB 1: AUTHENTICATION */}
-            {activeTab === "auth" && (
-              <div className="space-y-4 pt-1">
-                <div className="flex gap-2">
-                  {[
-                    { id: "none", label: "Sin Auth" },
-                    { id: "basic", label: "Basic Auth" },
-                    { id: "bearer", label: "Bearer Token" },
-                    { id: "apikey", label: "API Key" },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setAuthType(item.id as AuthType)}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                        authType === item.id
-                          ? "bg-accent-green/10 border-accent-green/40 text-accent-green"
-                          : "bg-bg-dark border-border-base text-text-dim hover:text-text-main"
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-
-                {authType === "basic" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-xs text-text-dim mb-1">
-                        Usuario / Email
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="usuario@empresa.com"
-                        value={authUser}
-                        onChange={(e) => setAuthUser(e.target.value)}
-                        className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-text-dim mb-1">
-                        Contraseña
-                      </label>
-                      <input
-                        type="password"
-                        placeholder="••••••••"
-                        value={authPass}
-                        onChange={(e) => setAuthPass(e.target.value)}
-                        className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
-                      />
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-mono">
+                    {testResult.success && testStatusMatches ? (
+                      <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
+                    ) : testResult.success ? (
+                      <AlertTriangle size={15} className="text-amber-400 shrink-0" />
+                    ) : (
+                      <XCircle size={15} className="text-rose-400 shrink-0" />
+                    )}
+                    {testResult.success ? (
+                      <span className="text-text-main font-semibold">
+                        {testResult.status_code}
+                        {humanizeHttpFailure(testResult.status_code)
+                          ? ` · ${humanizeHttpFailure(testResult.status_code)}`
+                          : testResult.status_code &&
+                              testResult.status_code >= 200 &&
+                              testResult.status_code < 300
+                            ? " OK"
+                            : ""}
+                        {" · "}
+                        {Math.round(testResult.response_time_ms || 0)} ms
+                        {" · "}
+                        {testResult.is_json
+                          ? `JSON${inferredFieldCount > 0 ? `, ${inferredFieldCount} ${inferredFieldCount === 1 ? "campo" : "campos"}` : ""}`
+                          : "Texto"}
+                      </span>
+                    ) : (
+                      <span className="text-rose-200 font-semibold">
+                        Error · {testResult.error || "Sin respuesta"}
+                      </span>
+                    )}
                   </div>
-                )}
 
-                {authType === "bearer" && (
-                  <div className="pt-2">
-                    <label className="block text-xs text-text-dim mb-1">
-                      Bearer Token (JWT / API Token)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="eyJhbGciOiJIUzI1NiIsIn..."
-                      value={authToken}
-                      onChange={(e) => setAuthToken(e.target.value)}
-                      className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-2 text-xs text-text-main font-mono focus:outline-none focus:border-accent-green"
-                    />
-                  </div>
-                )}
-
-                {authType === "apikey" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-xs text-text-dim mb-1">
-                        Nombre del Header
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="X-API-Key"
-                        value={apiKeyHeader}
-                        onChange={(e) => setApiKeyHeader(e.target.value)}
-                        className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-2 text-xs text-text-main font-mono focus:outline-none focus:border-accent-green"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-text-dim mb-1">
-                        Valor de la Llave
-                      </label>
-                      <input
-                        type="password"
-                        placeholder="sk_live_..."
-                        value={apiKeyValue}
-                        onChange={(e) => setApiKeyValue(e.target.value)}
-                        className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-2 text-xs text-text-main font-mono focus:outline-none focus:border-accent-green"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB 2: REQUEST BODY */}
-            {activeTab === "body" && method !== "GET" && method !== "HEAD" && (
-              <div className="space-y-4 pt-1">
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setBodyMode("kv")}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                      bodyMode === "kv"
-                        ? "bg-accent-green/10 border-accent-green/40 text-accent-green"
-                        : "bg-bg-dark border-border-base text-text-dim"
-                    }`}
-                  >
-                    Clave - Valor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBodyMode("raw")}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                      bodyMode === "raw"
-                        ? "bg-accent-green/10 border-accent-green/40 text-accent-green"
-                        : "bg-bg-dark border-border-base text-text-dim"
-                    }`}
-                  >
-                    JSON Raw
-                  </button>
-                </div>
-
-                {bodyMode === "kv" ? (
-                  <div className="space-y-2">
-                    {bodyPairs.map((pair, idx) => (
-                      <div key={idx} className="flex gap-2 items-center">
-                        <input
-                          type="text"
-                          placeholder="Clave (ej. usuario)"
-                          value={pair.key}
-                          onChange={(e) =>
-                            updateBodyPair(idx, "key", e.target.value)
-                          }
-                          className="flex-1 bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs text-text-main font-mono"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Valor"
-                          value={pair.value}
-                          onChange={(e) =>
-                            updateBodyPair(idx, "value", e.target.value)
-                          }
-                          className="flex-1 bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs text-text-main font-mono"
-                        />
-                        {bodyPairs.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeBodyPair(idx)}
-                            className="p-1.5 text-accent-red hover:bg-accent-red/10 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                  {testResult.success && (
                     <button
                       type="button"
-                      onClick={addBodyPair}
-                      className="flex items-center gap-1.5 text-xs font-mono text-accent-green hover:underline pt-1 cursor-pointer"
+                      onClick={() => setShowTestBody((p) => !p)}
+                      className="text-[11px] text-text-muted hover:text-text-main underline cursor-pointer !min-h-0"
                     >
-                      <Plus size={14} />+ Agregar Par Clave-Valor
-                    </button>
-                  </div>
-                ) : (
-                  <div>
-                    <textarea
-                      rows={4}
-                      placeholder='{\n  "query": "status",\n  "active": true\n}'
-                      value={requestBodyJson}
-                      onChange={(e) => setRequestBodyJson(e.target.value)}
-                      className="w-full bg-bg-card border border-border-base rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB 3: SCHEMA VALIDATION */}
-            {activeTab === "schema" && (
-              <div className="space-y-4 pt-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSchemaMode("builder")}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                        schemaMode === "builder"
-                          ? "bg-accent-green/10 border-accent-green/40 text-accent-green"
-                          : "bg-bg-dark border-border-base text-text-dim"
-                      }`}
-                    >
-                      Constructor Visual
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSchemaMode("raw")}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                        schemaMode === "raw"
-                          ? "bg-accent-green/10 border-accent-green/40 text-accent-green"
-                          : "bg-bg-dark border-border-base text-text-dim"
-                      }`}
-                    >
-                      JSON Raw
-                    </button>
-                  </div>
-
-                  {testResult && testResult.schema_inferred && (
-                    <button
-                      type="button"
-                      onClick={handleAutoGenerateSchema}
-                      className="text-xs text-accent-green hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                    >
-                      <Sparkles size={13} />
-                      Auto-poblar desde Test
+                      {showTestBody ? "Ocultar respuesta" : "Ver respuesta"}
                     </button>
                   )}
                 </div>
 
-                {schemaMode === "builder" ? (
-                  <div className="space-y-2">
-                    {schemaFields.map((item, idx) => (
-                      <div key={idx} className="flex gap-2 items-center">
-                        <input
-                          type="text"
-                          placeholder="Nombre del campo (ej. status, id, data)"
-                          value={item.field}
-                          onChange={(e) =>
-                            updateSchemaField(idx, "field", e.target.value)
-                          }
-                          className="flex-1 bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs text-text-main font-mono"
-                        />
-                        <select
-                          value={item.type}
-                          onChange={(e) =>
-                            updateSchemaField(idx, "type", e.target.value)
-                          }
-                          className="w-36 bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs text-text-main font-mono cursor-pointer"
-                        >
-                          <option value="string">Cadena (string)</option>
-                          <option value="integer">Entero (integer)</option>
-                          <option value="float">Decimal (float)</option>
-                          <option value="boolean">Booleano (boolean)</option>
-                          <option value="list">Lista / Array (list)</option>
-                          <option value="dict">Objeto (dict)</option>
-                        </select>
-                        {schemaFields.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeSchemaField(idx)}
-                            className="p-1.5 text-accent-red hover:bg-accent-red/10 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                {testResult.success && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {inferredFieldCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleGenerateContractFromTest}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/15 border border-accent-green/45 text-accent-green hover:bg-accent-green hover:text-black font-semibold text-xs transition-colors cursor-pointer !min-h-0"
+                      >
+                        <Sparkles size={12} />
+                        <span>
+                          {contractApplied
+                            ? "Contrato generado"
+                            : "Generar contrato desde esta respuesta"}
+                        </span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={addSchemaField}
-                      className="flex items-center gap-1.5 text-xs font-mono text-accent-green hover:underline pt-1 cursor-pointer"
-                    >
-                      <Plus size={14} />+ Agregar Campo a Validar
-                    </button>
+                    {testResult.status_code !== null &&
+                      testResult.status_code !== Number(expectedStatus) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (testResult.status_code !== null) {
+                              setExpectedStatus(testResult.status_code);
+                              setStatusTouched(true);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-text-main hover:border-accent-green/50 hover:text-accent-green text-xs font-medium transition-colors cursor-pointer !min-h-0"
+                        >
+                          <span>Usar {testResult.status_code} como esperado</span>
+                        </button>
+                      )}
                   </div>
-                ) : (
-                  <div>
-                    <textarea
-                      rows={4}
-                      placeholder='{\n  "status": "string",\n  "id": "integer"\n}'
-                      value={expectedSchemaJson}
-                      onChange={(e) => setExpectedSchemaJson(e.target.value)}
-                      className="w-full bg-bg-card border border-border-base rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
-                    />
-                  </div>
+                )}
+
+                {showTestBody && testResult.success && (
+                  <pre className="p-2.5 bg-bg-dark rounded-lg border border-border-base/70 font-mono text-[11px] text-text-muted max-h-36 overflow-y-auto whitespace-pre-wrap break-all">
+                    {typeof testResult.body === "object"
+                      ? JSON.stringify(testResult.body, null, 2)
+                      : String(testResult.body || "Sin contenido en la respuesta.")}
+                  </pre>
                 )}
               </div>
             )}
+
+            {/* Collapsible Advanced Configuration: Autenticación · Cabeceras · Cuerpo · Contrato */}
+            <div className="rounded-xl border border-border-base/80 bg-bg-dark/45 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((p) => !p)}
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-medium text-text-main hover:bg-white/[0.03] transition-colors cursor-pointer !min-h-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <ChevronDown
+                    size={14}
+                    className={`text-text-dim transition-transform ${
+                      advancedOpen ? "rotate-0" : "-rotate-90"
+                    }`}
+                  />
+                  <span>Autenticación · Cabeceras · Cuerpo · Contrato</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] font-mono text-text-dim shrink-0">
+                  {authType !== "none" && (
+                    <span className="px-1.5 py-0.5 rounded bg-accent-green/10 text-accent-green">
+                      auth
+                    </span>
+                  )}
+                  {customHeaderCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-white/5 text-text-muted">
+                      {customHeaderCount} hdr
+                    </span>
+                  )}
+                  {contractFieldCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-accent-green/10 text-accent-green">
+                      {contractFieldCount}{" "}
+                      {contractFieldCount === 1 ? "campo" : "campos"}
+                    </span>
+                  )}
+                </div>
+              </button>
+
+              {advancedOpen && (
+                <div className="border-t border-border-base/70 p-4 space-y-4">
+                  {/* Tab bar */}
+                  <div className="flex flex-wrap gap-1 border-b border-border-base/60 pb-2">
+                    {tabs.map((tab) => {
+                      const active = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
+                            active
+                              ? "bg-accent-green/15 text-accent-green font-semibold"
+                              : "text-text-dim hover:text-text-main hover:bg-white/[0.03]"
+                          }`}
+                        >
+                          {tab.id === "auth" && <Lock size={12} />}
+                          {tab.id === "headers" && <FileCode2 size={12} />}
+                          {tab.id === "body" && <Code2 size={12} />}
+                          {tab.id === "contract" && <CheckCircle2 size={12} />}
+                          <span>{tab.label}</span>
+                          {tab.badge !== undefined && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-accent-green/20 text-accent-green text-[10px] font-mono">
+                              {tab.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* TAB 1: AUTH */}
+                  {activeTab === "auth" && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: "none", label: "Sin autenticación" },
+                            { id: "bearer", label: "Bearer token" },
+                            { id: "apikey", label: "API key" },
+                            { id: "basic", label: "Basic auth" },
+                          ] as const
+                        ).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setAuthType(item.id)}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
+                              authType === item.id
+                                ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
+                                : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {authType === "bearer" && (
+                        <div className="space-y-1.5 pt-1">
+                          <label className="block text-xs text-text-muted">
+                            Token Bearer
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showBearerSecret ? "text" : "password"}
+                              autoComplete="new-password"
+                              placeholder={
+                                hasStoredBearer
+                                  ? "•••••••• (guardado — escribe para reemplazar)"
+                                  : "Pega tu token de solo lectura"
+                              }
+                              value={authToken}
+                              onChange={(e) => setAuthToken(e.target.value)}
+                              className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowBearerSecret((p) => !p)}
+                              aria-label={
+                                showBearerSecret
+                                  ? "Ocultar token"
+                                  : "Mostrar token"
+                              }
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                            >
+                              {showBearerSecret ? (
+                                <EyeOff size={14} />
+                              ) : (
+                                <Eye size={14} />
+                              )}
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-text-dim">
+                            Recomendación: usa tokens de solo lectura. El valor
+                            se almacena protegido y nunca se vuelve a mostrar al
+                            editar.
+                          </p>
+                        </div>
+                      )}
+
+                      {authType === "apikey" && (
+                        <div className="space-y-2 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <label className="block text-xs text-text-muted">
+                                Nombre de la cabecera
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="X-API-Key"
+                                value={apiKeyHeader}
+                                onChange={(e) =>
+                                  setApiKeyHeader(e.target.value)
+                                }
+                                className="w-full bg-bg-card border border-border-base rounded-lg px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-xs text-text-muted">
+                                Valor de la llave
+                              </label>
+                              <div className="relative">
+                                <input
+                                  type={showApiKeySecret ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  placeholder={
+                                    hasStoredApiKey
+                                      ? "•••••••• (guardada — escribe para reemplazar)"
+                                      : "Pega tu llave de solo lectura"
+                                  }
+                                  value={apiKeyValue}
+                                  onChange={(e) =>
+                                    setApiKeyValue(e.target.value)
+                                  }
+                                  className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowApiKeySecret((p) => !p)}
+                                  aria-label={
+                                    showApiKeySecret
+                                      ? "Ocultar llave"
+                                      : "Mostrar llave"
+                                  }
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                                >
+                                  {showApiKeySecret ? (
+                                    <EyeOff size={14} />
+                                  ) : (
+                                    <Eye size={14} />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-text-dim">
+                            Recomendación: usa llaves de solo lectura. Al editar
+                            no devolvemos el secreto guardado.
+                          </p>
+                        </div>
+                      )}
+
+                      {authType === "basic" && (
+                        <div className="space-y-2 pt-1">
+                          {hasStoredBasic && !authUser && !authPass && (
+                            <p className="text-[11px] text-accent-green">
+                              Credenciales Basic guardadas. Déjalas vacías para
+                              conservarlas o escribe unas nuevas para
+                              reemplazarlas.
+                            </p>
+                          )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <label className="block text-xs text-text-muted">
+                                Usuario
+                              </label>
+                              <input
+                                type="text"
+                                autoComplete="off"
+                                placeholder="usuario@empresa.com"
+                                value={authUser}
+                                onChange={(e) => setAuthUser(e.target.value)}
+                                className="w-full bg-bg-card border border-border-base rounded-lg px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-xs text-text-muted">
+                                Contraseña
+                              </label>
+                              <div className="relative">
+                                <input
+                                  type={showBasicPass ? "text" : "password"}
+                                  autoComplete="new-password"
+                                  placeholder="••••••••"
+                                  value={authPass}
+                                  onChange={(e) => setAuthPass(e.target.value)}
+                                  className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowBasicPass((p) => !p)}
+                                  aria-label={
+                                    showBasicPass
+                                      ? "Ocultar contraseña"
+                                      : "Mostrar contraseña"
+                                  }
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                                >
+                                  {showBasicPass ? (
+                                    <EyeOff size={14} />
+                                  ) : (
+                                    <Eye size={14} />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 2: CUSTOM HEADERS */}
+                  {activeTab === "headers" && (
+                    <div className="space-y-2">
+                      {customHeaders.map((pair, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Cabecera (ej. Content-Type, Accept)"
+                            value={pair.key}
+                            onChange={(e) =>
+                              setCustomHeaders((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, key: e.target.value } : row,
+                                ),
+                              )
+                            }
+                            className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                          />
+                          <input
+                            type={pair.masked ? "password" : "text"}
+                            placeholder={
+                              pair.masked
+                                ? "•••••••• (guardada)"
+                                : "Valor (ej. application/json)"
+                            }
+                            value={pair.value}
+                            onChange={(e) =>
+                              setCustomHeaders((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx
+                                    ? {
+                                        ...row,
+                                        value: e.target.value,
+                                        masked: false,
+                                      }
+                                    : row,
+                                ),
+                              )
+                            }
+                            className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCustomHeaders((prev) => {
+                                const next = prev.filter((_, i) => i !== idx);
+                                return next.length > 0
+                                  ? next
+                                  : [{ key: "", value: "" }];
+                              })
+                            }
+                            aria-label="Eliminar cabecera"
+                            className="p-1.5 text-text-dim hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCustomHeaders((prev) => [
+                            ...prev,
+                            { key: "", value: "" },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-green hover:underline pt-1 cursor-pointer !min-h-0"
+                      >
+                        <Plus size={14} />
+                        <span>Agregar cabecera</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* TAB 3: BODY */}
+                  {activeTab === "body" && (
+                    <div className="space-y-3">
+                      {!supportsBody ? (
+                        <p className="text-xs text-text-dim">
+                          Las solicitudes{" "}
+                          <code className="font-mono text-text-muted">
+                            {method}
+                          </code>{" "}
+                          no envían cuerpo. Cambia el método a POST, PUT, PATCH
+                          o DELETE si necesitas enviar payload.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setBodyMode("kv")}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer !min-h-0 ${
+                                  bodyMode === "kv"
+                                    ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
+                                    : "bg-bg-dark border-border-base text-text-muted"
+                                }`}
+                              >
+                                Clave - valor
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (bodyMode === "kv") {
+                                    const { body } = buildRequestBody();
+                                    if (Object.keys(body).length > 0) {
+                                      setRequestBodyJson(
+                                        JSON.stringify(body, null, 2),
+                                      );
+                                    }
+                                  }
+                                  setBodyMode("raw");
+                                }}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer !min-h-0 ${
+                                  bodyMode === "raw"
+                                    ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
+                                    : "bg-bg-dark border-border-base text-text-muted"
+                                }`}
+                              >
+                                JSON raw
+                              </button>
+                            </div>
+                            {bodyMode === "raw" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  try {
+                                    const parsed = JSON.parse(requestBodyJson);
+                                    setRequestBodyJson(
+                                      JSON.stringify(parsed, null, 2),
+                                    );
+                                    setBodyJsonError(null);
+                                  } catch {
+                                    setBodyJsonError(
+                                      "JSON inválido: no se pudo formatear.",
+                                    );
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-xs text-accent-green hover:underline font-medium cursor-pointer !min-h-0"
+                              >
+                                <Wand2 size={12} />
+                                <span>Formatear</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {bodyMode === "kv" ? (
+                            <div className="space-y-2">
+                              {bodyPairs.map((pair, idx) => (
+                                <div key={idx} className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    placeholder="Clave (ej. event)"
+                                    value={pair.key}
+                                    onChange={(e) =>
+                                      setBodyPairs((prev) =>
+                                        prev.map((row, i) =>
+                                          i === idx
+                                            ? { ...row, key: e.target.value }
+                                            : row,
+                                        ),
+                                      )
+                                    }
+                                    className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                  />
+                                  <input
+                                    type="text"
+                                    placeholder="Valor"
+                                    value={pair.value}
+                                    onChange={(e) =>
+                                      setBodyPairs((prev) =>
+                                        prev.map((row, i) =>
+                                          i === idx
+                                            ? { ...row, value: e.target.value }
+                                            : row,
+                                        ),
+                                      )
+                                    }
+                                    className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBodyPairs((prev) => {
+                                        const next = prev.filter(
+                                          (_, i) => i !== idx,
+                                        );
+                                        return next.length > 0
+                                          ? next
+                                          : [{ key: "", value: "" }];
+                                      })
+                                    }
+                                    aria-label="Eliminar par"
+                                    className="p-1.5 text-text-dim hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBodyPairs((prev) => [
+                                    ...prev,
+                                    { key: "", value: "" },
+                                  ])
+                                }
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-green hover:underline pt-1 cursor-pointer !min-h-0"
+                              >
+                                <Plus size={14} />
+                                <span>Agregar campo</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              <textarea
+                                rows={4}
+                                placeholder={RAW_BODY_PLACEHOLDER}
+                                value={requestBodyJson}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setRequestBodyJson(val);
+                                  if (!val.trim()) {
+                                    setBodyJsonError(null);
+                                    return;
+                                  }
+                                  try {
+                                    const parsed = JSON.parse(val);
+                                    if (
+                                      typeof parsed !== "object" ||
+                                      parsed === null ||
+                                      Array.isArray(parsed)
+                                    ) {
+                                      setBodyJsonError(
+                                        "El cuerpo debe ser un objeto JSON.",
+                                      );
+                                    } else {
+                                      setBodyJsonError(null);
+                                    }
+                                  } catch {
+                                    setBodyJsonError(
+                                      "JSON inválido. Revisa la sintaxis.",
+                                    );
+                                  }
+                                }}
+                                className={`w-full bg-bg-card border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none ${
+                                  bodyJsonError
+                                    ? "border-rose-500/70 focus:border-rose-400"
+                                    : "border-border-base focus:border-accent-green"
+                                }`}
+                              />
+                              {bodyJsonError && (
+                                <p className="text-[11px] text-rose-400">
+                                  {bodyJsonError}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 4: CONTRACT */}
+                  {activeTab === "contract" && (
+                    supportsContract ? (
+                      <APIContractBuilder
+                        rows={contractRows}
+                        onChangeRows={setContractRows}
+                        onValidationErrorChange={setContractError}
+                        testResult={testResult}
+                        onGenerateFromTest={handleGenerateContractFromTest}
+                      />
+                    ) : (
+                      <p className="text-xs text-text-dim">
+                        Las solicitudes{" "}
+                        <code className="font-mono text-text-muted">HEAD</code>{" "}
+                        solo devuelven cabeceras HTTP y no incluyen cuerpo, por lo
+                        que no se puede validar un contrato JSON.
+                      </p>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Notification Channels Notice */}
+            {notificationChannels !== undefined && activeChannels.length === 0 && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-amber-200 min-w-0">
+                  <Bell size={14} className="shrink-0 text-amber-400" />
+                  <span className="truncate">
+                    Nadie será notificado si este endpoint falla
+                  </span>
+                </div>
+                <Link
+                  to="/notifications"
+                  className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-100 font-semibold whitespace-nowrap shrink-0"
+                >
+                  <span>Agregar destino</span>
+                  <ArrowUpRight size={12} />
+                </Link>
+              </div>
+            )}
+
+            {/* Alert after consecutive failures + Monitoreo activo switch */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 space-y-2">
+                <span className="block text-xs font-medium text-text-main">
+                  Alertar tras fallos seguidos
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {ALERT_FAILURE_OPTIONS.map((count) => {
+                    const active = alertAfterFailures === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => setAlertAfterFailures(count)}
+                        className={`flex-1 py-1 rounded-lg border text-xs font-mono font-semibold transition-colors cursor-pointer !min-h-0 ${
+                          active
+                            ? "bg-accent-green/15 border-accent-green text-accent-green"
+                            : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                        }`}
+                      >
+                        {count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="block text-xs font-medium text-text-main">
+                    Monitoreo activo
+                  </span>
+                  <span className="block text-[11px] text-text-dim">
+                    {enabled
+                      ? "Se comprobará automáticamente al guardar"
+                      : "Se guardará en pausa"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={enabled}
+                  aria-label="Monitoreo activo"
+                  onClick={() => setEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer !min-h-0 ${
+                    enabled
+                      ? "bg-accent-green border-accent-green"
+                      : "bg-bg-card border-border-base"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                      enabled
+                        ? "translate-x-5 bg-black"
+                        : "translate-x-1 bg-text-dim"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 pt-1">
-            <input
-              type="checkbox"
-              id="enabledCheck"
-              checked={enabled}
-              onChange={(e) => setEnabled(e.target.checked)}
-              className="w-4 h-4 rounded bg-bg-dark border-border-base text-accent-green focus:ring-accent-green focus:ring-offset-bg-dark cursor-pointer"
-            />
-            <label
-              htmlFor="enabledCheck"
-              className="text-sm font-medium text-text-main cursor-pointer"
-            >
-              Monitoreo Activo en Celery Beat
-            </label>
-          </div>
-
-          <div className="flex gap-3 pt-4 border-t border-border-base">
+          {/* Sticky Footer: [Probar] ... Cancelar [Agregar endpoint] */}
+          <div className="px-5 py-3.5 border-t border-border-base bg-bg-dark/70 flex items-center justify-between gap-3 shrink-0">
             <button
               type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 border border-border-base rounded-full text-sm text-text-muted hover:bg-bg-dark transition-colors cursor-pointer"
+              onClick={handleTestEndpoint}
+              disabled={testing || !url.trim()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-base bg-bg-card text-text-main hover:border-accent-green/50 hover:text-accent-green text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer !min-h-0"
             >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-2.5 bg-accent-green text-black font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
-            >
-              {submitting ? (
-                <Loader2 className="animate-spin" size={18} />
-              ) : target ? (
-                "Actualizar"
+              {testing ? (
+                <Loader2 size={14} className="animate-spin text-accent-green" />
               ) : (
-                "Guardar y Monitorear"
+                <Play size={13} className="text-accent-green fill-accent-green" />
               )}
+              <span>{testing ? "Probando..." : "Probar"}</span>
             </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-full border border-border-base text-xs font-medium text-text-muted hover:text-text-main hover:bg-bg-card transition-colors cursor-pointer !min-h-0"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || Boolean(contractError) || Boolean(bodyJsonError)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 transition-opacity disabled:opacity-50 shadow-sm cursor-pointer !min-h-0"
+              >
+                {submitting ? (
+                  <Loader2 className="animate-spin" size={15} />
+                ) : target ? (
+                  "Guardar cambios"
+                ) : (
+                  "Agregar endpoint"
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </ModalSurface>

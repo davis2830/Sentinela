@@ -2,9 +2,11 @@ import { Fragment } from "react";
 import {
   AlertTriangle,
   ArrowUpDown,
+  Check,
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  X,
 } from "lucide-react";
 import type { APICheckRecentResult, APICheckTarget } from "../../types/api_checks";
 import SelectionCheckbox from "../common/SelectionCheckbox";
@@ -23,10 +25,13 @@ import {
   formatApiInterval,
   formatResultStatusEs,
   getAPICheckHealthState,
+  getAPICheckRawState,
   getApiFailureReason,
   getLatencyOwnColor,
   getMethodBadgeClass,
   getSchemaContractSummary,
+  getShortApiFailureReason,
+  isAPICheckStale,
   stripProtocol,
   type APICheckDensity,
   type APICheckGroup,
@@ -103,9 +108,12 @@ export default function APICheckTableView({
 
   const renderRow = (target: APICheckTarget) => {
     const isSelected = selectedIds.includes(target.id);
+    const stale = isAPICheckStale(target);
+    const rawState = getAPICheckRawState(target);
     const state = getAPICheckHealthState(target);
     const meta = API_STATE_META[state];
     const failureReason = getApiFailureReason(target);
+    const shortReason = getShortApiFailureReason(target);
     const schemaSummary = getSchemaContractSummary(target);
     const latency = target.last_response_time_ms;
     const maxLatency = target.expected_response_time_ms;
@@ -114,7 +122,7 @@ export default function APICheckTableView({
     const emptySlots = Math.max(0, 8 - historyBars.length);
 
     const isFail = state === "fail";
-    const isWarn = state === "slow" || state === "rate_limited";
+    const isWarn = state === "slow" || state === "rate_limited" || state === "stale";
 
     const rowBgClass = isSelected
       ? "bg-accent-green/[0.06] hover:bg-accent-green/[0.09]"
@@ -125,6 +133,10 @@ export default function APICheckTableView({
       : isWarn
         ? "border-l-2 border-l-amber-400/75"
         : "border-l-2 border-l-transparent";
+
+    const statusTooltip = stale
+      ? `Sin actualizar (cadencia ${formatApiInterval(target.check_interval)}) · Último resultado: ${API_STATE_META[rawState].label}${failureReason ? ` (${failureReason})` : ""}`
+      : failureReason || meta.label;
 
     return (
       <tr
@@ -141,7 +153,7 @@ export default function APICheckTableView({
             onSelectTarget(target);
           }
         }}
-        className={`group ${rowHeightClass} cursor-pointer transition-colors border-b border-border-base/60 ${accentBorderClass} ${rowBgClass}`}
+        className={`group ${rowHeightClass} [&_td]:py-0 cursor-pointer transition-colors border-b border-border-base/60 ${accentBorderClass} ${rowBgClass}`}
       >
         {/* 1. Checkbox */}
         <td
@@ -155,7 +167,7 @@ export default function APICheckTableView({
           />
         </td>
 
-        {/* 2. Estado + Causa explícita (no "Con fallo 200") */}
+        {/* 2. Estado + Causa corta (detalle completo en tooltip y panel) */}
         <td className={`${TABLE_CELL} min-w-0`}>
           <div className="flex items-center gap-1.5 min-w-0">
             <StatusPill
@@ -163,20 +175,33 @@ export default function APICheckTableView({
               label={meta.label}
               tone={meta.tone}
               shape={meta.shape}
+              title={statusTooltip}
             />
-            {failureReason ? (
+            {!stale && shortReason ? (
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-mono truncate ${
+                className={`inline-flex items-center gap-1 text-[11px] font-mono whitespace-nowrap ${
                   isFail ? "text-rose-300/90" : "text-amber-300/90"
                 }`}
-                title={failureReason}
+                title={failureReason || shortReason}
               >
-                <AlertTriangle size={11} className="shrink-0 opacity-80" />
-                <span className="truncate">{failureReason}</span>
+                {shortReason === "Contrato" ? (
+                  <>
+                    <span>Schema</span>
+                    <X size={11} className="shrink-0" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle size={11} className="shrink-0 opacity-80" />
+                    <span>{shortReason}</span>
+                  </>
+                )}
               </span>
-            ) : target.last_http_status != null && state === "pass" ? (
-              <span className="font-mono text-[11px] text-text-dim tabular-nums">
-                {target.last_http_status}
+            ) : stale && shortReason ? (
+              <span
+                className="text-[11px] font-mono text-text-dim whitespace-nowrap"
+                title={statusTooltip}
+              >
+                · {shortReason}
               </span>
             ) : null}
           </div>
@@ -266,7 +291,7 @@ export default function APICheckTableView({
               )}
             </div>
           ) : (
-            <span className="text-[11px] text-text-dim" />
+            <span className="text-xs text-text-dim">—</span>
           )}
         </td>
 
@@ -274,25 +299,33 @@ export default function APICheckTableView({
         <td className={`${TABLE_CELL} whitespace-nowrap font-mono text-[11px]`}>
           {schemaSummary ? (
             <span
-              className={
+              className={`inline-flex items-center gap-1 ${
                 schemaSummary.valid === true
                   ? "text-emerald-400"
                   : schemaSummary.valid === false
                     ? "text-rose-400 font-semibold"
                     : "text-text-muted"
-              }
+              }`}
               title={
                 schemaSummary.valid === false &&
                 target.last_schema_failures?.length
                   ? target.last_schema_failures
                       .map((f) => `${f.field}: esperado ${f.expected}, recibido ${f.received}`)
                       .join("\n")
-                  : `${schemaSummary.total} campos en contrato JSON`
+                  : `${schemaSummary.total} ${schemaSummary.total === 1 ? "campo" : "campos"} en contrato JSON`
               }
             >
-              {schemaSummary.label}
+              <span>{schemaSummary.label}</span>
+              {schemaSummary.valid === true && (
+                <Check size={12} className="shrink-0" aria-hidden="true" />
+              )}
+              {schemaSummary.valid === false && (
+                <X size={12} className="shrink-0" aria-hidden="true" />
+              )}
             </span>
-          ) : null}
+          ) : (
+            <span className="text-text-dim">—</span>
+          )}
         </td>
 
         {/* 7. Historial (8 barras finas con tooltip) */}
@@ -322,8 +355,14 @@ export default function APICheckTableView({
 
         {/* 8. Último check */}
         <td
-          className={`${TABLE_CELL} whitespace-nowrap font-mono text-[11px] text-text-dim`}
-          title={formatApiInterval(target.check_interval)}
+          className={`${TABLE_CELL} whitespace-nowrap font-mono text-[11px] ${
+            stale ? "text-amber-400 font-semibold" : "text-text-dim"
+          }`}
+          title={
+            stale
+              ? `Desactualizado · cadencia ${formatApiInterval(target.check_interval)}`
+              : formatApiInterval(target.check_interval)
+          }
         >
           <RelativeTime
             value={target.last_checked_at}

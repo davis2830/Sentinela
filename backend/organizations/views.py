@@ -819,6 +819,187 @@ class OrganizationSubscriptionView(APIView):
         return success_response(summary)
 
 
+class OrganizationNavSummaryView(APIView):
+    """Lightweight aggregated attention counts for sidebar navigation indicators.
+
+    GET /api/v1/organizations/current/nav-summary/
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        org_id = getattr(request.user, "organization_id", None)
+        if not org_id:
+            return error_response(
+                "El usuario no tiene una organización asignada.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        from datetime import timedelta
+        from django.db.models import Q
+        from common.authorization import effective_permissions
+
+        perms = set(effective_permissions(request.user))
+
+        def can_read(module_code: str) -> bool:
+            return f"{module_code}.read" in perms
+
+        items = {}
+
+        if can_read("monitoring"):
+            from monitoring.models import AgentProbe, MonitoringTarget
+
+            mon_crit = MonitoringTarget.objects.filter(
+                organization_id=org_id,
+                enabled=True,
+                last_status__in=["down", "error", "fail"],
+            ).count()
+            mon_warn = MonitoringTarget.objects.filter(
+                organization_id=org_id,
+                enabled=True,
+                last_status__in=["slow", "degraded"],
+            ).count()
+            if mon_crit or mon_warn:
+                items["/monitoring"] = {"critical": mon_crit, "warning": mon_warn}
+
+            offline_cutoff = timezone.now() - timedelta(seconds=45)
+            senti9_crit = AgentProbe.objects.filter(
+                organization_id=org_id,
+                enabled=True,
+                revoked_at__isnull=True,
+                last_heartbeat__isnull=False,
+                last_heartbeat__lt=offline_cutoff,
+            ).count()
+            if senti9_crit:
+                items["/senti9"] = {"critical": senti9_crit, "warning": 0}
+
+        if can_read("ssl_monitor"):
+            from ssl_monitor.models import SSLCertificate
+
+            ssl_crit = (
+                SSLCertificate.objects.filter(
+                    organization_id=org_id, last_scanned_at__isnull=False
+                )
+                .filter(Q(is_valid=False) | Q(days_remaining__lte=0))
+                .count()
+            )
+            ssl_warn = SSLCertificate.objects.filter(
+                organization_id=org_id,
+                last_scanned_at__isnull=False,
+                is_valid=True,
+                days_remaining__gt=0,
+                days_remaining__lte=30,
+            ).count()
+            if ssl_crit or ssl_warn:
+                items["/ssl"] = {"critical": ssl_crit, "warning": ssl_warn}
+
+        if can_read("dns_monitor"):
+            from dns_monitor.models import DNSRecord
+
+            dns_crit = DNSRecord.objects.filter(
+                organization_id=org_id, last_attempt_status="error"
+            ).count()
+            if dns_crit:
+                items["/dns"] = {"critical": dns_crit, "warning": 0}
+
+        if can_read("domain"):
+            from domain.models import DomainInfo
+
+            dom_crit = DomainInfo.objects.filter(
+                organization_id=org_id, days_until_expiration__lte=0
+            ).count()
+            dom_warn = DomainInfo.objects.filter(
+                organization_id=org_id,
+                days_until_expiration__gt=0,
+                days_until_expiration__lte=30,
+            ).count()
+            if dom_crit or dom_warn:
+                items["/domains"] = {"critical": dom_crit, "warning": dom_warn}
+
+        if can_read("api_checks"):
+            from api_checks.models import APICheckTarget
+
+            api_crit = APICheckTarget.objects.filter(
+                organization_id=org_id,
+                enabled=True,
+                last_status__in=["fail", "error"],
+            ).count()
+            api_warn = APICheckTarget.objects.filter(
+                organization_id=org_id,
+                enabled=True,
+                last_status__in=["slow", "rate_limited"],
+            ).count()
+            if api_crit or api_warn:
+                items["/api-checks"] = {"critical": api_crit, "warning": api_warn}
+
+        if can_read("security_headers"):
+            from security_headers.models import SecurityHeaderTarget
+
+            sec_warn = SecurityHeaderTarget.objects.filter(
+                organization_id=org_id, last_grade__in=["D", "F"]
+            ).count()
+            if sec_warn:
+                items["/security-headers"] = {"critical": 0, "warning": sec_warn}
+
+        if can_read("alerts"):
+            from alerts.models import Alert
+
+            alerts_crit = Alert.objects.filter(
+                organization_id=org_id, status="active", severity="critical"
+            ).count()
+            alerts_warn = (
+                Alert.objects.filter(organization_id=org_id, status="active")
+                .exclude(severity="critical")
+                .count()
+            )
+            if alerts_crit or alerts_warn:
+                items["/alerts"] = {"critical": alerts_crit, "warning": alerts_warn}
+
+        if can_read("incidents"):
+            from incidents.models import Incident
+
+            inc_crit = Incident.objects.filter(
+                organization_id=org_id,
+                status__in=["open", "investigating"],
+                priority__in=["critical", "high"],
+            ).count()
+            inc_warn = (
+                Incident.objects.filter(
+                    organization_id=org_id,
+                    status__in=["open", "investigating", "identified", "mitigated"],
+                )
+                .exclude(
+                    status__in=["open", "investigating"],
+                    priority__in=["critical", "high"],
+                )
+                .count()
+            )
+            if inc_crit or inc_warn:
+                items["/incidents"] = {"critical": inc_crit, "warning": inc_warn}
+
+        def aggregate(routes):
+            crit = sum(items.get(r, {}).get("critical", 0) for r in routes)
+            warn = sum(items.get(r, {}).get("warning", 0) for r in routes)
+            return {"critical": crit, "warning": warn}
+
+        groups = {
+            "conectividad": aggregate(
+                [
+                    "/monitoring",
+                    "/senti9",
+                    "/ssl",
+                    "/dns",
+                    "/domains",
+                    "/api-checks",
+                    "/security-headers",
+                ]
+            ),
+            "gestion": aggregate(["/alerts", "/incidents"]),
+        }
+
+        return success_response({"items": items, "groups": groups})
+
+
 class OrganizationChangePlanView(APIView):
     """Endpoint for self-service plan upgrade or tier change.
 

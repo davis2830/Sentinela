@@ -153,8 +153,8 @@ export default function SecurityHeadersPage() {
 
       {/* 1. Standard NOC Header */}
       <NOCPageHeader
-        title="Cabeceras de Seguridad"
-        badgeText="HEADER AUDIT"
+        title="Cabeceras de seguridad"
+        badgeText="AUDITORÍA HTTP"
         description="Audita cabeceras HTTP de seguridad (HSTS, CSP, XFO) y fugas de servidor desde la nube."
         icon={<ShieldCheck size={22} className="text-accent-green" />}
         autoRefresh={{
@@ -173,7 +173,7 @@ export default function SecurityHeadersPage() {
             className="inline-flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={16} />
-            <span>Agregar endpoint</span>
+            <span>Agregar sitio</span>
           </AdminButton>
         }
       />
@@ -207,7 +207,7 @@ export default function SecurityHeadersPage() {
       <NOCBulkActionBar
         selectedCount={selectedIds.length}
         onClearSelection={() => setSelectedIds([])}
-        itemLabel="endpoints"
+        itemLabel="sitios"
         actions={
           <>
             <AdminButton
@@ -310,15 +310,15 @@ export default function SecurityHeadersPage() {
           icon={ShieldCheck}
           title={
             hasFilters
-              ? "No se encontraron endpoints con estos filtros"
-              : "No hay endpoints de Security Headers monitoreados"
+              ? "No se encontraron sitios con estos filtros"
+              : "No hay sitios auditados todavía"
           }
           description={
             hasFilters
-              ? "Ajusta la búsqueda, calificación, fugas o blindaje para ver el resto del directorio."
-              : "Supervisa las cabeceras HTTP de seguridad (HSTS, CSP, XFO) y fugas de servidor de tus portales y APIs."
+              ? "Ajusta la búsqueda, calificación, fugas o cabeceras para ver el resto del directorio."
+              : "Audita las cabeceras HTTP de seguridad (CSP, HSTS, X-Frame-Options) y fugas de servidor de tus portales."
           }
-          actionLabel={hasFilters ? "Limpiar filtros" : "Agregar endpoint"}
+          actionLabel={hasFilters ? "Limpiar filtros" : "Agregar sitio"}
           onAction={() => {
             if (hasFilters) clearAllFilters();
             else handleOpenCreate();

@@ -6,10 +6,16 @@ from .views import (
     AgentProbeRotateTokenView,
 )
 
-from .probe_views import ProbeReadView, ProbeInstallationView, ProbeRevokeView
+from .probe_views import (
+    ProbeInstallationInfoView,
+    ProbeInstallationView,
+    ProbeReadView,
+    ProbeRevokeView,
+)
 
 urlpatterns = [
     path("", include("monitoring.urls_agent_transport")),
+    path("installation-info/", ProbeInstallationInfoView.as_view()),
     path("<uuid:probe_id>/detail/", ProbeReadView.as_view()),
     path("<uuid:probe_id>/installation/", ProbeInstallationView.as_view()),
     path("<uuid:probe_id>/revoke/", ProbeRevokeView.as_view()),

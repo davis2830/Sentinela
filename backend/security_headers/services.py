@@ -10,51 +10,63 @@ from .models import SecurityHeaderResult, SecurityHeaderTarget
 
 logger = logging.getLogger(__name__)
 
-# Security headers to check with their weights, official names and descriptions
+# Security headers to check with their weights, official names and descriptions.
+# Core headers sum to 100 points; COOP/CORP are evaluated as optional recommendations
+# so healthy standard sites are not unfairly dropped to F.
 SECURITY_HEADERS = {
     "content-security-policy": {
-        "weight": 25,
+        "weight": 30,
+        "optional": False,
         "name": "Content-Security-Policy",
         "description": "Previene ataques XSS, inyección de datos y clickjacking restringiendo los orígenes de contenido permitido.",
     },
     "strict-transport-security": {
-        "weight": 20,
+        "weight": 25,
+        "optional": False,
         "name": "Strict-Transport-Security (HSTS)",
         "description": "Fuerza conexiones HTTPS seguras y protege contra ataques de degradación SSL/TLS y secuestro de cookies.",
     },
     "x-frame-options": {
         "weight": 15,
+        "optional": False,
         "name": "X-Frame-Options",
-        "description": "Protege contra ataques de Clickjacking evitando que el sitio sea embebido en iframes no autorizados.",
+        "description": "Protege contra Clickjacking evitando que el sitio sea embebido en iframes no autorizados (o usa CSP frame-ancestors).",
     },
     "x-content-type-options": {
         "weight": 10,
+        "optional": False,
         "name": "X-Content-Type-Options",
         "description": "Previene el MIME-sniffing obligando a los navegadores a adherirse estrictamente al Content-Type declarado.",
     },
     "referrer-policy": {
         "weight": 10,
+        "optional": False,
         "name": "Referrer-Policy",
         "description": "Controla cuánta información de referencia (URL previa) se transmite en las peticiones salientes.",
     },
     "permissions-policy": {
         "weight": 10,
+        "optional": False,
         "name": "Permissions-Policy",
         "description": "Restringe el acceso del navegador a características sensibles de hardware (cámara, micrófono, geolocalización).",
     },
     "cross-origin-opener-policy": {
-        "weight": 5,
+        "weight": 0,
+        "optional": True,
         "name": "Cross-Origin-Opener-Policy (COOP)",
-        "description": "Aísla el contexto de navegación superior impidiendo accesos no autorizados entre documentos de distinto origen.",
+        "description": "Opcional: aísla el contexto de navegación superior frente a ventanas de distinto origen.",
     },
     "cross-origin-resource-policy": {
-        "weight": 5,
+        "weight": 0,
+        "optional": True,
         "name": "Cross-Origin-Resource-Policy (CORP)",
-        "description": "Bloquea peticiones de lectura de recursos estáticos no autorizadas desde orígenes externos.",
+        "description": "Opcional: bloquea lecturas no autorizadas de recursos estáticos desde orígenes externos.",
     },
 }
 
-MAX_SCORE = sum(h["weight"] for h in SECURITY_HEADERS.values())
+MAX_SCORE = sum(h["weight"] for h in SECURITY_HEADERS.values() if not h.get("optional"))
+SCORE_HEALTHY_THRESHOLD = 70
+SCORE_WARNING_THRESHOLD = 50
 
 
 class SecurityHeadersService:
@@ -69,6 +81,7 @@ class SecurityHeadersService:
     def list_targets(organization_id):
         """Return all security header targets for an organization with bounded prefetched results."""
         from django.db.models import Prefetch
+        from monitoring.models import TargetCoverage
 
         return (
             SecurityHeaderTarget.objects.filter(organization_id=organization_id)
@@ -83,12 +96,24 @@ class SecurityHeadersService:
                         "response_time_ms",
                         "headers_found",
                         "headers_missing",
+                        "directives_analysis",
                         "info_leaks",
                         "error_message",
                         "checked_at",
                     ).order_by("-checked_at"),
                     to_attr="prefetched_recent_results",
-                )
+                ),
+                Prefetch(
+                    "targetcoverage_set",
+                    queryset=TargetCoverage.objects.select_related("target").only(
+                        "id",
+                        "security_id",
+                        "target__id",
+                        "target__name",
+                        "target__organization_id",
+                    ),
+                    to_attr="prefetched_coverages",
+                ),
             )
             .order_by("-created_at")
         )
@@ -293,52 +318,147 @@ class SecurityHeadersService:
         return result
 
     @staticmethod
-    def analyze_headers(response_headers):
+    def analyze_headers(response_headers, url=None, final_url=None):
         """Analyze HTTP response headers for security best practices and directives quality.
 
-        Checks for presence of key security headers, evaluates directive strength,
-        detects server technology leaks, calculates score and assigns letter grade.
-
-        Args:
-            response_headers: Dict of HTTP response headers.
-
-        Returns:
-            dict with score, grade, headers_found, headers_missing,
-            directives_analysis, info_leaks.
+        - Evaluates 6 core headers summing 100 pts (CSP, HSTS, XFO, XCTO, Referrer, Permissions).
+        - Credits X-Frame-Options automatically when CSP defines a valid frame-ancestors directive.
+        - Evaluates COOP and CORP as optional (0 penalty when absent).
+        - Flags legacy X-XSS-Protection if enabled with non-zero value.
+        - Verifies HTTPS context for HSTS.
         """
         lower_headers = {k.lower(): str(v).strip() for k, v in response_headers.items()}
+        effective_url = (final_url or url or "").strip().lower()
+        is_http_only = effective_url.startswith("http://")
 
         headers_found = {}
         headers_missing = []
         score = 0
         directives_analysis = {}
 
-        # 1. Evaluate standard security headers and directives
+        # 1. Evaluate CSP first so we know if valid frame-ancestors already covers X-Frame-Options
+        csp_has_valid_frame_ancestors = False
+        if "content-security-policy" in lower_headers:
+            csp_val = lower_headers["content-security-policy"]
+            csp_info = SECURITY_HEADERS["content-security-policy"]
+            csp_score, csp_analysis = SecurityHeadersService._analyze_directive(
+                "content-security-policy", csp_val, csp_info["weight"]
+            )
+            if csp_analysis.get("status") != "invalid" and "frame-ancestors" in csp_val.lower():
+                csp_has_valid_frame_ancestors = True
+            csp_analysis.update(
+                {
+                    "weight": csp_info["weight"],
+                    "points_earned": csp_score,
+                    "points_potential": max(0, csp_info["weight"] - csp_score),
+                    "optional": False,
+                }
+            )
+            headers_found["content-security-policy"] = csp_val
+            score += csp_score
+            directives_analysis["content-security-policy"] = csp_analysis
+        else:
+            csp_info = SECURITY_HEADERS["content-security-policy"]
+            headers_missing.append("content-security-policy")
+            directives_analysis["content-security-policy"] = {
+                "present": False,
+                "status": "missing",
+                "value": None,
+                "weight": csp_info["weight"],
+                "points_earned": 0,
+                "points_potential": csp_info["weight"],
+                "optional": False,
+                "notes": f"Cabecera ausente. {csp_info['description']}",
+            }
+
+        # 2. Evaluate remaining standard + optional security headers
         for header_name, info in SECURITY_HEADERS.items():
+            if header_name == "content-security-policy":
+                continue
+
+            weight = info["weight"]
+            is_optional = bool(info.get("optional"))
+
             if header_name in lower_headers:
                 raw_val = lower_headers[header_name]
                 headers_found[header_name] = raw_val
-                weight = info["weight"]
-
-                # Deep directive analysis
                 header_score, analysis = SecurityHeadersService._analyze_directive(header_name, raw_val, weight)
+                if header_name == "strict-transport-security" and is_http_only:
+                    analysis["status"] = "warning"
+                    header_score = 0
+                    analysis["notes"] = (
+                        "HSTS se envía sobre HTTP plano; los navegadores ignoran HSTS sin HTTPS. "
+                        "Configura redirección permanente de HTTP a HTTPS primero."
+                    )
+                analysis.update(
+                    {
+                        "weight": weight,
+                        "points_earned": header_score,
+                        "points_potential": max(0, weight - header_score),
+                        "optional": is_optional,
+                    }
+                )
                 score += header_score
                 directives_analysis[header_name] = analysis
+            elif header_name == "x-frame-options" and csp_has_valid_frame_ancestors:
+                # Modern equivalent present in CSP frame-ancestors: credit full points
+                headers_found[header_name] = "(cubierta por CSP frame-ancestors)"
+                score += weight
+                directives_analysis[header_name] = {
+                    "present": True,
+                    "status": "optimal",
+                    "value": "Cubierta por CSP frame-ancestors",
+                    "weight": weight,
+                    "points_earned": weight,
+                    "points_potential": 0,
+                    "optional": False,
+                    "covered_by_csp": True,
+                    "notes": "No es necesaria: Content-Security-Policy ya protege contra Clickjacking mediante frame-ancestors.",
+                }
             else:
-                headers_missing.append(header_name)
+                if not is_optional:
+                    headers_missing.append(header_name)
+                note = f"Cabecera ausente. {info['description']}"
+                if header_name == "strict-transport-security" and is_http_only:
+                    note = (
+                        "El sitio respondió por HTTP sin redirigir a HTTPS. "
+                        "Habilita redirección 301 HTTP → HTTPS antes de activar HSTS."
+                    )
                 directives_analysis[header_name] = {
                     "present": False,
-                    "status": "missing",
+                    "status": "optional" if is_optional else "missing",
                     "value": None,
-                    "notes": f"Cabecera ausente. {info['description']}",
+                    "weight": weight,
+                    "points_earned": 0,
+                    "points_potential": weight,
+                    "optional": is_optional,
+                    "notes": note,
                 }
 
-        # 2. Server Information Disclosure / Leaks detection
+        # 3. Check deprecated X-XSS-Protection (should be absent or '0')
+        xss_val = lower_headers.get("x-xss-protection")
+        if xss_val is not None and xss_val.strip() != "0":
+            directives_analysis["x-xss-protection"] = {
+                "present": True,
+                "status": "warning",
+                "value": xss_val,
+                "weight": 0,
+                "points_earned": 0,
+                "points_potential": 0,
+                "optional": True,
+                "deprecated": True,
+                "notes": (
+                    "Cabecera obsoleta. Los navegadores modernos la retiraron y su modo legado puede introducir "
+                    "vulnerabilidades. Elimínala o configúrala en '0' y usa CSP."
+                ),
+            }
+
+        # 4. Server Information Disclosure / Leaks detection
         info_leaks = SecurityHeadersService._detect_info_leaks(lower_headers)
 
-        # Minor penalty if severe version leaks are present (up to 5 points)
+        # Minor penalty if version leaks are present (2 pts per leak, capped at 6 pts)
         if info_leaks:
-            score = max(0, score - (len(info_leaks) * 2))
+            score = max(0, score - min(6, len(info_leaks) * 2))
 
         percentage = round((score / MAX_SCORE * 100), 1) if MAX_SCORE > 0 else 0.0
         grade = SecurityHeadersService._score_to_grade(percentage)
@@ -673,7 +793,9 @@ class SecurityHeadersService:
             )
             elapsed_ms = int(response.elapsed.total_seconds() * 1000)
             raw_headers = dict(response.headers)
-            analysis = SecurityHeadersService.analyze_headers(raw_headers)
+            analysis = SecurityHeadersService.analyze_headers(
+                raw_headers, url=target_url, final_url=getattr(response, "url", None)
+            )
 
             return {
                 "url": raw_url,

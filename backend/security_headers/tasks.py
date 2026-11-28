@@ -46,7 +46,9 @@ def scan_security_headers(self, target_id):
         response_time_ms = int(response.elapsed.total_seconds() * 1000)
         raw_headers = dict(response.headers)
 
-        analysis = SecurityHeadersService.analyze_headers(raw_headers)
+        analysis = SecurityHeadersService.analyze_headers(
+            raw_headers, url=url, final_url=getattr(response, "url", None)
+        )
 
         SecurityHeadersService.record_result(
             target_id=target.id,

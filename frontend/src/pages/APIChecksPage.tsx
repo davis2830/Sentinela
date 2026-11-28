@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pause, Play, Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  Pause,
+  Play,
+  Plug,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import APICheckCardGridView from "../components/api_checks/APICheckCardGridView";
 import APICheckDetailDrawer from "../components/api_checks/APICheckDetailDrawer";
 import APICheckForm from "../components/api_checks/APICheckForm";
@@ -44,6 +53,7 @@ type StatusFilterType =
   | "slow"
   | "fail"
   | "rate_limited"
+  | "stale"
   | "paused"
   | "pending";
 
@@ -69,6 +79,7 @@ export default function APIChecksPage() {
     "slow",
     "fail",
     "rate_limited",
+    "stale",
     "paused",
     "pending",
   ] as const);
@@ -111,7 +122,11 @@ export default function APIChecksPage() {
   const directory = useConnectivityDirectory<APICheckTarget>(
     "api-checks/",
     "api-check-targets",
-    { search: searchTerm, method: methodFilter, status: statusFilter },
+    {
+      search: searchTerm,
+      method: methodFilter,
+      status: statusFilter === "stale" ? "all" : statusFilter,
+    },
     autoRefresh.refetchInterval,
   );
   const { data: targets, isLoading, isError, refetch } = directory;
@@ -129,14 +144,16 @@ export default function APIChecksPage() {
     }
   }, [allTargets, selectedTarget]);
 
-  const { facets, summary, sortedTargets, groupedTargets } = useAPIChecks({
-    targets: allTargets,
-    hostFilter,
-    schemaFilter,
-    sortField,
-    sortAsc,
-    groupBy,
-  });
+  const { facets, summary, globalStaleness, sortedTargets, groupedTargets } =
+    useAPIChecks({
+      targets: allTargets,
+      statusFilter,
+      hostFilter,
+      schemaFilter,
+      sortField,
+      sortAsc,
+      groupBy,
+    });
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({
@@ -313,8 +330,8 @@ export default function APIChecksPage() {
       {/* 1. HEADER */}
       <div className="w-full max-w-[1400px] mx-auto">
         <NOCPageHeader
-          title="API Endpoints"
-          badgeText="API WATCHDOG"
+          title="Endpoints API"
+          badgeText="MONITOR DE API"
           description="Valida respuestas HTTP, latencia y contratos JSON desde la nube."
           icon={<Plug size={24} />}
           autoRefresh={{
@@ -338,6 +355,34 @@ export default function APIChecksPage() {
           }
         />
       </div>
+
+      {/* 1.5 GLOBAL STALENESS NOTICE */}
+      {globalStaleness.isStale && (
+        <div
+          role="status"
+          className="w-full max-w-[1400px] mx-auto rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-200"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle size={14} className="shrink-0 text-amber-400" />
+            <span>
+              El monitoreo no se ejecuta desde hace{" "}
+              <strong className="font-mono text-amber-100">
+                {globalStaleness.minutesSinceLastRun} min
+              </strong>
+              . Los estados mostrados corresponden a la última comprobación
+              registrada.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-100 font-semibold whitespace-nowrap shrink-0 cursor-pointer !min-h-0"
+          >
+            <RefreshCw size={12} />
+            <span>Actualizar</span>
+          </button>
+        </div>
+      )}
 
       {/* 2. UNIFIED SINGLE-ROW TOOLBAR */}
       <APICheckToolbar

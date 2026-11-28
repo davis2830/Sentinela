@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
-  CheckCircle2,
   Loader2,
   Plus,
   Radio,
   Server,
   Sparkles,
-  Terminal,
 } from "lucide-react";
 import { api } from "../services/api";
 import { NOCPageHeader } from "../components/common/noc";
@@ -180,24 +179,41 @@ export default function Senti9Page() {
     setGroupBy("none");
   };
 
+  const hasProbes = probes.length > 0;
+  const showToolbar = hasProbes || hasFilters;
+  const allInactiveOrRevoked =
+    hasProbes &&
+    !hasFilters &&
+    summary.connectedCount === 0 &&
+    summary.pendingCount === 0;
+  const allRevoked =
+    allInactiveOrRevoked && summary.revokedCount === summary.totalCount;
+
+  const inactiveBreakdown = [
+    summary.disconnectedCount > 0
+      ? `${summary.disconnectedCount} ${summary.disconnectedCount === 1 ? "desconectado" : "desconectados"}`
+      : null,
+    summary.staleCount > 0 ? `${summary.staleCount} sin señal reciente` : null,
+    summary.pausedCount > 0
+      ? `${summary.pausedCount} ${summary.pausedCount === 1 ? "pausado" : "pausados"}`
+      : null,
+    summary.revokedCount > 0
+      ? `${summary.revokedCount} ${summary.revokedCount === 1 ? "revocado" : "revocados"}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="compact-workspace space-y-4 animate-in fade-in duration-200">
-      {/* 1. Unified Header: Consistent "Guardián" vocabulary & concise subtitle */}
+      {/* 1. Unified Header: Single CTA; quota hidden when unlimited; Guide shown as secondary link once guardians exist */}
       <NOCPageHeader
         title="Guardianes Senti9"
         badgeText="RED PRIVADA & ON-PREMISE"
         description="Monitorea servicios dentro de tu red sin abrir puertos."
         icon={<Radio size={22} className="text-accent-green" />}
-        autoRefresh={{
-          enabled: refresh.enabled,
-          countdown: refresh.countdown,
-          onToggle: refresh.toggle,
-          intervalSeconds: 15,
-          ready: refresh.ready,
-          blockedReason: refresh.blockedReason,
-        }}
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {quota && (
               <Senti9Quota
                 quota={quota}
@@ -205,16 +221,18 @@ export default function Senti9Page() {
               />
             )}
 
-            <button
-              type="button"
-              onClick={() => setPanel("guide")}
-              title="Requisitos y guía de instalación de guardianes"
-              aria-label="Requisitos y guía de instalación"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium text-text-muted hover:text-text-main bg-bg-dark/80 hover:bg-bg-card-hover border border-border-base transition-colors cursor-pointer"
-            >
-              <BookOpen size={14} />
-              <span className="hidden sm:inline">Guía</span>
-            </button>
+            {hasProbes && (
+              <button
+                type="button"
+                onClick={() => setPanel("guide")}
+                title="Requisitos y guía de instalación de guardianes"
+                aria-label="Guía de instalación"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-text-main hover:bg-white/[0.04] transition-colors cursor-pointer !min-h-0"
+              >
+                <BookOpen size={13} />
+                <span>Guía</span>
+              </button>
+            )}
 
             {admin &&
               (atQuotaLimit ? (
@@ -251,32 +269,87 @@ export default function Senti9Page() {
         }
       />
 
-      {/* 2. Single-Row Unified Toolbar */}
-      <Senti9Toolbar
-        summary={summary}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        platformFilter={platformFilter}
-        onPlatformFilterChange={setPlatformFilter}
-        versionFilter={versionFilter}
-        onVersionFilterChange={setVersionFilter}
-        availableVersions={availableVersions}
-        signalRangeFilter={signalRangeFilter}
-        onSignalRangeFilterChange={setSignalRangeFilter}
-        groupBy={groupBy}
-        onGroupByChange={setGroupBy}
-        density={density}
-        onDensityChange={handleDensityChange}
-        search={search}
-        onSearchChange={setSearch}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-      />
+      {/* 2. Single-Row Unified Toolbar (hidden when 0 guardians and no active filters) */}
+      {showToolbar && (
+        <Senti9Toolbar
+          summary={summary}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          platformFilter={platformFilter}
+          onPlatformFilterChange={setPlatformFilter}
+          versionFilter={versionFilter}
+          onVersionFilterChange={setVersionFilter}
+          availableVersions={availableVersions}
+          signalRangeFilter={signalRangeFilter}
+          onSignalRangeFilterChange={setSignalRangeFilter}
+          groupBy={groupBy}
+          onGroupByChange={setGroupBy}
+          density={density}
+          onDensityChange={handleDensityChange}
+          search={search}
+          onSearchChange={setSearch}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        />
+      )}
 
       {/* 3. Read Error Banner */}
       {directory.isError && (
         <div className="w-full max-w-[1400px] mx-auto">
           <ReadFailure stale={!!directory.data} retry={directory.refetch} />
+        </div>
+      )}
+
+      {/* 3b. All guardians disconnected / paused / revoked warning banner */}
+      {allInactiveOrRevoked && (
+        <div
+          role="status"
+          className={`w-full max-w-[1400px] mx-auto rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+            allRevoked
+              ? "border-border-base bg-bg-card text-text-muted"
+              : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+          }`}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle
+              size={15}
+              className={
+                allRevoked
+                  ? "text-text-dim shrink-0 mt-0.5"
+                  : "text-amber-400 shrink-0 mt-0.5"
+              }
+            />
+            <div className="space-y-0.5 min-w-0">
+              <p className="font-medium text-text-main">
+                {allRevoked
+                  ? "Todos los guardianes están revocados."
+                  : "Ningún guardián está enviando señal en este momento."}
+              </p>
+              <p className="text-text-muted">
+                {allRevoked
+                  ? "Los monitores internos asociados permanecen pausados hasta que registres un nuevo guardián."
+                  : `${inactiveBreakdown}${
+                      summary.impactedMonitors > 0
+                        ? ` · ${summary.impactedMonitors} ${
+                            summary.impactedMonitors === 1
+                              ? "monitor interno afectado"
+                              : "monitores internos afectados"
+                          }`
+                        : ""
+                    }.`}
+              </p>
+            </div>
+          </div>
+          {allRevoked && admin && !atQuotaLimit && (
+            <button
+              type="button"
+              onClick={() => setPanel("create")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-black border border-accent-green/35 transition-colors cursor-pointer shrink-0 !min-h-0"
+            >
+              <Plus size={13} />
+              <span>Registrar nuevo guardián</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -351,92 +424,73 @@ export default function Senti9Page() {
             </button>
           </div>
         ) : (
-          /* Guided Step-by-Step Empty State */
-          <div className="w-full max-w-[1400px] mx-auto rounded-2xl border border-border-base bg-bg-card p-8 space-y-6">
-            <div className="max-w-xl space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-accent-green">
-                <Radio size={12} />
-                Primeros pasos
-              </span>
-              <h3 className="text-lg font-bold text-text-main">
-                Conecta tu primer guardián Senti9
-              </h3>
-              <p className="text-xs text-text-muted leading-relaxed">
-                Despliega un contenedor ligero dentro de tu LAN o VPC para
-                monitorear bases de datos, APIs internas y puertos privados sin
-                exponer tu red a Internet.
+          /* Compact Guided Empty State (~150px) — single primary CTA stays in page header */
+          <div className="w-full max-w-[1400px] mx-auto rounded-2xl border border-border-base bg-bg-card px-5 py-5 sm:px-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-base sm:text-[17px] font-semibold text-text-main tracking-tight">
+                Conecta tu primer guardián
+              </h2>
+              <p className="text-xs text-text-muted">
+                Un contenedor ligero dentro de tu red que monitorea servicios
+                privados sin abrir puertos.
               </p>
             </div>
 
-            <ol className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-              <li className="rounded-xl border border-border-base bg-bg-dark/60 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 font-semibold text-text-main">
-                  <Server size={15} className="text-sky-400 shrink-0" />
-                  <span>1. Requisitos mínimos</span>
+            <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-0 md:divide-x md:divide-border-base/60 pt-1 text-xs">
+              <li className="md:pr-5 space-y-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-accent-green">
+                    1
+                  </span>
+                  <span className="font-medium text-text-main">Requisitos</span>
                 </div>
-                <p className="text-text-muted leading-relaxed">
-                  Un host Linux o Windows con Docker y salida HTTPS (puerto 443)
-                  hacia Sentinel. No requiere puertos entrantes.
+                <p className="text-text-muted pl-4">
+                  Docker (Linux, Compose o Windows) + salida HTTPS 443.
                 </p>
               </li>
-              <li className="rounded-xl border border-border-base bg-bg-dark/60 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 font-semibold text-text-main">
-                  <Terminal size={15} className="text-emerald-400 shrink-0" />
-                  <span>2. Ejecuta el comando Docker</span>
+              <li className="md:px-5 space-y-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-accent-green">
+                    2
+                  </span>
+                  <span className="font-medium text-text-main">
+                    Ejecuta el comando
+                  </span>
                 </div>
-                <p className="text-text-muted leading-relaxed">
-                  Al registrar el guardián recibirás su token único y el comando
-                  listo para copiar y pegar en tu servidor.
+                <p className="text-text-muted pl-4">
+                  Descarga tu token único y pega el comando en tu servidor.
                 </p>
               </li>
-              <li className="rounded-xl border border-border-base bg-bg-dark/60 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 font-semibold text-text-main">
-                  <CheckCircle2
-                    size={15}
-                    className="text-accent-green shrink-0"
-                  />
-                  <span>3. Espera la primera señal</span>
+              <li className="md:pl-5 space-y-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-accent-green">
+                    3
+                  </span>
+                  <span className="font-medium text-text-main">
+                    Espera la señal
+                  </span>
                 </div>
-                <p className="text-text-muted leading-relaxed">
-                  En menos de 15 segundos aparecerá conectado y podrás asignarle
-                  tus monitores internos desde Uptime.
+                <p className="text-text-muted pl-4">
+                  Aparece conectado en unos segundos para{" "}
+                  <Link
+                    to="/monitoring?create=1&runner=agent"
+                    className="text-accent-green hover:underline font-medium"
+                  >
+                    monitores en Uptime
+                  </Link>
+                  .
                 </p>
               </li>
             </ol>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {admin &&
-                (atQuotaLimit ? (
-                  <button
-                    type="button"
-                    onClick={() => setPanel("upgrade")}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition-all cursor-pointer"
-                  >
-                    <Sparkles size={16} />
-                    <span>
-                      {quota?.limit === 0
-                        ? "Disponible desde Pro · Mejorar plan"
-                        : "Mejorar plan para registrar guardián"}
-                    </span>
-                    <ArrowUpRight size={15} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setPanel("create")}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-accent-green hover:bg-accent-green/90 text-black transition-all shadow-md shadow-accent-green/20 cursor-pointer"
-                  >
-                    <Plus size={16} />
-                    <span>Registrar guardián</span>
-                  </button>
-                ))}
+            <div className="flex items-center justify-end pt-1 border-t border-border-base/50">
               <button
                 type="button"
                 onClick={() => setPanel("guide")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-medium text-text-muted hover:text-text-main border border-border-base bg-bg-dark hover:bg-bg-card-hover transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-accent-green transition-colors cursor-pointer !min-h-0"
               >
-                <BookOpen size={14} />
                 <span>Ver requisitos completos</span>
+                <ArrowRight size={13} />
               </button>
             </div>
           </div>

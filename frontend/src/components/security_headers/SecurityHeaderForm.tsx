@@ -124,20 +124,14 @@ export default function SecurityHeaderForm({
       onClick={onClose}
     >
       <ModalSurface
-        label={
-          target
-            ? "Editar Security Header Target"
-            : "Nuevo Security Header Scan"
-        }
+        label={target ? "Editar sitio" : "Agregar sitio"}
         onClose={onClose}
         className="bg-bg-card border border-border-base rounded-2xl p-6 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main flex items-center gap-2">
             <ShieldCheck size={20} className="text-accent-green" />
-            {target
-              ? "Editar Security Header Target"
-              : "Nuevo Security Header Scan"}
+            {target ? "Editar sitio" : "Agregar sitio"}
           </h2>
           <button
             type="button"
@@ -324,41 +318,56 @@ export default function SecurityHeaderForm({
             </div>
           )}
 
-          <div className="flex items-center gap-3 pt-2">
-            <input
-              type="checkbox"
-              id="enabledSecurityCheck"
-              checked={enabled}
-              onChange={(e) => setEnabled(e.target.checked)}
-              className="w-4 h-4 rounded bg-bg-dark border-border-base text-accent-green focus:ring-accent-green focus:ring-offset-bg-dark cursor-pointer"
-            />
-            <label
-              htmlFor="enabledSecurityCheck"
-              className="text-sm font-medium text-text-main cursor-pointer"
+          <div className="rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <span className="block text-xs font-medium text-text-main">
+                Auditoría periódica activa
+              </span>
+              <span className="block text-[11px] text-text-dim">
+                {enabled
+                  ? "Se auditará automáticamente cada 6 h"
+                  : "Se guardará en pausa"}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              aria-label="Auditoría periódica activa"
+              onClick={() => setEnabled((p) => !p)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer !min-h-0 ${
+                enabled
+                  ? "bg-accent-green border-accent-green"
+                  : "bg-bg-card border-border-base"
+              }`}
             >
-              Escaneo Periódico Activo
-            </label>
+              <span
+                className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                  enabled ? "translate-x-5 bg-black" : "translate-x-1 bg-text-dim"
+                }`}
+              />
+            </button>
           </div>
 
           <div className="flex gap-3 pt-4 border-t border-border-base">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 border border-border-base rounded-full text-sm text-text-muted hover:bg-bg-dark transition-colors"
+              className="flex-1 py-2.5 border border-border-base rounded-full text-sm text-text-muted hover:bg-bg-dark transition-colors cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 bg-accent-green text-black font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+              className="flex-1 py-2.5 bg-accent-green text-black font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="animate-spin" size={18} />
               ) : target ? (
-                "Actualizar Endpoint"
+                "Guardar cambios"
               ) : (
-                "Guardar y Escanear"
+                "Agregar sitio"
               )}
             </button>
           </div>

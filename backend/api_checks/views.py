@@ -193,9 +193,17 @@ class APICheckResultListView(APIView):
 
     def get(self, request, target_id):
         org_id = request.user.organization_id
-        limit = int(request.query_params.get("limit", 50))
+        range_key = request.query_params.get("range")
+        raw_limit = request.query_params.get("limit")
         try:
-            results = APICheckService.list_results(target_id, org_id, limit=limit)
+            default_limit = 250 if range_key else 50
+            limit = int(raw_limit) if raw_limit is not None else default_limit
+        except (TypeError, ValueError):
+            limit = 50
+        try:
+            results = APICheckService.list_results(
+                target_id, org_id, limit=limit, range_key=range_key
+            )
             serializer = APICheckResultSerializer(results, many=True)
             return success_response(serializer.data)
         except ObjectDoesNotExist:
@@ -269,6 +277,17 @@ class APICheckTestRequestView(ConfigurationDiagnosticAPIView):
         method = request.data.get("method", "GET").strip().upper()
         headers = request.data.get("headers", {})
         body = request.data.get("body", {})
+        target_id = request.data.get("target_id")
+
+        if target_id and isinstance(headers, dict):
+            from .models import APICheckTarget
+            from .services import merge_redacted_headers
+
+            existing_target = APICheckTarget.objects.filter(
+                id=target_id, organization_id=request.user.organization_id
+            ).first()
+            if existing_target:
+                headers = merge_redacted_headers(headers, existing_target.request_headers or {})
 
         result = APICheckService.test_request(
             url=url,

@@ -461,18 +461,28 @@ class MonitoringService:
         }
 
     @staticmethod
-    def get_organization_global_performance(organization_id, period="24h"):
+    def _percentile_95(values):
+        if not values:
+            return None
+        ordered = sorted(values)
+        idx = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * 0.95 + 0.999999)))
+        return round(ordered[idx])
+
+    @staticmethod
+    def get_organization_global_performance(organization_id, period="24h", scope="monitoring"):
         """Calculate real aggregate timeseries metrics and breakdown per service for the NOC Dashboard."""
         period = (period or "24h").strip().lower()
+        scope = (scope or "monitoring").strip().lower()
+        if scope not in ("all", "monitoring", "api"):
+            scope = "monitoring"
         from django.core.cache import cache
 
-        cache_key = f"noc_perf_v3_{organization_id}_{period}"
+        cache_key = f"noc_perf_v4_{organization_id}_{period}_{scope}"
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
 
         now = timezone.now()
-        period = (period or "24h").strip().lower()
         if period == "1h":
             since = now - timedelta(hours=1)
             slot_seconds = 180  # 3 min intervals (20 points)
@@ -495,12 +505,6 @@ class MonitoringService:
             slot_seconds = 3600  # 1h intervals (24 points)
             label_fmt = "%H:%M"
 
-        checks_qs = MonitoringCheck.objects.filter(
-            target__organization_id=organization_id,
-            checked_at__gte=since,
-            checked_at__lte=now,
-        ).values("checked_at", "latency", "status")
-
         start_epoch = int(since.timestamp() // slot_seconds * slot_seconds)
         end_epoch = int(now.timestamp())
         # Evitar crear puntos en el futuro (<= end_epoch)
@@ -510,31 +514,86 @@ class MonitoringService:
         elif bucket_epochs[-1] < end_epoch - (slot_seconds // 3):
             bucket_epochs.append(end_epoch)
 
-        buckets = {ep: {"lats": [], "up": 0, "down": 0, "slow": 0} for ep in bucket_epochs}
+        buckets = {
+            ep: {"lats": [], "ok_lats": [], "up": 0, "down": 0, "slow": 0}
+            for ep in bucket_epochs
+        }
 
-        for chk in checks_qs:
-            ep = int(chk["checked_at"].timestamp() // slot_seconds * slot_seconds)
-            # Asignar al bucket más cercano si ep no está directamente
+        def _assign_bucket(ts):
+            ep = int(ts.timestamp() // slot_seconds * slot_seconds)
             if ep in buckets:
-                target_ep = ep
-            else:
-                # Buscar bucket correspondiente
-                candidates = [b for b in bucket_epochs if b <= ep]
-                target_ep = candidates[-1] if candidates else bucket_epochs[0]
+                return ep
+            candidates = [b for b in bucket_epochs if b <= ep]
+            return candidates[-1] if candidates else bucket_epochs[0]
 
-            if chk["latency"] is not None:
-                buckets[target_ep]["lats"].append(chk["latency"])
-            if chk["status"] in ("up", "slow"):
-                buckets[target_ep]["up"] += 1
-                if chk["status"] == "slow":
+        uptime_ok_lats = []
+        api_ok_lats = []
+        uptime_ok_count = 0
+        uptime_total_count = 0
+        api_ok_count = 0
+        api_total_count = 0
+
+        if scope in ("all", "monitoring"):
+            checks_qs = MonitoringCheck.objects.filter(
+                target__organization_id=organization_id,
+                checked_at__gte=since,
+                checked_at__lte=now,
+            ).values("checked_at", "latency", "status")
+
+            for chk in checks_qs:
+                target_ep = _assign_bucket(chk["checked_at"])
+                uptime_total_count += 1
+                is_ok = chk["status"] in ("up", "slow")
+                if chk["latency"] is not None:
+                    buckets[target_ep]["lats"].append(chk["latency"])
+                    if is_ok:
+                        buckets[target_ep]["ok_lats"].append(chk["latency"])
+                        uptime_ok_lats.append(chk["latency"])
+                if is_ok:
+                    buckets[target_ep]["up"] += 1
+                    uptime_ok_count += 1
+                    if chk["status"] == "slow":
+                        buckets[target_ep]["slow"] += 1
+                else:
+                    buckets[target_ep]["down"] += 1
+
+        if scope in ("all", "api"):
+            from api_checks.models import APICheckResult
+
+            api_qs = APICheckResult.objects.filter(
+                target__organization_id=organization_id,
+                checked_at__gte=since,
+                checked_at__lte=now,
+            ).values("checked_at", "response_time_ms", "status")
+
+            for res in api_qs:
+                target_ep = _assign_bucket(res["checked_at"])
+                api_total_count += 1
+                status_val = (res["status"] or "").lower()
+                is_ok = status_val in ("pass", "slow")
+                is_degraded = status_val in ("slow", "rate_limited")
+                if res["response_time_ms"] is not None:
+                    buckets[target_ep]["lats"].append(res["response_time_ms"])
+                    if is_ok:
+                        buckets[target_ep]["ok_lats"].append(res["response_time_ms"])
+                        api_ok_lats.append(res["response_time_ms"])
+                if is_ok:
+                    buckets[target_ep]["up"] += 1
+                    api_ok_count += 1
+                    if status_val == "slow":
+                        buckets[target_ep]["slow"] += 1
+                elif is_degraded:
+                    # rate_limited counts as degraded, not healthy pass
+                    buckets[target_ep]["up"] += 1
                     buckets[target_ep]["slow"] += 1
-            else:
-                buckets[target_ep]["down"] += 1
+                else:
+                    buckets[target_ep]["down"] += 1
 
         import datetime as dt_mod
 
         points = []
         all_latencies = []
+        all_ok_latencies = []
         total_up = 0
         total_down = 0
         total_slow = 0
@@ -542,6 +601,7 @@ class MonitoringService:
         for ep, b in sorted(buckets.items()):
             dt = dt_mod.datetime.fromtimestamp(ep, tz=dt_mod.timezone.utc)
             lats = b["lats"]
+            ok_lats = b["ok_lats"]
             t = b["up"] + b["down"]
             total_up += b["up"]
             total_down += b["down"]
@@ -551,6 +611,9 @@ class MonitoringService:
                 all_latencies.extend(lats)
             else:
                 avg_l = None
+            if ok_lats:
+                all_ok_latencies.extend(ok_lats)
+            p95_l = MonitoringService._percentile_95(ok_lats)
 
             uptime = round((b["up"] / t) * 100, 2) if t > 0 else None
             # First and current buckets may cover less than a full slot.
@@ -561,6 +624,7 @@ class MonitoringService:
                     "time": dt.strftime(label_fmt),
                     "uptime": uptime,
                     "latency": avg_l,
+                    "p95_latency": p95_l,
                     "operational_checks": b["up"] - b["slow"],
                     "degraded_checks": b["slow"],
                     "failed_checks": b["down"],
@@ -573,6 +637,7 @@ class MonitoringService:
         total_checks = total_up + total_down
         global_avg_uptime = round((total_up / total_checks * 100), 2) if total_checks > 0 else None
         global_avg_latency = round(sum(all_latencies) / len(all_latencies)) if all_latencies else None
+        global_p95_latency = MonitoringService._percentile_95(all_ok_latencies)
 
         # Subservices real data
         # 1. Web targets (HTTP/HTTPS)
@@ -622,9 +687,23 @@ class MonitoringService:
 
         result = {
             "period": period,
+            "scope": scope,
             "summary": {
                 "avg_uptime": global_avg_uptime,
                 "avg_latency": global_avg_latency,
+                "p95_latency": global_p95_latency,
+                "p95_by_module": {
+                    "uptime": MonitoringService._percentile_95(uptime_ok_lats),
+                    "api": MonitoringService._percentile_95(api_ok_lats),
+                },
+                "availability_by_module": {
+                    "uptime": round((uptime_ok_count / uptime_total_count) * 100, 2)
+                    if uptime_total_count > 0
+                    else None,
+                    "api": round((api_ok_count / api_total_count) * 100, 2)
+                    if api_total_count > 0
+                    else None,
+                },
                 "operational_checks": total_up - total_slow,
                 "degraded_checks": total_slow,
                 "failed_checks": total_down,

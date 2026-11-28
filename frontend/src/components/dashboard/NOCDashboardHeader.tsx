@@ -1,54 +1,123 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Bell, Clock3, RefreshCw } from 'lucide-react';
-import { formatTime } from '../../utils/date';
-import type { FreshnessState } from '../../utils/dashboardFreshness';
-import AutomaticRefreshControl from '../common/AutomaticRefreshControl';
-import DataConsultationAge from '../common/DataConsultationAge';
+import React from "react";
+import { RefreshCw } from "lucide-react";
 
 interface Props {
   onRefreshAll: () => void;
   isRefreshing: boolean;
-  activeAlertsCount: number;
-  timeRange: '1h' | '6h' | '24h' | '7d';
-  onTimeRangeChange: (range: Props['timeRange']) => void;
+  timeRange: "1h" | "6h" | "24h" | "7d";
+  onTimeRangeChange: (range: Props["timeRange"]) => void;
   hasTelemetryError: boolean;
-  lastSampleAt: string | null;
-  lastConsultedAt: number;
-  freshnessState: FreshnessState;
-  autoRefresh: { enabled: boolean; countdown: number; toggle: () => void; ready?: boolean; blockedReason?: string };
+  isLoading: boolean;
+  totalTargets: number;
+  downCount: number;
+  degradedCount: number;
+  attentionCount: number;
 }
 
-function NOCDashboardHeader({ onRefreshAll, isRefreshing, activeAlertsCount, timeRange, onTimeRangeChange, hasTelemetryError, lastSampleAt, lastConsultedAt, freshnessState, autoRefresh }: Props) {
-  const navigate = useNavigate();
-  const [currentTime, setCurrentTime] = useState(() => formatTime(new Date()));
-  useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(formatTime(new Date())), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const labels: Record<FreshnessState, string> = { current: 'Al día', stale: 'Dato atrasado', pending: 'Sin checks', paused: 'Pausado', error: 'Error de carga' };
-  const status = hasTelemetryError ? 'Error parcial' : labels[freshnessState];
-  const statusColor = hasTelemetryError || freshnessState === 'error' ? 'text-accent-red' : freshnessState === 'stale' ? 'text-accent-yellow' : freshnessState === 'current' ? 'text-accent-green' : 'text-text-muted';
+const rangeLabels: Record<Props["timeRange"], string> = {
+  "1h": "1 h",
+  "6h": "6 h",
+  "24h": "24 h",
+  "7d": "7 d",
+};
 
-  return <header className="flex flex-col gap-3 border-b border-border-base/60 pb-3 lg:flex-row lg:items-center lg:justify-between" data-testid="dashboard-header">
-    <div className="min-w-0">
-      <h1 className="text-xl font-semibold text-text-main">Centro de Conectividad</h1>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-        <span role="status" className={`flex items-center gap-1.5 ${statusColor}`}><span className="h-1.5 w-1.5 rounded-full bg-current" />{status}</span>
-        <span title={lastSampleAt ? new Date(lastSampleAt).toLocaleString('es-GT') : undefined}>{lastSampleAt ? `Última señal ${new Date(lastSampleAt).toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}` : 'Esperando primera señal'}</span>
-        <span className="hidden items-center gap-1.5 xl:inline-flex"><Clock3 size={11} />{currentTime}</span>
-        <DataConsultationAge updatedAt={lastConsultedAt} />
+function NOCDashboardHeader({
+  onRefreshAll,
+  isRefreshing,
+  timeRange,
+  onTimeRangeChange,
+  hasTelemetryError,
+  isLoading,
+  totalTargets,
+  downCount,
+  degradedCount,
+  attentionCount,
+}: Props) {
+  let statusText = "Consultando estado…";
+  let statusClass = "text-text-muted";
+
+  if (!isLoading) {
+    if (hasTelemetryError) {
+      statusText = "Error parcial de telemetría";
+      statusClass = "text-rose-400";
+    } else if (downCount > 0) {
+      const parts = [
+        `${downCount} ${downCount === 1 ? "caído" : "caídos"}`,
+        degradedCount > 0
+          ? `${degradedCount} ${degradedCount === 1 ? "degradado" : "degradados"}`
+          : null,
+      ].filter(Boolean);
+      statusText = `Atención requerida · ${parts.join(" · ")}`;
+      statusClass = "text-rose-400";
+    } else if (degradedCount > 0 || attentionCount > 0) {
+      const count = degradedCount || attentionCount;
+      statusText = `Atención requerida · ${count} ${count === 1 ? "degradado" : "degradados"}`;
+      statusClass = "text-amber-400";
+    } else if (totalTargets === 0) {
+      statusText = "Sin recursos configurados";
+      statusClass = "text-text-muted";
+    } else {
+      statusText = "Todo en orden";
+      statusClass = "text-emerald-400";
+    }
+  }
+
+  return (
+    <header
+      className="flex flex-col gap-2.5 border-b border-border-base/60 pb-3 sm:flex-row sm:items-center sm:justify-between"
+      data-testid="dashboard-header"
+    >
+      <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="text-xl font-semibold tracking-tight text-text-main">
+          Panel principal
+        </h1>
+        <span
+          role="status"
+          className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusClass}`}
+        >
+          <span className="h-2 w-2 rounded-full bg-current shrink-0" />
+          <span>{statusText}</span>
+        </span>
       </div>
-    </div>
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <div className="flex rounded-lg border border-border-base bg-bg-card p-0.5" aria-label="Período de telemetría">
-        {(['1h', '6h', '24h', '7d'] as const).map((range) => <button key={range} type="button" aria-pressed={timeRange === range} onClick={() => onTimeRangeChange(range)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${timeRange === range ? 'bg-accent-green/15 text-accent-green' : 'text-text-muted hover:text-text-main'}`}>{range}</button>)}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div
+          className="flex items-center rounded-lg border border-border-base bg-bg-card p-0.5"
+          role="group"
+          aria-label="Período de métricas históricas"
+          title="Aplica a disponibilidad, latencia p95, actividad y tendencias (no al estado actual)"
+        >
+          {(["1h", "6h", "24h", "7d"] as const).map((range) => (
+            <button
+              key={range}
+              type="button"
+              aria-pressed={timeRange === range}
+              onClick={() => onTimeRangeChange(range)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
+                timeRange === range
+                  ? "bg-accent-green/15 text-accent-green"
+                  : "text-text-muted hover:text-text-main"
+              }`}
+            >
+              {rangeLabels[range]}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefreshAll}
+          disabled={isRefreshing}
+          aria-label="Actualizar datos"
+          title="Consultar resultados guardados sin ejecutar nuevos sondeos"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border-base bg-bg-card px-2.5 py-1.5 text-xs text-text-muted hover:border-border-accent hover:text-text-main disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+        >
+          <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
+          <span className="hidden sm:inline">Actualizar</span>
+        </button>
       </div>
-      <button type="button" onClick={() => navigate('/alerts')} aria-label={`Ver alertas (${activeAlertsCount})`} className="relative rounded-lg p-2 text-text-muted hover:bg-bg-card hover:text-text-main"><Bell size={16} />{activeAlertsCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-accent-red px-1 text-xs text-white">{activeAlertsCount}</span>}</button>
-      <AutomaticRefreshControl {...autoRefresh} onToggle={autoRefresh.toggle} />
-      <button type="button" onClick={onRefreshAll} disabled={isRefreshing} aria-label="Actualizar datos" title="Consultar resultados guardados sin ejecutar nuevos sondeos" className="inline-flex items-center gap-2 rounded-lg border border-border-base px-3 py-2 text-xs text-text-muted hover:border-border-accent hover:text-text-main disabled:opacity-50"><RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /><span className="hidden sm:inline">Actualizar</span></button>
-    </div>
-  </header>;
+    </header>
+  );
 }
 
 export default React.memo(NOCDashboardHeader);

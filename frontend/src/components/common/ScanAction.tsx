@@ -29,12 +29,16 @@ export default function ScanAction({
   onScan,
   pending = false,
   primary = false,
+  label = "Comprobar ahora",
+  busyLabel = "Comprobando…",
 }: {
   resource: ScannableResource & { id: string };
   route: string;
   onScan: () => void | Promise<unknown>;
   pending?: boolean;
   primary?: boolean;
+  label?: string;
+  busyLabel?: string;
 }) {
   const user = useAuthStore((s) => s.user);
   const modules: Record<string, string> = {
@@ -94,7 +98,7 @@ export default function ScanAction({
           ? `Disponible en ${Math.floor(seconds / 60)} min ${seconds % 60} s`
           : "Recarga para verificar disponibilidad"
         : snapshot.status === "ready"
-          ? "Comprobar ahora"
+          ? label
           : messages[snapshot.status];
   return (
     <div
@@ -103,7 +107,7 @@ export default function ScanAction({
     >
       <button
         type="button"
-        aria-label="Comprobar ahora"
+        aria-label={label}
         disabled={!available}
         onClick={async () => {
           setSubmitting(true);
@@ -119,24 +123,24 @@ export default function ScanAction({
         className={
           primary
             ? "ui-button ui-button-primary shrink-0 whitespace-nowrap"
-            : "inline-flex items-center gap-2 rounded-lg border border-accent-green/40 px-3 py-2 text-accent-green disabled:opacity-50"
+            : "inline-flex items-center gap-2 rounded-lg border border-accent-green/40 px-3 py-1.5 text-accent-green disabled:opacity-50 cursor-pointer !min-h-0"
         }
       >
         <RefreshCw
-          size={primary ? 18 : 14}
+          size={primary ? 18 : 13}
           className={busy ? "animate-spin" : ""}
         />
         {primary ? (
           <>
             <span className="sm:hidden">
-              {busy ? "Comprobando…" : "Comprobar"}
+              {busy ? busyLabel : label.split(" ")[0]}
             </span>
             <span className="hidden sm:inline">
-              {busy ? "Comprobando…" : "Comprobar ahora"}
+              {busy ? busyLabel : label}
             </span>
           </>
         ) : (
-          "Comprobar ahora"
+          <span>{busy ? busyLabel : label}</span>
         )}
       </button>
       {!available && (

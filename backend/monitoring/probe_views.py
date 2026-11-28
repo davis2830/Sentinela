@@ -5,12 +5,23 @@ from common.responses import success_response
 from django.shortcuts import get_object_or_404
 from .models import AgentProbe
 from .serializers import AgentProbeSerializer
-from .probe_installation import profile
+from .probe_installation import installation_info, profile
 from .probe_management import impact, revoke
 from rest_framework.views import APIView
 from common.responses import error_response
 from common.subscriptions import monitoring_allowed
 from common.authorization import AuthorizedAPIView
+
+
+class ProbeInstallationInfoView(APIView):
+    """Read-only Senti9 network & runtime requirements for authenticated users."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        response = success_response(installation_info())
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class ProbeDiagnosticView(APIView):

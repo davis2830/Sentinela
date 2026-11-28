@@ -10,6 +10,10 @@ class SecurityHeaderTargetSerializer(ScanAvailabilitySerializer):
     last_error_message = serializers.SerializerMethodField()
     headers_found_count = serializers.SerializerMethodField()
     headers_missing_count = serializers.SerializerMethodField()
+    header_statuses = serializers.SerializerMethodField()
+    linked_monitoring_target = serializers.SerializerMethodField()
+    check_interval_seconds = serializers.SerializerMethodField()
+    score_target = serializers.SerializerMethodField()
     recent_results = serializers.SerializerMethodField()
     alert_summary = serializers.SerializerMethodField()
 
@@ -44,6 +48,57 @@ class SecurityHeaderTargetSerializer(ScanAvailabilitySerializer):
             return None
         missing = rows[0].headers_missing
         return len(missing) if isinstance(missing, (dict, list)) else 0
+
+    def get_header_statuses(self, instance: SecurityHeaderTarget):
+        """Return exact per-header directive status from the latest scan so list and drawer never diverge."""
+        rows = self._get_results_desc(instance)
+        if not rows or rows[0].error_message:
+            return {}
+        analysis = rows[0].directives_analysis
+        if not isinstance(analysis, dict):
+            return {}
+        return {
+            key: str(val.get("status", "missing"))
+            for key, val in analysis.items()
+            if isinstance(val, dict)
+        }
+
+    def get_linked_monitoring_target(self, instance: SecurityHeaderTarget):
+        """Return linked Uptime MonitoringTarget when one covers this security header target."""
+        coverages = getattr(instance, "prefetched_coverages", None)
+        if coverages is None:
+            from monitoring.models import TargetCoverage
+
+            cov = (
+                TargetCoverage.objects.filter(
+                    security_id=instance.id,
+                    target__organization_id=instance.organization_id,
+                )
+                .select_related("target")
+                .only("id", "target__id", "target__name", "target__organization_id")
+                .first()
+            )
+            coverages = [cov] if cov else []
+        for cov in coverages:
+            if cov and cov.target and cov.target.organization_id == instance.organization_id:
+                return {"id": str(cov.target.id), "name": cov.target.name}
+        return None
+
+    def get_check_interval_seconds(self, instance: SecurityHeaderTarget) -> int:
+        from django.conf import settings
+
+        schedule = getattr(settings, "CELERY_BEAT_SCHEDULE", {})
+        for entry in schedule.values():
+            if entry.get("task") == "security_headers.scan_all":
+                val = entry.get("schedule")
+                if isinstance(val, (int, float)) and val > 0:
+                    return int(val)
+        return 21600
+
+    def get_score_target(self, instance: SecurityHeaderTarget) -> int:
+        from .services import SCORE_HEALTHY_THRESHOLD
+
+        return SCORE_HEALTHY_THRESHOLD
 
     def get_recent_results(self, instance: SecurityHeaderTarget):
         rows = self._get_results_desc(instance)[:12]
@@ -89,6 +144,10 @@ class SecurityHeaderTargetSerializer(ScanAvailabilitySerializer):
             "last_error_message",
             "headers_found_count",
             "headers_missing_count",
+            "header_statuses",
+            "linked_monitoring_target",
+            "check_interval_seconds",
+            "score_target",
             "recent_results",
             "alert_summary",
             "created_at",
@@ -110,6 +169,10 @@ class SecurityHeaderTargetSerializer(ScanAvailabilitySerializer):
             "last_error_message",
             "headers_found_count",
             "headers_missing_count",
+            "header_statuses",
+            "linked_monitoring_target",
+            "check_interval_seconds",
+            "score_target",
             "recent_results",
             "alert_summary",
             "created_at",

@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   Check,
@@ -7,6 +9,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileCode2,
+  Globe,
   Laptop,
   Package,
   ShieldCheck,
@@ -17,9 +21,58 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import ModalSurface from "../common/ModalSurface";
-import type { ProbeInstallation } from "../../types/agent_probe";
+import { api } from "../../services/api";
+import type {
+  ProbeInstallation,
+  Senti9InstallationInfo,
+} from "../../types/agent_probe";
 
 export type InstallPlatform = "linux" | "windows";
+export type InstallTab = "linux" | "compose" | "windows";
+
+export function InstallTabBar({
+  value,
+  onChange,
+  label = "Plataforma de despliegue",
+}: {
+  value: InstallTab;
+  onChange: (value: InstallTab) => void;
+  label?: string;
+}) {
+  const tabs: { id: InstallTab; title: string; subtitle: string; Icon: typeof Terminal }[] = [
+    { id: "linux", title: "Docker (Linux)", subtitle: "Bash · Docker Engine", Icon: Terminal },
+    { id: "compose", title: "Docker Compose", subtitle: "YAML · Secret local", Icon: FileCode2 },
+    { id: "windows", title: "Windows", subtitle: "PowerShell · Docker Desktop", Icon: Laptop },
+  ];
+
+  return (
+    <div role="tablist" aria-label={label} className="grid grid-cols-3 gap-1.5 rounded-xl border border-border-base bg-bg-dark/70 p-1">
+      {tabs.map(({ id, title, subtitle, Icon }) => {
+        const selected = value === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(id)}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors cursor-pointer !min-h-0 ${
+              selected
+                ? "bg-accent-green/12 text-accent-green border border-accent-green/35"
+                : "text-text-muted hover:text-text-main hover:bg-white/[0.04] border border-transparent"
+            }`}
+          >
+            <Icon size={14} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold truncate">{title}</span>
+              <span className="hidden sm:block text-[10px] text-text-dim truncate">{subtitle}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function PlatformPicker({
   value,
@@ -94,51 +147,93 @@ export function PlatformPicker({
 
 export function InstallationPrerequisites({
   platform,
+  tab,
+  info,
 }: {
   platform: InstallPlatform;
+  tab?: InstallTab;
+  info?: Senti9InstallationInfo | null;
 }) {
+  const effectiveTab: InstallTab = tab ?? platform;
+  const controlTarget = info?.control_host || info?.server_url;
+
   return (
-    <section className="rounded-xl border border-border-base bg-bg-dark/50 p-4 space-y-3 text-xs" aria-label="Antes de instalar">
+    <section
+      className="rounded-xl border border-border-base bg-bg-dark/50 p-4 space-y-3 text-xs"
+      aria-label="Requisitos técnicos y de red"
+    >
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="font-semibold text-text-main flex items-center gap-2">
           <ShieldCheck size={15} className="text-accent-blue" />
-          Requisitos previos
+          Requisitos técnicos y de red
         </h3>
         <a
           className="text-accent-green hover:underline inline-flex items-center gap-1 font-medium"
           href={
-            platform === "windows"
+            effectiveTab === "windows"
               ? "https://docs.docker.com/desktop/setup/install/windows-install/"
-              : "https://docs.docker.com/engine/install/"
+              : effectiveTab === "compose"
+                ? "https://docs.docker.com/compose/install/"
+                : "https://docs.docker.com/engine/install/"
           }
           target="_blank"
           rel="noopener noreferrer"
         >
-          Instalar Docker <ExternalLink size={12} />
+          {effectiveTab === "compose" ? "Documentación Compose" : "Instalar Docker"}{" "}
+          <ExternalLink size={12} />
         </a>
       </div>
       <ul className="space-y-2 text-text-muted">
         <li className="flex items-start gap-2">
-          <CheckCircle2 size={15} className="text-accent-green shrink-0 mt-0.5" />
+          <CheckCircle2 size={14} className="text-accent-green shrink-0 mt-0.5" />
           <span>
-            {platform === "windows"
-              ? "Docker Desktop iniciado, en modo contenedores Linux."
-              : "Docker Engine iniciado y tu usuario autorizado para utilizarlo."}
+            {effectiveTab === "windows"
+              ? "Docker Desktop en modo contenedores Linux y PowerShell en un equipo siempre encendido."
+              : effectiveTab === "compose"
+                ? "Docker Engine con Docker Compose v2 en un servidor Linux siempre encendido."
+                : "Docker Engine activo en un host Linux (AMD64 o ARM64) con acceso a tus servicios internos."}
           </span>
         </li>
         <li className="flex items-start gap-2">
-          <CheckCircle2 size={15} className="text-accent-green shrink-0 mt-0.5" />
+          <Globe size={14} className="text-sky-400 shrink-0 mt-0.5" />
           <span>
-            Instala en un equipo que permanezca encendido y alcance los servicios de tu red.
+            {controlTarget ? (
+              <>
+                Salida directa{" "}
+                <strong className="text-text-main font-medium">
+                  {info?.scheme === "http" ? "HTTP (laboratorio)" : "HTTPS (puerto 443)"}
+                </strong>{" "}
+                hacia{" "}
+                <code className="px-1 py-0.5 rounded bg-black/40 border border-border-base/70 text-text-main font-mono text-[11px]">
+                  {controlTarget}
+                </code>
+                . No requiere puertos entrantes.
+              </>
+            ) : (
+              <>
+                Salida directa <strong className="text-text-main font-medium">HTTPS (puerto 443)</strong> hacia el servidor de control configurado en{" "}
+                <code className="font-mono text-[11px] text-text-main">SENTI9_CONTROL_URL</code>. No requiere puertos entrantes.
+              </>
+            )}
           </span>
         </li>
         <li className="flex items-start gap-2">
-          <ShieldCheck size={15} className="text-accent-blue shrink-0 mt-0.5" />
+          <ShieldCheck size={14} className="text-amber-400 shrink-0 mt-0.5" />
           <span>
-            Permite conexiones salientes hacia Sentinel. No necesitas abrir puertos entrantes.
+            <strong className="text-text-main font-medium">Proxy y TLS:</strong>{" "}
+            Senti9 no hereda variables <code className="font-mono text-[11px]">HTTP_PROXY</code> /{" "}
+            <code className="font-mono text-[11px]">HTTPS_PROXY</code> por diseño de seguridad; necesita salida directa al puerto 443. Si tu red usa una CA privada, admite{" "}
+            <code className="font-mono text-[11px]">{info?.custom_ca_env || "SENTININE_CONTROL_CA_FILE"}</code>.
           </span>
         </li>
       </ul>
+      {info?.image && (
+        <div className="pt-2 border-t border-border-base/50 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-text-dim">
+          <span>Imagen: {info.image}</span>
+          <span>Latido cada {info.poll_interval_seconds} s</span>
+          <span>UID 10001 · solo lectura</span>
+        </div>
+      )}
     </section>
   );
 }
@@ -230,7 +325,7 @@ function tokenPreparation(path: string, platform: InstallPlatform) {
   return `TOKEN_PATH='${value.replace(/'/g, `'"'"'`)}'\nsudo chown 10001:10001 "$TOKEN_PATH"\nsudo chmod 0400 "$TOKEN_PATH"`;
 }
 
-function quickInstall(profile: ProbeInstallation, filename: string) {
+export function quickInstall(profile: ProbeInstallation, filename: string) {
   if (profile.platform === "windows") {
     return `& {
   $ErrorActionPreference = 'Stop'
@@ -350,6 +445,16 @@ export function InstallationInstructions({
                     ? "Para una VM, transfiere el archivo por SSH (SFTP o SCP). Abre Bash en esa carpeta"
                     : "Abre PowerShell en esa carpeta"
                 } y pega el bloque una sola vez. Comprueba Docker, localiza el token y arranca el agente con la imagen configurada.`}
+              />
+            )}
+
+            {profile.compose_yaml && (
+              <CommandBlock
+                label="Docker Compose (docker-compose.yml)"
+                command={profile.compose_yaml}
+                compact
+                disabled={!tokenReady}
+                description={`Guarda este archivo junto a ${filename} (con permisos 0400 y propietario 10001:10001 en Linux) y ejecuta docker compose up -d.`}
               />
             )}
 
@@ -547,7 +652,14 @@ export function Senti9InstallGuide({
   onClose: () => void;
   onRegister?: () => void;
 }) {
-  const [platform, setPlatform] = useState<InstallPlatform>("windows");
+  const [tab, setTab] = useState<InstallTab>("linux");
+  const { data: info } = useQuery<Senti9InstallationInfo>({
+    queryKey: ["senti9-installation-info"],
+    queryFn: async ({ signal }) =>
+      (await api.get("agent-probes/installation-info/", { signal })).data.data,
+    staleTime: 300_000,
+  });
+
   return createPortal(
     <div
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm grid place-items-center p-3"
@@ -556,73 +668,99 @@ export function Senti9InstallGuide({
       <ModalSurface
         label="Guía de instalación de Senti9"
         onClose={onClose}
-        className="bg-bg-card border border-border-base rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col text-sm"
+        className="bg-bg-card border border-border-base rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col text-sm"
       >
         <header className="flex items-center justify-between p-5 border-b border-border-base">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-accent-blue/10 border border-accent-blue/20 text-accent-blue grid place-items-center shrink-0">
-              <BookOpen size={20} />
+            <div className="w-9 h-9 rounded-xl bg-accent-blue/10 border border-accent-blue/20 text-accent-blue grid place-items-center shrink-0">
+              <BookOpen size={18} />
             </div>
             <div>
-              <p className="text-xs font-semibold tracking-wider uppercase text-accent-blue">GUÍA DE INSTALACIÓN</p>
-              <h2 className="text-xl font-bold text-text-main">Conecta tu red con Sentinel</h2>
+              <h2 className="text-base font-semibold text-text-main">
+                Requisitos y despliegue de Senti9
+              </h2>
+              <p className="text-xs text-text-muted">
+                Red saliente HTTPS (443), sin puertos entrantes ni exposición pública.
+              </p>
             </div>
           </div>
           <button
-            className="w-9 h-9 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-white/5 transition-colors"
+            className="w-8 h-8 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer"
             aria-label="Cerrar guía de instalación"
             onClick={onClose}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </header>
-        <div className="overflow-y-auto min-h-0 p-5 sm:p-6 space-y-5">
-          <PlatformPicker value={platform} onChange={setPlatform} />
-          <InstallationPrerequisites platform={platform} />
-          <ol className="space-y-3">
-            {[
-              [
-                "Registra la ubicación",
-                "Dale un nombre reconocible: oficina central, sucursal o datacenter.",
-              ],
-              [
-                "Instala el contenedor",
-                "Guarda el token y sigue los comandos personalizados. La imagen pública no requiere una cuenta de Docker.",
-              ],
-              [
-                "Confirma y mide",
-                "Espera la primera señal; después crea un monitor privado y comprueba su resultado.",
-              ],
-            ].map(([title, text], i) => (
-              <li key={title} className="flex items-start gap-3 p-3.5 rounded-xl border border-border-base/60 bg-bg-dark/30">
-                <span className="w-7 h-7 rounded-lg bg-white/5 border border-white/10 text-text-main font-mono text-xs font-semibold grid place-items-center shrink-0">
-                  {i + 1}
-                </span>
-                <div>
-                  <h3 className="font-semibold text-text-main text-sm">{title}</h3>
-                  <p className="text-text-muted text-xs mt-0.5">{text}</p>
-                </div>
-              </li>
-            ))}
+        <div className="overflow-y-auto min-h-0 p-5 space-y-4">
+          <InstallTabBar value={tab} onChange={setTab} />
+          <InstallationPrerequisites
+            platform={tab === "windows" ? "windows" : "linux"}
+            tab={tab}
+            info={info}
+          />
+          <ol className="space-y-2.5 text-xs">
+            <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
+              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+                1
+              </span>
+              <div>
+                <h3 className="font-semibold text-text-main">Registra la ubicación</h3>
+                <p className="text-text-muted mt-0.5">
+                  Asigna un nombre reconocible (oficina, sucursal, VPC) y elige Docker, Compose o Windows.
+                </p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
+              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+                2
+              </span>
+              <div>
+                <h3 className="font-semibold text-text-main">Descarga el token y ejecuta el comando</h3>
+                <p className="text-text-muted mt-0.5">
+                  El token se muestra una sola vez como archivo de solo lectura. La imagen pública no requiere cuenta de Docker.
+                </p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
+              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+                3
+              </span>
+              <div>
+                <h3 className="font-semibold text-text-main">Confirma la señal y mide</h3>
+                <p className="text-text-muted mt-0.5">
+                  Aparece conectado en unos segundos y podrás crear tus monitores internos en{" "}
+                  <Link
+                    to="/monitoring?create=1&runner=agent"
+                    onClick={onClose}
+                    className="text-accent-green hover:underline font-medium"
+                  >
+                    Uptime &amp; Latencia
+                  </Link>
+                  .
+                </p>
+              </div>
+            </li>
           </ol>
-          <p className="p-3.5 rounded-xl border border-white/5 bg-white/5 text-xs text-text-muted">
-            ¿Ya registraste el agente? Abre <strong>Instalar</strong> en su tarjeta. Usa tu archivo de token existente; las instrucciones no generan otro.
+          <p className="p-3 rounded-xl border border-white/5 bg-white/[0.03] text-xs text-text-muted">
+            ¿Ya registraste un guardián? Haz clic en <strong>Ver comando</strong> en su fila para consultar los comandos usando tu archivo de token existente.
           </p>
         </div>
-        <footer className="flex items-center justify-between p-4 sm:p-5 border-t border-border-base bg-black/20">
+        <footer className="flex items-center justify-between p-4 border-t border-border-base bg-black/20">
           <p className="text-text-muted text-xs">
-            El equipo debe permanecer encendido.
+            El host debe permanecer encendido y con salida al puerto 443.
           </p>
           {onRegister ? (
             <button
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-emerald-400 text-black font-semibold text-xs transition-colors"
+              type="button"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-black font-semibold text-xs transition-colors cursor-pointer"
               onClick={onRegister}
             >
-              Registrar Senti9 <Terminal size={14} />
+              Registrar guardián <Terminal size={13} />
             </button>
           ) : (
             <p className="text-xs text-text-muted">
-              Un administrador puede registrar e instalar agentes.
+              Un administrador puede registrar guardianes.
             </p>
           )}
         </footer>

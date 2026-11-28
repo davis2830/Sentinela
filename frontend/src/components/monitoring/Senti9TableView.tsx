@@ -11,6 +11,7 @@ import {
   Laptop,
   Plus,
   Server,
+  Terminal,
 } from "lucide-react";
 import type { AgentProbe } from "../../types/agent_probe";
 import RelativeTime, {
@@ -325,13 +326,31 @@ export default function Senti9TableView({
         </td>
 
         {/* 6. Entrega & Cola (datos reales del ledger del servidor y telemetría) */}
-        <td className={`${paddingY} px-3 whitespace-nowrap`}>
-          <span
-            className={`font-mono text-xs ${deliveryToneClass}`}
-            title={deliverySummary.tooltip}
-          >
-            {deliverySummary.label}
-          </span>
+        <td
+          className={`${paddingY} px-3 whitespace-nowrap`}
+          onClick={isPending && admin ? (e) => e.stopPropagation() : undefined}
+        >
+          {isPending && admin ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectProbe(probe, "install");
+              }}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-medium text-[11px] transition-colors cursor-pointer !min-h-0"
+              title="Abrir instrucciones y copiar comando de despliegue"
+            >
+              <Terminal size={11} />
+              <span>Ver comando</span>
+            </button>
+          ) : (
+            <span
+              className={`font-mono text-xs ${deliveryToneClass}`}
+              title={deliverySummary.tooltip}
+            >
+              {deliverySummary.label}
+            </span>
+          )}
         </td>
 
         {/* 7. Acciones (fondo transparente para heredar exactamente el bg de la fila sin duplicar alfa) */}

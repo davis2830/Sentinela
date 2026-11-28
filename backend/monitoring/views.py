@@ -277,8 +277,11 @@ class MonitoringGlobalPerformanceView(APIView):
         period = request.query_params.get("period", "24h").strip().lower()
         if period not in ("1h", "6h", "24h", "7d", "30d"):
             period = "24h"
+        scope = request.query_params.get("scope", "monitoring").strip().lower()
+        if scope not in ("all", "monitoring", "api"):
+            scope = "monitoring"
         try:
-            data = MonitoringService.get_organization_global_performance(org_id, period=period)
+            data = MonitoringService.get_organization_global_performance(org_id, period=period, scope=scope)
             return success_response(data)
         except (ValueError, ObjectDoesNotExist, APIException, DjangoValidationError) as exc:
             return error_response(

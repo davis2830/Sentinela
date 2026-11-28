@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   Code2,
   Copy,
   ExternalLink,
@@ -18,25 +19,41 @@ import {
   RefreshCw,
   Terminal,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useCapability } from "../../hooks/useCapability";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
 import { api } from "../../services/api";
 import type { APICheckResult, APICheckTarget } from "../../types/api_checks";
-import { healthPalette } from "../../utils/healthPresentation";
 import AdminButton from "../common/AdminButton";
-import RelativeTime from "../common/connectivity/RelativeTime";
+import RelativeTime, {
+  formatExactTime,
+} from "../common/connectivity/RelativeTime";
 import ResourceDetailDrawer from "../common/connectivity/ResourceDetailDrawer";
+import { formatContractTypeSpec } from "./contractSchema";
 import {
   API_STATE_META,
   buildSafeCurl,
   formatApiInterval,
   formatResultStatusEs,
+  getAPICheckAgeMinutes,
   getAPICheckHealthState,
+  getAPICheckRawState,
   getApiFailureReason,
   getLatencyOwnColor,
   getMethodBadgeClass,
+  isAPICheckStale,
   stripProtocol,
 } from "./useAPIChecks";
 
@@ -51,6 +68,15 @@ export interface APICheckDetailDrawerProps {
   onDelete: (target: APICheckTarget) => void;
 }
 
+type RangeKey = "1h" | "6h" | "24h" | "7d";
+
+const RANGE_OPTIONS: { key: RangeKey; label: string }[] = [
+  { key: "1h", label: "1 h" },
+  { key: "6h", label: "6 h" },
+  { key: "24h", label: "24 h" },
+  { key: "7d", label: "7 d" },
+];
+
 function formatCooldownMMSS(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const m = Math.floor(s / 60);
@@ -58,110 +84,452 @@ function formatCooldownMMSS(seconds: number): string {
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
 
+function calcP95(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1);
+  return Math.round(sorted[Math.max(0, idx)]);
+}
+
+function getDayKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatDayLabel(dayKey: string): string {
+  const now = new Date();
+  const todayKey = getDayKey(now.toISOString());
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const yesterdayKey = getDayKey(yesterday.toISOString());
+  if (dayKey === todayKey) return "Hoy";
+  if (dayKey === yesterdayKey) return "Ayer";
+  const [y, m, d] = dayKey.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+type VerificationDisplayItem =
+  | { kind: "day"; id: string; label: string }
+  | { kind: "row"; id: string; result: APICheckResult }
+  | {
+      kind: "pass_streak";
+      id: string;
+      results: APICheckResult[];
+      fromTime: string;
+      toTime: string;
+      p95Ms: number | null;
+    };
+
+function buildVerificationDisplayItems(
+  results: APICheckResult[],
+  expectedStatus: number,
+  showAll: boolean,
+): { items: VerificationDisplayItem[]; hiddenCount: number } {
+  const groups: VerificationDisplayItem[] = [];
+  let idx = 0;
+  let lastDayKey: string | null = null;
+  const multiDay = new Set(results.map((r) => getDayKey(r.checked_at))).size > 1;
+
+  const pushDayIfNeeded = (iso: string) => {
+    if (!multiDay) return;
+    const dk = getDayKey(iso);
+    if (dk !== lastDayKey) {
+      groups.push({ kind: "day", id: `day-${dk}-${groups.length}`, label: formatDayLabel(dk) });
+      lastDayKey = dk;
+    }
+  };
+
+  while (idx < results.length) {
+    const r = results[idx];
+    const dk = getDayKey(r.checked_at);
+
+    // Keep the 2 newest runs individual so operators always see the latest measurements
+    const isRoutinePass =
+      idx >= 2 &&
+      r.status === "pass" &&
+      r.http_status === expectedStatus &&
+      !r.error_message;
+
+    if (isRoutinePass) {
+      let end = idx;
+      while (
+        end < results.length &&
+        results[end].status === "pass" &&
+        results[end].http_status === expectedStatus &&
+        !results[end].error_message &&
+        getDayKey(results[end].checked_at) === dk
+      ) {
+        end++;
+      }
+      const streak = results.slice(idx, end);
+      if (streak.length >= 3) {
+        pushDayIfNeeded(r.checked_at);
+        const times = streak
+          .map((x) => x.response_time_ms)
+          .filter((v): v is number => v !== null && v !== undefined);
+        groups.push({
+          kind: "pass_streak",
+          id: `streak-${streak[0].id}`,
+          results: streak,
+          fromTime: formatExactTime(streak[streak.length - 1].checked_at),
+          toTime: formatExactTime(streak[0].checked_at),
+          p95Ms: calcP95(times),
+        });
+        idx = end;
+        continue;
+      }
+    }
+
+    pushDayIfNeeded(r.checked_at);
+    groups.push({ kind: "row", id: r.id, result: r });
+    idx++;
+  }
+
+  if (showAll) {
+    return { items: groups, hiddenCount: 0 };
+  }
+
+  // Cap default view to 10 interactive entries (ignoring day headers)
+  const MAX_DEFAULT_ENTRIES = 10;
+  let visibleEntries = 0;
+  const sliced: VerificationDisplayItem[] = [];
+  for (const item of groups) {
+    if (item.kind === "day") {
+      if (visibleEntries < MAX_DEFAULT_ENTRIES) sliced.push(item);
+      continue;
+    }
+    if (visibleEntries < MAX_DEFAULT_ENTRIES) {
+      sliced.push(item);
+      visibleEntries++;
+    }
+  }
+  const totalEntries = groups.filter((g) => g.kind !== "day").length;
+  return {
+    items: sliced,
+    hiddenCount: Math.max(0, totalEntries - visibleEntries),
+  };
+}
+
+interface LatencyChartPoint {
+  id: string;
+  time: string;
+  fullTime: string;
+  latency: number;
+  status: string;
+  httpStatus: number | null;
+}
+
+function formatSpanEs(ms: number): string {
+  const mins = Math.max(1, Math.round(ms / 60_000));
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  const remH = hours % 24;
+  return remH > 0 ? `${days} d ${remH} h` : `${days} d`;
+}
+
 function LatencyThresholdChart({
   results,
   limitMs,
+  range,
+  onRangeChange,
+  retentionDays,
 }: {
   results: APICheckResult[];
   limitMs: number;
+  range: RangeKey;
+  onRangeChange: (next: RangeKey) => void;
+  retentionDays?: number;
 }) {
-  const points = [...results]
-    .reverse()
-    .filter((r) => r.response_time_ms !== null && r.response_time_ms !== undefined)
-    .slice(-24);
+  const { data, coverageNote } = useMemo(() => {
+    const measured = [...results]
+      .reverse()
+      .filter(
+        (r) => r.response_time_ms !== null && r.response_time_ms !== undefined,
+      );
+    if (measured.length === 0) {
+      return { data: [] as LatencyChartPoint[], coverageNote: null as string | null };
+    }
 
-  if (points.length === 0) return null;
+    const firstMs = Date.parse(measured[0].checked_at);
+    const lastMs = Date.parse(measured[measured.length - 1].checked_at);
+    const spanMs = Math.max(0, lastMs - firstMs);
+    const spanHours = spanMs / 3_600_000;
+    const sameDay =
+      getDayKey(measured[0].checked_at) ===
+      getDayKey(measured[measured.length - 1].checked_at);
 
-  const width = 460;
-  const height = 92;
-  const padX = 8;
-  const padY = 12;
-  const maxVal = Math.max(
-    limitMs * 1.15,
-    ...points.map((p) => p.response_time_ms || 0),
-    100,
-  );
-  const toY = (v: number) =>
-    height - padY - (v / maxVal) * (height - padY * 2);
-  const toX = (i: number) =>
-    points.length === 1
-      ? width / 2
-      : padX + (i / (points.length - 1)) * (width - padX * 2);
+    const requestedHours: Record<RangeKey, number> = {
+      "1h": 1,
+      "6h": 6,
+      "24h": 24,
+      "7d": 168,
+    };
 
-  const linePath = points
-    .map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.response_time_ms || 0).toFixed(1)}`)
-    .join(" ");
-  const limitY = toY(limitMs);
+    // Be explicit whenever real data spans significantly less than the selected window
+    let note: string | null = null;
+    if (spanHours < requestedHours[range] * 0.75) {
+      const firstDate = new Date(measured[0].checked_at);
+      const startLabel = sameDay
+        ? `hoy ${firstDate.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`
+        : firstDate.toLocaleString("es-ES", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+      note =
+        measured.length === 1
+          ? `Solo 1 medición registrada (${startLabel})`
+          : `Datos reales desde ${startLabel} (${formatSpanEs(spanMs)} disponibles)`;
+    }
+
+    const step = measured.length > 80 ? Math.ceil(measured.length / 80) : 1;
+    const sampled = measured.filter(
+      (_, i) => i % step === 0 || i === measured.length - 1,
+    );
+
+    const points: LatencyChartPoint[] = sampled.map((r) => {
+      const dt = new Date(r.checked_at);
+      const tickLabel = sameDay
+        ? dt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
+        : spanHours < 48
+          ? `${dt.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })} ${dt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`
+          : dt.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
+
+      return {
+        id: r.id,
+        time: tickLabel,
+        fullTime: dt.toLocaleString("es-ES", {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+        latency: Math.round(r.response_time_ms || 0),
+        status: r.status,
+        httpStatus: r.http_status,
+      };
+    });
+
+    return { data: points, coverageNote: note };
+  }, [results, range]);
+
+  const maxY = useMemo(() => {
+    const peak = Math.max(limitMs * 1.15, ...data.map((d) => d.latency), 100);
+    return Math.ceil(peak / 50) * 50;
+  }, [data, limitMs]);
+
+  const seriesTone = useMemo(() => {
+    if (data.length === 0) {
+      return { id: "emerald", color: "#34d399" };
+    }
+    let failCount = 0;
+    let warnCount = 0;
+    for (const pt of data) {
+      if (pt.status === "fail" || pt.status === "error") {
+        failCount += 1;
+      } else if (
+        pt.status === "slow" ||
+        pt.status === "rate_limited" ||
+        pt.latency > limitMs
+      ) {
+        warnCount += 1;
+      }
+    }
+    const latest = data[data.length - 1];
+    const latestFail = latest.status === "fail" || latest.status === "error";
+    const latestWarn =
+      latest.status === "slow" ||
+      latest.status === "rate_limited" ||
+      latest.latency > limitMs;
+
+    if (latestFail || failCount >= data.length / 2) {
+      return { id: "rose", color: "#fb7185" };
+    }
+    if (latestWarn || failCount > 0 || warnCount >= data.length / 2) {
+      return { id: "amber", color: "#fbbf24" };
+    }
+    return { id: "emerald", color: "#34d399" };
+  }, [data, limitMs]);
+
+  const getPointColor = (pt: LatencyChartPoint): string => {
+    if (pt.status === "fail" || pt.status === "error") return "#fb7185";
+    if (
+      pt.status === "slow" ||
+      pt.status === "rate_limited" ||
+      pt.latency > limitMs
+    ) {
+      return "#fbbf24";
+    }
+    return "#34d399";
+  };
+
+  const gradientId = `apiLatGrad-${seriesTone.id}`;
 
   return (
     <div className="rounded-xl border border-border-base/70 bg-bg-dark/70 p-3 space-y-2">
-      <div className="flex items-center justify-between text-[11px]">
-        <span className="font-medium text-text-muted">
-          Latencia reciente ({points.length} ejecuciones)
-        </span>
-        <span className="font-mono text-text-dim">
-          límite {limitMs} ms
-        </span>
-      </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-24 overflow-visible"
-        role="img"
-        aria-label="Gráfica de latencia reciente con línea de límite"
-      >
-        {/* Dashed threshold line */}
-        <line
-          x1={padX}
-          x2={width - padX}
-          y1={limitY}
-          y2={limitY}
-          stroke="rgba(251, 191, 36, 0.55)"
-          strokeDasharray="4 4"
-          strokeWidth="1.2"
-        />
-        <text
-          x={width - padX}
-          y={Math.max(10, limitY - 4)}
-          textAnchor="end"
-          fill="rgba(251, 191, 36, 0.85)"
-          fontSize="9"
-          fontFamily="monospace"
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-medium text-text-main">Latencia</span>
+          <span className="font-mono text-amber-300/80 truncate">
+            Lento si supera {limitMs} ms
+          </span>
+        </div>
+
+        {/* Range selector: 1 h · 6 h · 24 h · 7 d (respects plan retention) */}
+        <div
+          role="group"
+          aria-label="Rango de tiempo"
+          className="inline-flex items-center rounded-lg border border-border-base/70 bg-bg-card/80 p-0.5 font-mono text-[10px]"
         >
-          {limitMs} ms
-        </text>
+          {RANGE_OPTIONS.map((opt) => {
+            const active = opt.key === range;
+            const exceedsPlan =
+              opt.key === "7d" &&
+              typeof retentionDays === "number" &&
+              retentionDays < 7;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                disabled={exceedsPlan}
+                title={
+                  exceedsPlan
+                    ? `Tu plan conserva historial por ${retentionDays} días`
+                    : undefined
+                }
+                onClick={() => !exceedsPlan && onRangeChange(opt.key)}
+                className={`px-2 py-0.5 rounded-md transition-colors !min-h-0 ${
+                  exceedsPlan
+                    ? "text-text-dim/40 cursor-not-allowed"
+                    : active
+                      ? "bg-accent-green/15 text-accent-green font-semibold cursor-pointer"
+                      : "text-text-dim hover:text-text-main cursor-pointer"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-        {/* Latency line */}
-        {points.length > 1 && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke="rgba(52, 211, 153, 0.85)"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
+      {coverageNote && (
+        <div className="text-[10px] font-mono text-text-dim">
+          {coverageNote}
+        </div>
+      )}
 
-        {/* Data dots colored by own latency & status */}
-        {points.map((p, i) => {
-          const val = p.response_time_ms || 0;
-          const cx = toX(i);
-          const cy = toY(val);
-          const fill =
-            p.status === "fail" || p.status === "error" || val > limitMs
-              ? "#fb7185"
-              : p.status === "slow" || p.status === "rate_limited"
-                ? "#fbbf24"
-                : "#34d399";
-          return (
-            <circle key={p.id} cx={cx} cy={cy} r="3" fill={fill}>
-              <title>
-                {`${formatResultStatusEs(p.status)} · ${Math.round(val)} ms · HTTP ${p.http_status ?? "—"}`}
-              </title>
-            </circle>
-          );
-        })}
-      </svg>
+      {data.length > 0 ? (
+        <div className="h-28 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={data}
+              margin={{ top: 8, right: 6, left: -18, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={seriesTone.color}
+                    stopOpacity={0.28}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={seriesTone.color}
+                    stopOpacity={0.02}
+                  />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="rgba(255,255,255,0.06)"
+              />
+              <XAxis
+                dataKey="time"
+                tick={{ fontSize: 10, fill: "#71717a" }}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={26}
+              />
+              <YAxis
+                domain={[0, maxY]}
+                tick={{ fontSize: 10, fill: "#71717a" }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <ReferenceLine
+                y={limitMs}
+                stroke="#fbbf24"
+                strokeDasharray="4 4"
+                strokeOpacity={0.65}
+              />
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const pt = payload[0].payload as LatencyChartPoint;
+                  const ptToneClass =
+                    pt.status === "fail" || pt.status === "error"
+                      ? "text-rose-300"
+                      : pt.status === "slow" ||
+                          pt.status === "rate_limited" ||
+                          pt.latency > limitMs
+                        ? "text-amber-300"
+                        : "text-emerald-300";
+                  return (
+                    <div className="rounded-lg border border-border-accent/80 bg-bg-dark/95 px-2.5 py-1.5 text-[11px] font-mono shadow-xl space-y-0.5">
+                      <div className="text-text-dim">{pt.fullTime}</div>
+                      <div className={`font-semibold ${ptToneClass}`}>
+                        {pt.latency} ms · {formatResultStatusEs(pt.status)}
+                        {pt.httpStatus != null ? ` (HTTP ${pt.httpStatus})` : ""}
+                      </div>
+                    </div>
+                  );
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="latency"
+                stroke={seriesTone.color}
+                strokeWidth={1.8}
+                fill={`url(#${gradientId})`}
+                dot={(dotProps) => {
+                  const pt = dotProps.payload as LatencyChartPoint;
+                  return (
+                    <circle
+                      key={pt.id}
+                      cx={dotProps.cx}
+                      cy={dotProps.cy}
+                      r={data.length > 35 ? 2 : 3}
+                      fill={getPointColor(pt)}
+                    />
+                  );
+                }}
+                activeDot={(dotProps) => {
+                  const pt = dotProps.payload as LatencyChartPoint;
+                  return (
+                    <circle
+                      cx={dotProps.cx}
+                      cy={dotProps.cy}
+                      r={4}
+                      fill={getPointColor(pt)}
+                      stroke="#090d11"
+                      strokeWidth={2}
+                    />
+                  );
+                }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <div className="py-5 text-center text-[11px] font-mono text-text-dim">
+          Sin mediciones de latencia en este rango.
+        </div>
+      )}
     </div>
   );
 }
@@ -177,7 +545,13 @@ export default function APICheckDetailDrawer({
   onDelete,
 }: APICheckDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<"results" | "config">("results");
+  const [range, setRange] = useState<RangeKey>("24h");
+  const [resultFilter, setResultFilter] = useState<"all" | "failures">("all");
+  const [showAllRuns, setShowAllRuns] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
+  const [expandedStreakIds, setExpandedStreakIds] = useState<
+    Record<string, boolean>
+  >({});
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [cooldownLeft, setCooldownLeft] = useState(0);
@@ -205,6 +579,9 @@ export default function APICheckDetailDrawer({
 
   useEffect(() => {
     setExpandedRowId(null);
+    setExpandedStreakIds({});
+    setShowAllRuns(false);
+    setResultFilter("all");
     setMenuOpen(false);
   }, [target?.id]);
 
@@ -220,22 +597,96 @@ export default function APICheckDetailDrawer({
   }, [menuOpen]);
 
   const { data: results, isLoading: isLoadingResults } = useQuery({
-    queryKey: ["api-check-results", target?.id],
+    queryKey: ["api-check-results", target?.id, range],
     queryFn: async () => {
       if (!target) return [];
-      const response = await api.get(`api-checks/${target.id}/results/`);
+      const response = await api.get(
+        `api-checks/${target.id}/results/?range=${range}&limit=250`,
+      );
       return (response.data?.data || []) as APICheckResult[];
     },
     enabled: Boolean(target),
     refetchInterval: autoRefresh.refetchInterval,
   });
 
+  const safeResults = useMemo(() => results || [], [results]);
+  const windowLabel =
+    RANGE_OPTIONS.find((r) => r.key === range)?.label || "24 h";
+
+  // Unified KPIs matching the selected time range
+  const windowMetrics = useMemo(() => {
+    const total = safeResults.length;
+    if (total === 0) {
+      return {
+        total: 0,
+        uptimePct: null as number | null,
+        p95Ms: null as number | null,
+        failures: 0,
+      };
+    }
+    const okCount = safeResults.filter(
+      (r) => r.status === "pass" || r.status === "slow",
+    ).length;
+    const failures = safeResults.filter(
+      (r) => r.status === "fail" || r.status === "error",
+    ).length;
+    const latencies = safeResults
+      .map((r) => r.response_time_ms)
+      .filter((v): v is number => v !== null && v !== undefined);
+    return {
+      total,
+      uptimePct: Math.round((okCount / total) * 1000) / 10,
+      p95Ms: calcP95(latencies),
+      failures,
+    };
+  }, [safeResults]);
+
+  const filteredResults = useMemo(() => {
+    if (resultFilter === "failures") {
+      return safeResults.filter((r) => r.status !== "pass");
+    }
+    return safeResults;
+  }, [safeResults, resultFilter]);
+
+  const expectedStatusForList = target?.expected_status ?? 200;
+  const { items: displayItems, hiddenCount } = useMemo(
+    () =>
+      buildVerificationDisplayItems(
+        filteredResults,
+        expectedStatusForList,
+        showAllRuns,
+      ),
+    [filteredResults, expectedStatusForList, showAllRuns],
+  );
+
   if (!target) return null;
 
+  const stale = isAPICheckStale(target);
+  const rawState = getAPICheckRawState(target);
   const state = getAPICheckHealthState(target);
   const meta = API_STATE_META[state];
   const failureReason = getApiFailureReason(target);
+  const ageMinutes = getAPICheckAgeMinutes(target.last_checked_at);
   const consecutive = target.consecutive_failures || 0;
+
+  const recentStreak = (() => {
+    if (safeResults.length === 0) return null;
+    const streak: APICheckResult[] = [];
+    for (const r of safeResults) {
+      if (r.status === "fail" || r.status === "error") {
+        streak.push(r);
+      } else {
+        break;
+      }
+    }
+    if (streak.length === 0) return null;
+    return {
+      count: streak.length,
+      fromTime: formatExactTime(streak[streak.length - 1].checked_at),
+      toTime: formatExactTime(streak[0].checked_at),
+    };
+  })();
+
   const currentIdx = targets.findIndex((t) => t.id === target.id);
   const hasPrev = currentIdx > 0;
   const hasNext = currentIdx >= 0 && currentIdx < targets.length - 1;
@@ -249,7 +700,8 @@ export default function APICheckDetailDrawer({
   const curlCommand = buildSafeCurl(target);
   const cleanUrl = stripProtocol(target.url);
   const schemaEntries = Object.entries(target.expected_schema || {});
-  const latestResult = results?.[0];
+  const showContractCol = schemaEntries.length > 0 && target.method !== "HEAD";
+  const latestResult = safeResults[0];
   const latestFailureMap = new Map(
     (latestResult?.schema_failures || target.last_schema_failures || []).map(
       (f) => [f.field, f],
@@ -267,6 +719,38 @@ export default function APICheckDetailDrawer({
   const scanDisabled =
     isScanning || scanBlockedByCooldown || scanBlockedByStatus;
 
+  const displayedTotal =
+    windowMetrics.total > 0
+      ? windowMetrics.total
+      : range === "24h"
+        ? (target.checks_24h ?? 0)
+        : 0;
+  const displayedUptime =
+    windowMetrics.uptimePct !== null
+      ? windowMetrics.uptimePct
+      : range === "24h"
+        ? (target.uptime_24h ?? null)
+        : null;
+  const displayedP95 =
+    windowMetrics.p95Ms !== null
+      ? windowMetrics.p95Ms
+      : range === "24h" && target.p95_latency_24h != null
+        ? Math.round(target.p95_latency_24h)
+        : null;
+  const displayedFailures =
+    windowMetrics.total > 0
+      ? windowMetrics.failures
+      : range === "24h"
+        ? (target.failures_24h ?? 0)
+        : 0;
+
+  const p95LimitPct =
+    displayedP95 !== null && target.expected_response_time_ms > 0
+      ? Math.round((displayedP95 / target.expected_response_time_ms) * 100)
+      : null;
+
+  const nonPassCount = safeResults.filter((r) => r.status !== "pass").length;
+
   const handleCopyCurl = async () => {
     try {
       await navigator.clipboard.writeText(curlCommand);
@@ -275,6 +759,209 @@ export default function APICheckDetailDrawer({
       setCopiedCurl(false);
     }
     setTimeout(() => setCopiedCurl(false), 1800);
+  };
+
+  const renderSingleResultRow = (res: APICheckResult) => {
+    const isExpanded = expandedRowId === res.id;
+    const isBad = res.status !== "pass";
+    const hasHttpResponse =
+      res.http_status !== null && res.http_status !== undefined;
+    const statusDiffers =
+      hasHttpResponse && res.http_status !== target.expected_status;
+    const totalContractFields = schemaEntries.length;
+    const failedContractFields = res.schema_failures?.length || 0;
+    const colSpanTotal = showContractCol ? 5 : 4;
+
+    return (
+      <Fragment key={res.id}>
+        <tr
+          onClick={() => setExpandedRowId(isExpanded ? null : res.id)}
+          title="Haz clic para inspeccionar detalles de esta verificación"
+          className={`cursor-pointer transition-colors ${
+            isExpanded ? "bg-bg-card/80" : "hover:bg-bg-card-hover/70"
+          }`}
+        >
+          <td className="py-2 px-2.5 text-text-muted text-[11px] whitespace-nowrap tabular-nums">
+            {new Date(res.checked_at).toLocaleTimeString("es-ES", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            })}
+          </td>
+          <td className="py-2 px-2 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5">
+              {res.status === "pass" ? (
+                <CheckCircle2
+                  size={13}
+                  className="text-emerald-400 shrink-0"
+                  aria-label="Correcto"
+                />
+              ) : res.status === "slow" || res.status === "rate_limited" ? (
+                <AlertTriangle
+                  size={13}
+                  className="text-amber-400 shrink-0"
+                  aria-label={formatResultStatusEs(res.status)}
+                />
+              ) : (
+                <XCircle
+                  size={13}
+                  className="text-rose-400 shrink-0"
+                  aria-label={formatResultStatusEs(res.status)}
+                />
+              )}
+              {statusDiffers && (
+                <span className="text-[11px] font-mono font-semibold text-rose-300 tabular-nums">
+                  {res.http_status}
+                </span>
+              )}
+              {!statusDiffers && res.status === "slow" && (
+                <span className="text-[11px] font-sans text-amber-300">
+                  Lento
+                </span>
+              )}
+              {!statusDiffers && res.status === "rate_limited" && (
+                <span className="text-[11px] font-mono text-amber-300">
+                  429
+                </span>
+              )}
+            </span>
+          </td>
+          {!hasHttpResponse ? (
+            <td
+              colSpan={showContractCol ? 2 : 1}
+              className="py-2 px-2 text-[11px] font-mono text-rose-300/90 truncate max-w-[220px]"
+              title={res.error_message || "Sin respuesta"}
+            >
+              {res.error_message || "Sin respuesta"}
+            </td>
+          ) : (
+            <>
+              <td
+                className={`py-2 px-2 text-[11px] tabular-nums whitespace-nowrap ${getLatencyOwnColor(
+                  res.response_time_ms,
+                  target.expected_response_time_ms,
+                )}`}
+              >
+                {res.response_time_ms !== null
+                  ? `${Math.round(res.response_time_ms)} ms`
+                  : "—"}
+              </td>
+              {showContractCol && (
+                <td className="py-2 px-2 text-center whitespace-nowrap">
+                  {res.schema_valid === true ? (
+                    <span
+                      className="inline-flex items-center justify-center text-emerald-400"
+                      title="Contrato cumplido"
+                    >
+                      <Check size={13} aria-label="Contrato correcto" />
+                    </span>
+                  ) : res.schema_valid === false ? (
+                    <span
+                      className="inline-flex items-center justify-center gap-0.5 text-[11px] text-rose-400 font-semibold"
+                      title="Contrato incumplido"
+                    >
+                      {totalContractFields > 0 && failedContractFields > 0 && (
+                        <span>
+                          {Math.min(failedContractFields, totalContractFields)}{" "}
+                          de {totalContractFields}
+                        </span>
+                      )}
+                      <X size={12} aria-label="Contrato fallido" />
+                    </span>
+                  ) : (
+                    <span className="text-text-dim text-[11px]">—</span>
+                  )}
+                </td>
+              )}
+            </>
+          )}
+          <td className="py-2 px-2 text-text-dim text-right">
+            {isExpanded ? (
+              <ChevronDown size={13} className="inline" />
+            ) : (
+              <ChevronRight
+                size={13}
+                className={`inline ${isBad ? "text-text-muted" : "opacity-50"}`}
+              />
+            )}
+          </td>
+        </tr>
+
+        {isExpanded && (
+          <tr className="bg-bg-card/60">
+            <td colSpan={colSpanTotal} className="p-3 space-y-2.5 font-sans">
+              {res.error_message && (
+                <div className="text-xs text-rose-300 font-mono">
+                  Error: {res.error_message}
+                </div>
+              )}
+
+              {statusDiffers && (
+                <div className="text-xs text-rose-300 font-mono">
+                  HTTP {res.http_status} ≠ esperado {target.expected_status}
+                </div>
+              )}
+
+              {!!res.schema_failures?.length && (
+                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 space-y-1 text-[11px]">
+                  <div className="font-semibold text-rose-300">
+                    Contrato incumplido:
+                  </div>
+                  {res.schema_failures.map((f) => (
+                    <div key={f.field} className="font-mono text-text-main">
+                      <span className="text-rose-300">&quot;{f.field}&quot;</span>{" "}
+                      esperado{" "}
+                      <span className="text-emerald-300">{f.expected}</span>,
+                      recibido{" "}
+                      <span className="text-amber-300">{f.received}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {res.response_preview && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-text-muted">
+                    Respuesta (enmascarada, máx. 2 KB)
+                  </div>
+                  <pre className="max-h-44 overflow-auto rounded-lg border border-border-base/70 bg-bg-dark p-2.5 text-[11px] font-mono text-text-muted whitespace-pre-wrap break-all">
+                    {res.response_preview}
+                  </pre>
+                </div>
+              )}
+
+              {res.response_headers &&
+                Object.keys(res.response_headers).length > 0 && (
+                  <details className="text-[11px]">
+                    <summary className="cursor-pointer text-text-muted hover:text-text-main select-none">
+                      Cabeceras de respuesta (
+                      {Object.keys(res.response_headers).length})
+                    </summary>
+                    <div className="mt-1.5 max-h-32 overflow-auto rounded-lg border border-border-base/60 bg-bg-dark p-2 font-mono text-[10px] space-y-0.5 text-text-dim">
+                      {Object.entries(res.response_headers).map(([k, v]) => (
+                        <div key={k} className="truncate">
+                          <span className="text-text-muted">{k}:</span> {v}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
+              {!res.error_message &&
+                !res.schema_failures?.length &&
+                !res.response_preview &&
+                res.status === "pass" && (
+                  <div className="text-[11px] text-emerald-400">
+                    Verificación correcta: HTTP {res.http_status ?? target.expected_status},
+                    latencia dentro del límite
+                    {showContractCol ? " y contrato cumplido." : "."}
+                  </div>
+                )}
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    );
   };
 
   return (
@@ -427,6 +1114,44 @@ export default function APICheckDetailDrawer({
             </div>
           </div>
 
+          {/* Always-visible Alert Destinations / Notification Banner above tabs */}
+          {destinations.length === 0 ? (
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-200 min-w-0">
+                <Bell size={13} className="shrink-0 text-amber-400" />
+                <span className="truncate">
+                  Nadie será notificado si este endpoint falla
+                </span>
+              </div>
+              <Link
+                to="/notifications"
+                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-semibold whitespace-nowrap shrink-0"
+              >
+                <span>Agregar destino</span>
+                <ArrowUpRight size={12} />
+              </Link>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border-base/70 bg-bg-card/80 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-text-muted min-w-0">
+                <Bell size={13} className="shrink-0 text-accent-green" />
+                <span className="truncate">
+                  Se avisará tras{" "}
+                  <strong className="text-text-main">
+                    {alertAfter} {alertAfter === 1 ? "fallo" : "fallos"}
+                  </strong>{" "}
+                  a {destinations.map((d) => d.name).join(", ")}
+                </span>
+              </div>
+              <Link
+                to="/notifications"
+                className="text-[11px] text-text-dim hover:text-accent-green shrink-0"
+              >
+                Canales →
+              </Link>
+            </div>
+          )}
+
           {/* Two clean tabs: Resultados | Configuración */}
           <div
             role="tablist"
@@ -468,369 +1193,335 @@ export default function APICheckDetailDrawer({
         </>
       }
       footer={
-        <>
+        <span className={stale ? "text-amber-400 font-semibold" : ""}>
           Último chequeo{" "}
           <RelativeTime
             value={target.last_checked_at}
             emptyLabel="sin ejecutar"
-            className="text-text-muted"
+            className={stale ? "text-amber-400 font-semibold" : "text-text-muted"}
           />{" "}
           · origen {target.scan_availability?.measurement?.origin || "cloud"}
-        </>
+        </span>
       }
     >
-      {/* Active Failure / Rate Limit / Slow Callout */}
-      {failureReason && (
+      {/* Unified State Strip: Failure / Stale / Healthy Operational */}
+      {stale || failureReason ? (
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2 ${
-            state === "fail"
+            rawState === "fail" && !stale
               ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
               : "border-amber-500/35 bg-amber-500/10 text-amber-200"
           }`}
         >
-          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          {stale && rawState !== "fail" ? (
+            <Clock size={14} className="shrink-0 mt-0.5 text-amber-400" />
+          ) : (
+            <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          )}
           <div className="min-w-0 font-mono text-[11px] leading-relaxed">
-            {target.failing_since ? (
+            {stale ? (
+              rawState === "fail" && recentStreak ? (
+                <>
+                  Falló en las últimas{" "}
+                  <span className="font-semibold">
+                    {recentStreak.count}{" "}
+                    {recentStreak.count === 1
+                      ? "comprobación"
+                      : "comprobaciones"}
+                  </span>{" "}
+                  (
+                  {recentStreak.fromTime === recentStreak.toTime
+                    ? recentStreak.toTime
+                    : `${recentStreak.fromTime}–${recentStreak.toTime}`}
+                  )
+                  {failureReason ? ` · ${failureReason}` : ""}
+                  {ageMinutes !== null
+                    ? ` · sin datos desde hace ${ageMinutes} min`
+                    : ""}
+                </>
+              ) : (
+                <>
+                  Sin datos desde hace{" "}
+                  <span className="font-semibold">
+                    {ageMinutes ?? 0} min
+                  </span>{" "}
+                  (cadencia {formatApiInterval(target.check_interval)}) · último
+                  resultado: {API_STATE_META[rawState].label}
+                  {failureReason ? ` (${failureReason})` : ""}
+                </>
+              )
+            ) : (
               <>
-                Fallando desde{" "}
-                <RelativeTime
-                  value={target.failing_since}
-                  className="font-semibold"
-                />
-                {" · "}
+                {target.failing_since ? (
+                  <>
+                    Fallando desde{" "}
+                    <RelativeTime
+                      value={target.failing_since}
+                      className="font-semibold"
+                    />
+                    {" · "}
+                  </>
+                ) : null}
+                <span className="font-semibold">{failureReason}</span>
+                {consecutive >= 2 ? ` · ${consecutive} seguidos` : ""}
               </>
-            ) : null}
-            <span className="font-semibold">{failureReason}</span>
-            {consecutive >= 2 ? ` · ${consecutive} seguidos` : ""}
+            )}
           </div>
         </div>
-      )}
+      ) : state === "pass" ? (
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2 text-xs text-emerald-300/90 flex items-center gap-2">
+          <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+          <span className="truncate">
+            <strong className="font-semibold text-emerald-300">Operativo</strong>
+            {displayedTotal > 0
+              ? displayedFailures === 0
+                ? ` · ${displayedTotal} ${displayedTotal === 1 ? "ejecución" : "ejecuciones"} sin fallos`
+                : ` · ${displayedTotal - displayedFailures} de ${displayedTotal} correctas`
+              : ""}
+            {target.last_checked_at ? (
+              <>
+                {" · última "}
+                <RelativeTime
+                  value={target.last_checked_at}
+                  className="text-emerald-200/80"
+                />
+              </>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
 
       {/* TAB 1: RESULTADOS */}
       {activeTab === "results" && (
         <div className="space-y-4 font-sans">
-          {/* 3 Real Result KPIs (24h) */}
+          {/* 3 Real KPIs aligned with the selected window */}
           <div className="grid grid-cols-3 gap-2.5 text-xs">
             <div className="rounded-xl border border-border-base/70 bg-bg-dark/70 px-3 py-2.5">
-              <div className="text-[11px] text-text-dim">Disp. 24 h</div>
+              <div className="text-[11px] text-text-dim">Disp. {windowLabel}</div>
               <div className="text-base font-bold font-mono text-text-main mt-0.5 tabular-nums">
-                {target.uptime_24h !== null && target.uptime_24h !== undefined
-                  ? `${target.uptime_24h}%`
-                  : "—"}
+                {displayedUptime !== null ? `${displayedUptime}%` : "—"}
               </div>
+              {displayedTotal > 0 && (
+                <div className="text-[10px] text-text-dim mt-0.5 truncate">
+                  sobre {displayedTotal}{" "}
+                  {displayedTotal === 1 ? "ejecución" : "ejecuciones"}
+                </div>
+              )}
             </div>
 
             <div className="rounded-xl border border-border-base/70 bg-bg-dark/70 px-3 py-2.5">
               <div className="text-[11px] text-text-dim">Latencia p95</div>
               <div
                 className={`text-base font-bold font-mono mt-0.5 tabular-nums ${getLatencyOwnColor(
-                  target.p95_latency_24h,
+                  displayedP95,
                   target.expected_response_time_ms,
                 )}`}
               >
-                {target.p95_latency_24h !== null &&
-                target.p95_latency_24h !== undefined
-                  ? `${Math.round(target.p95_latency_24h)} ms`
-                  : "—"}
+                {displayedP95 !== null ? `${displayedP95} ms` : "—"}
               </div>
+              {p95LimitPct !== null && (
+                <div className="text-[10px] text-text-dim mt-0.5 truncate font-mono">
+                  {p95LimitPct}% del límite
+                </div>
+              )}
             </div>
 
             <div className="rounded-xl border border-border-base/70 bg-bg-dark/70 px-3 py-2.5">
-              <div className="text-[11px] text-text-dim">Fallos 24 h</div>
+              <div className="text-[11px] text-text-dim">
+                Fallos {windowLabel}
+              </div>
               <div
                 className={`text-base font-bold font-mono mt-0.5 tabular-nums ${
-                  (target.failures_24h || 0) > 0
-                    ? "text-rose-400"
-                    : "text-text-main"
+                  displayedFailures > 0 ? "text-rose-400" : "text-text-main"
                 }`}
               >
-                {target.checks_24h ? (target.failures_24h ?? 0) : "—"}
+                {displayedTotal > 0 ? displayedFailures : "—"}
+              </div>
+              <div className="text-[10px] text-text-dim mt-0.5 truncate">
+                {displayedTotal > 0
+                  ? displayedFailures === 0
+                    ? "sin incidencias"
+                    : `de ${displayedTotal} checks`
+                  : "sin muestras"}
               </div>
             </div>
           </div>
 
-          {/* Latency Sparkline Chart with Limit Line */}
-          {results && results.length > 0 && (
-            <LatencyThresholdChart
-              results={results}
-              limitMs={target.expected_response_time_ms}
-            />
-          )}
+          {/* Interactive Latency Chart with Range Selector & Limit Line */}
+          <LatencyThresholdChart
+            results={safeResults}
+            limitMs={target.expected_response_time_ms}
+            range={range}
+            onRangeChange={setRange}
+            retentionDays={autoRefresh.subscription?.limits?.metrics_retention_days}
+          />
 
-          {/* Expandable Recent Verifications */}
+          {/* Smart Condensed Verifications Table */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-text-muted">
-                Verificaciones recientes
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-text-main">
+                Verificaciones
               </h3>
-              <span className="text-[11px] text-text-dim font-mono">
-                {results?.length || 0} registros · haz clic para inspeccionar
-              </span>
+
+              {/* Two-option filter: Todas · Solo fallos */}
+              <div className="inline-flex items-center rounded-lg border border-border-base/70 bg-bg-dark p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setResultFilter("all")}
+                  className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer !min-h-0 ${
+                    resultFilter === "all"
+                      ? "bg-bg-card text-text-main font-semibold"
+                      : "text-text-dim hover:text-text-main"
+                  }`}
+                >
+                  Todas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResultFilter("failures")}
+                  className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer !min-h-0 inline-flex items-center gap-1 ${
+                    resultFilter === "failures"
+                      ? "bg-bg-card text-text-main font-semibold"
+                      : "text-text-dim hover:text-text-main"
+                  }`}
+                >
+                  <span>Solo fallos</span>
+                  {nonPassCount > 0 && (
+                    <span className="font-mono text-[10px] text-rose-400">
+                      ({nonPassCount})
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
 
             {isLoadingResults ? (
               <div className="flex items-center justify-center py-10">
                 <Loader2 className="animate-spin text-accent-green" size={24} />
               </div>
-            ) : results && results.length > 0 ? (
+            ) : resultFilter === "failures" && filteredResults.length === 0 ? (
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] px-4 py-4 flex items-center justify-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                <span>Sin fallos en las últimas {windowLabel}</span>
+              </div>
+            ) : displayItems.length > 0 ? (
               <div className="bg-bg-dark/80 border border-border-base rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-border-base text-text-dim text-[11px] bg-bg-card/80">
                       <th className="py-2 px-2.5">Hora</th>
                       <th className="py-2 px-2">Estado</th>
-                      <th className="py-2 px-2">HTTP</th>
                       <th className="py-2 px-2">Latencia</th>
-                      <th
-                        className="py-2 px-2 text-center"
-                        title="JSON · Schema · Headers"
-                      >
-                        J · S · H
-                      </th>
-                      <th className="py-2 px-2 w-6" />
+                      {showContractCol && (
+                        <th className="py-2 px-2 text-center">Contrato</th>
+                      )}
+                      <th className="py-2 px-2 w-7" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-base/40 font-mono">
-                    {results.map((res) => {
-                      const isExpanded = expandedRowId === res.id;
-                      const isBad = res.status !== "pass";
-                      const statusTone =
-                        res.status === "pass"
-                          ? "text-emerald-400"
-                          : res.status === "slow" ||
-                              res.status === "rate_limited"
-                            ? "text-amber-400"
-                            : "text-rose-400";
-
-                      return (
-                        <Fragment key={res.id}>
+                    {displayItems.map((item) => {
+                      const colSpanTotal = showContractCol ? 5 : 4;
+                      if (item.kind === "day") {
+                        return (
                           <tr
-                            onClick={() =>
-                              setExpandedRowId(isExpanded ? null : res.id)
-                            }
-                            className={`cursor-pointer transition-colors ${
-                              isExpanded
-                                ? "bg-bg-card/80"
-                                : "hover:bg-bg-card-hover/70"
-                            }`}
+                            key={item.id}
+                            className="bg-bg-card/50 border-y border-border-base/50"
                           >
-                            <td className="py-2 px-2.5 text-text-muted text-[11px] whitespace-nowrap">
-                              {new Date(res.checked_at).toLocaleTimeString(
-                                "es-ES",
-                                {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  second: "2-digit",
-                                },
-                              )}
-                            </td>
                             <td
-                              className={`py-2 px-2 text-[11px] font-sans font-semibold ${statusTone}`}
+                              colSpan={colSpanTotal}
+                              className="py-1 px-2.5 text-[10px] font-sans font-semibold text-text-dim"
                             >
-                              {formatResultStatusEs(res.status)}
-                            </td>
-                            <td className="py-2 px-2 text-[11px] text-text-main tabular-nums">
-                              {res.http_status ?? "—"}
-                            </td>
-                            <td
-                              className={`py-2 px-2 text-[11px] tabular-nums ${getLatencyOwnColor(
-                                res.response_time_ms,
-                                target.expected_response_time_ms,
-                              )}`}
-                            >
-                              {res.response_time_ms !== null
-                                ? `${Math.round(res.response_time_ms)} ms`
-                                : "—"}
-                            </td>
-                            <td className="py-2 px-2">
-                              <div className="flex items-center justify-center gap-1.5">
-                                {[
-                                  { val: res.json_valid, label: "JSON" },
-                                  { val: res.schema_valid, label: "Schema" },
-                                  { val: res.headers_valid, label: "Headers" },
-                                ].map((chk) =>
-                                  chk.val === true ? (
-                                    <CheckCircle2
-                                      key={chk.label}
-                                      size={12}
-                                      className={healthPalette.success.text}
-                                      aria-label={`${chk.label} correcto`}
-                                    />
-                                  ) : chk.val === false ? (
-                                    <XCircle
-                                      key={chk.label}
-                                      size={12}
-                                      className={healthPalette.danger.text}
-                                      aria-label={`${chk.label} fallido`}
-                                    />
-                                  ) : (
-                                    <span
-                                      key={chk.label}
-                                      className="text-text-dim text-[10px]"
-                                      title={`${chk.label}: no aplica`}
-                                    >
-                                      ·
-                                    </span>
-                                  ),
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2 px-2 text-text-dim">
-                              {isExpanded ? (
-                                <ChevronDown size={13} />
-                              ) : (
-                                <ChevronRight
-                                  size={13}
-                                  className={isBad ? "text-text-muted" : "opacity-50"}
-                                />
-                              )}
+                              {item.label}
                             </td>
                           </tr>
+                        );
+                      }
 
-                          {isExpanded && (
-                            <tr className="bg-bg-card/60">
-                              <td colSpan={6} className="p-3 space-y-2.5 font-sans">
-                                {res.error_message && (
-                                  <div className="text-xs text-rose-300 font-mono">
-                                    Error: {res.error_message}
-                                  </div>
-                                )}
-
-                                {res.http_status != null &&
-                                  res.http_status !== target.expected_status && (
-                                    <div className="text-xs text-rose-300 font-mono">
-                                      HTTP {res.http_status} ≠ esperado{" "}
-                                      {target.expected_status}
-                                    </div>
+                      if (item.kind === "pass_streak") {
+                        const open = Boolean(expandedStreakIds[item.id]);
+                        return (
+                          <Fragment key={item.id}>
+                            <tr
+                              onClick={() =>
+                                setExpandedStreakIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: !open,
+                                }))
+                              }
+                              title="Haz clic para ver las ejecuciones individuales de esta racha"
+                              className="cursor-pointer bg-emerald-500/[0.04] hover:bg-emerald-500/[0.08] transition-colors"
+                            >
+                              <td
+                                colSpan={colSpanTotal - 1}
+                                className="py-2 px-2.5 text-[11px] font-sans text-text-muted"
+                              >
+                                <span className="inline-flex items-center gap-1.5 flex-wrap">
+                                  <CheckCircle2
+                                    size={13}
+                                    className="text-emerald-400 shrink-0"
+                                  />
+                                  <span className="font-semibold text-emerald-300">
+                                    {item.results.length} correctas
+                                  </span>
+                                  <span className="text-text-dim">·</span>
+                                  <span className="font-mono text-text-dim">
+                                    {item.fromTime} – {item.toTime}
+                                  </span>
+                                  {item.p95Ms !== null && (
+                                    <>
+                                      <span className="text-text-dim">·</span>
+                                      <span className="font-mono text-text-muted">
+                                        p95 {item.p95Ms} ms
+                                      </span>
+                                    </>
                                   )}
-
-                                {!!res.schema_failures?.length && (
-                                  <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 space-y-1 text-[11px]">
-                                    <div className="font-semibold text-rose-300">
-                                      Contrato Schema roto:
-                                    </div>
-                                    {res.schema_failures.map((f) => (
-                                      <div
-                                        key={f.field}
-                                        className="font-mono text-text-main"
-                                      >
-                                        <span className="text-rose-300">
-                                          &quot;{f.field}&quot;
-                                        </span>{" "}
-                                        esperado{" "}
-                                        <span className="text-emerald-300">
-                                          {f.expected}
-                                        </span>
-                                        , recibido{" "}
-                                        <span className="text-amber-300">
-                                          {f.received}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
+                                </span>
+                              </td>
+                              <td className="py-2 px-2 text-text-dim text-right">
+                                {open ? (
+                                  <ChevronDown size={13} className="inline" />
+                                ) : (
+                                  <ChevronRight size={13} className="inline" />
                                 )}
-
-                                {res.response_preview && (
-                                  <div className="space-y-1">
-                                    <div className="text-[11px] font-medium text-text-muted">
-                                      Respuesta (enmascarada, máx. 2 KB)
-                                    </div>
-                                    <pre className="max-h-44 overflow-auto rounded-lg border border-border-base/70 bg-bg-dark p-2.5 text-[11px] font-mono text-text-muted whitespace-pre-wrap break-all">
-                                      {res.response_preview}
-                                    </pre>
-                                  </div>
-                                )}
-
-                                {res.response_headers &&
-                                  Object.keys(res.response_headers).length >
-                                    0 && (
-                                    <details className="text-[11px]">
-                                      <summary className="cursor-pointer text-text-muted hover:text-text-main select-none">
-                                        Headers de respuesta (
-                                        {Object.keys(res.response_headers).length}
-                                        )
-                                      </summary>
-                                      <div className="mt-1.5 max-h-32 overflow-auto rounded-lg border border-border-base/60 bg-bg-dark p-2 font-mono text-[10px] space-y-0.5 text-text-dim">
-                                        {Object.entries(
-                                          res.response_headers,
-                                        ).map(([k, v]) => (
-                                          <div key={k} className="truncate">
-                                            <span className="text-text-muted">
-                                              {k}:
-                                            </span>{" "}
-                                            {v}
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </details>
-                                  )}
-
-                                {!res.error_message &&
-                                  !res.schema_failures?.length &&
-                                  !res.response_preview &&
-                                  res.status === "pass" && (
-                                    <div className="text-[11px] text-emerald-400">
-                                      Verificación correcta: código HTTP,
-                                      latencia y contrato cumplidos.
-                                    </div>
-                                  )}
                               </td>
                             </tr>
-                          )}
-                        </Fragment>
-                      );
+                            {open && item.results.map(renderSingleResultRow)}
+                          </Fragment>
+                        );
+                      }
+
+                      return renderSingleResultRow(item.result);
                     })}
                   </tbody>
                 </table>
+
+                {(hiddenCount > 0 || showAllRuns) && (
+                  <div className="border-t border-border-base/60 bg-bg-card/50 px-3 py-2 flex items-center justify-between text-[11px]">
+                    <span className="text-text-dim font-mono">
+                      {showAllRuns
+                        ? `Mostrando todas (${filteredResults.length})`
+                        : `${filteredResults.length} ejecuciones en ${windowLabel}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRuns((prev) => !prev)}
+                      className="text-accent-green hover:underline font-semibold cursor-pointer !min-h-0"
+                    >
+                      {showAllRuns
+                        ? "Mostrar resumen"
+                        : `Ver todas (${filteredResults.length}) →`}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="bg-bg-dark/50 border border-border-base rounded-xl p-6 text-center">
                 <p className="text-text-dim text-xs">
-                  Sin ejecuciones registradas todavía.
+                  Sin ejecuciones registradas en las últimas {windowLabel}.
                 </p>
               </div>
             )}
           </div>
-
-          {/* Alert Destinations & Consecutive Failures Callout */}
-          {destinations.length === 0 ? (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-amber-200 min-w-0">
-                <Bell size={14} className="shrink-0 text-amber-400" />
-                <span className="truncate">
-                  Nadie será notificado si este endpoint falla
-                </span>
-              </div>
-              <Link
-                to="/notifications"
-                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-semibold whitespace-nowrap shrink-0"
-              >
-                <span>Agregar destino</span>
-                <ArrowUpRight size={12} />
-              </Link>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border-base/70 bg-bg-dark/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-text-muted min-w-0">
-                <Bell size={13} className="shrink-0 text-accent-green" />
-                <span className="truncate">
-                  Alertar tras{" "}
-                  <strong className="text-text-main">
-                    {alertAfter} {alertAfter === 1 ? "fallo" : "fallos"}{" "}
-                    {alertAfter === 1 ? "seguido" : "seguidos"}
-                  </strong>{" "}
-                  a{" "}
-                  {destinations.map((d) => d.name).join(", ")}
-                </span>
-              </div>
-              <Link
-                to="/notifications"
-                className="text-[11px] text-text-dim hover:text-accent-green shrink-0"
-              >
-                Canales →
-              </Link>
-            </div>
-          )}
         </div>
       )}
 
@@ -842,7 +1533,7 @@ export default function APICheckDetailDrawer({
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-text-main flex items-center gap-1.5">
                 <Code2 size={14} className="text-accent-green" />
-                <span>Contrato JSON (Schema)</span>
+                <span>Contrato JSON</span>
               </h4>
               {schemaEntries.length > 0 && (
                 <span className="text-[11px] font-mono text-text-dim">
@@ -852,24 +1543,43 @@ export default function APICheckDetailDrawer({
               )}
             </div>
 
-            {schemaEntries.length > 0 ? (
+            {target.method === "HEAD" ? (
+              <p className="text-xs text-text-dim">
+                No aplica para solicitudes{" "}
+                <code className="font-mono text-text-muted">HEAD</code> (no
+                devuelven cuerpo).
+              </p>
+            ) : schemaEntries.length > 0 ? (
               <div className="divide-y divide-border-base/50 rounded-lg border border-border-base/70 bg-bg-card/60">
                 {schemaEntries.map(([field, expectedType]) => {
                   const failure = latestFailureMap.get(field);
-                  const checked = target.last_schema_valid !== null && target.last_schema_valid !== undefined;
+                  const checked =
+                    target.last_schema_valid !== null &&
+                    target.last_schema_valid !== undefined;
+                  const parsedType = formatContractTypeSpec(expectedType);
                   return (
                     <div
                       key={field}
                       className="flex items-center justify-between gap-2 px-3 py-2 text-xs font-mono"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <span className="text-text-main font-semibold truncate">
                           {field}
                         </span>
                         <span className="text-text-dim">·</span>
                         <span className="text-text-muted">
-                          {String(expectedType)}
+                          {parsedType.typeLabel}
                         </span>
+                        {parsedType.optional && (
+                          <span className="px-1.5 py-0.5 rounded bg-white/5 text-[10px] text-text-dim font-sans">
+                            opcional
+                          </span>
+                        )}
+                        {parsedType.nullable && (
+                          <span className="px-1.5 py-0.5 rounded bg-white/5 text-[10px] text-text-dim font-sans">
+                            puede ser null
+                          </span>
+                        )}
                       </div>
                       <div className="shrink-0">
                         {failure ? (
@@ -908,13 +1618,13 @@ export default function APICheckDetailDrawer({
           {/* Static evaluation thresholds */}
           <div className="bg-bg-dark/80 border border-border-base rounded-xl p-3.5 space-y-2 text-xs">
             <div className="flex justify-between border-b border-border-base/40 pb-1.5">
-              <span className="text-text-dim">Código HTTP esperado</span>
+              <span className="text-text-dim">Éxito si responde</span>
               <span className="font-mono font-semibold text-text-main">
-                {target.expected_status}
+                HTTP {target.expected_status}
               </span>
             </div>
             <div className="flex justify-between border-b border-border-base/40 pb-1.5">
-              <span className="text-text-dim">Límite de latencia</span>
+              <span className="text-text-dim">Lento si supera</span>
               <span className="font-mono font-semibold text-text-main">
                 {target.expected_response_time_ms} ms
               </span>

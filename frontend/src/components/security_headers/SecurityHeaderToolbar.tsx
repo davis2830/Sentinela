@@ -184,7 +184,7 @@ export default function SecurityHeaderToolbar({
 
       <div className="space-y-1">
         <label className="block text-[11px] font-medium text-text-muted">
-          Blindaje faltante
+          Cabeceras faltantes
         </label>
         <select
           value={protectionFilter}
@@ -193,7 +193,7 @@ export default function SecurityHeaderToolbar({
               e.target.value as SecurityHeaderProtectionFilter,
             )
           }
-          aria-label="Filtrar por protección faltante"
+          aria-label="Filtrar por cabeceras faltantes"
           className="w-full bg-bg-dark border border-border-base rounded-lg px-2.5 py-1.5 text-xs text-text-main focus:border-accent-green focus:outline-none cursor-pointer"
         >
           <option value="all">Cualquiera</option>

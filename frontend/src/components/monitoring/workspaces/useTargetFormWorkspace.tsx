@@ -31,6 +31,7 @@ export function useTargetFormWorkspace({
   const [navigationParams] = useSearchParams();
   const initialProbe =
     target?.agent_probe || navigationParams.get("agent") || "";
+  const initialRunner = navigationParams.get("runner");
   const [activeTab, setActiveTab] = useState<"general" | "http" | "diagnostic">(
     "general",
   );
@@ -57,7 +58,8 @@ export function useTargetFormWorkspace({
 
   const [ownerTeam, setOwnerTeam] = useState<string>(target?.owner_team || "");
   const [runnerType, setRunnerType] = useState<"cloud" | "agent">(
-    target?.runner_type || (initialProbe ? "agent" : "cloud"),
+    target?.runner_type ||
+      (initialProbe || initialRunner === "agent" ? "agent" : "cloud"),
   );
   const [agentProbeId, setAgentProbeId] = useState<string>(initialProbe);
 

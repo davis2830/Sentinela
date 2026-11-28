@@ -76,8 +76,8 @@ export default function AuditLogsPage() {
     <div className="space-y-6 animate-in fade-in duration-300 font-sans">
       {/* 1. TOP HEADER (Standard NOC Header) */}
       <NOCPageHeader queryKeys={["audit-logs"]}
-        title="Logs de Auditoría"
-        badgeText="SECURITY AUDIT"
+        title="Registros de auditoría"
+        badgeText="AUDITORÍA DE SEGURIDAD"
         description="Registro de auditoría para trazabilidad de eventos, cambios de configuración y accesos al sistema."
         icon={<ShieldAlert size={26} />}
 

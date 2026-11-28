@@ -9,12 +9,14 @@ export default function Senti9Quota({
   quota: QuotaMetric;
   onUpgrade?: () => void;
 }) {
-  const planExcludesGuardians = !quota.is_unlimited && quota.limit === 0;
+  if (quota.is_unlimited) {
+    return null;
+  }
+
+  const planExcludesGuardians = quota.limit === 0;
   const nearOrAtLimit =
     planExcludesGuardians ||
-    (!quota.is_unlimited &&
-      quota.limit > 0 &&
-      quota.current / quota.limit >= 0.8);
+    (quota.limit > 0 && quota.current / quota.limit >= 0.8);
 
   return (
     <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border-base bg-bg-dark/80 text-xs text-text-muted select-none">
@@ -24,14 +26,7 @@ export default function Senti9Quota({
         aria-hidden="true"
       />
       <span>
-        {quota.is_unlimited ? (
-          <>
-            <strong className="font-mono font-semibold text-text-main">
-              {quota.current}
-            </strong>{" "}
-            {quota.current === 1 ? "guardián" : "guardianes"} (sin límite)
-          </>
-        ) : planExcludesGuardians ? (
+        {planExcludesGuardians ? (
           <>
             <strong className="font-mono font-semibold text-amber-300">
               No incluido
@@ -43,7 +38,7 @@ export default function Senti9Quota({
             <strong className="font-mono font-semibold text-text-main">
               {quota.current} de {quota.limit}
             </strong>{" "}
-            guardianes del plan
+            {quota.limit === 1 ? "guardián" : "guardianes"}
           </>
         )}
       </span>

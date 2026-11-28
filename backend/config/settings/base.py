@@ -262,9 +262,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "domain.scan_all",
         "schedule": 43200.0,
     },
-    "run-security-headers-checks-every-1h": {
+    "run-security-headers-checks-every-6h": {
         "task": "security_headers.scan_all",
-        "schedule": 3600.0,
+        "schedule": 21600.0,
     },
     "check-expired-trials-every-15m": {
         "task": "organizations.check_expired_trials",

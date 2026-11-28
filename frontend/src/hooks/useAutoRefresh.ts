@@ -15,7 +15,10 @@ interface Schedule {
   nextAt: number;
   interval: number;
   requestedEnabled: boolean;
+  lastUpdatedAt?: number;
 }
+
+const REFRESH_SYNC_EVENT = "sentinel:refresh-sync";
 
 // Tab-local, scoped to user, tenant and workspace. No telemetry or credentials.
 function loadSchedule(
@@ -37,22 +40,34 @@ function loadSchedule(
         ...saved,
         nextAt: saved.nextAt - saved.interval + interval,
         interval,
+        lastUpdatedAt:
+          typeof saved.lastUpdatedAt === "number" &&
+          Number.isFinite(saved.lastUpdatedAt)
+            ? saved.lastUpdatedAt
+            : Date.now(),
       };
     }
   } catch {
     /* Storage may be unavailable; the mounted workspace still works. */
   }
+  const now = Date.now();
   return {
-    nextAt: Date.now() + interval,
+    nextAt: now + interval,
     interval,
     requestedEnabled: initialEnabled,
+    lastUpdatedAt: now,
   };
 }
-function saveSchedule(key: string, schedule: Schedule) {
+function saveSchedule(key: string, schedule: Schedule, broadcast = false) {
   try {
     sessionStorage.setItem(key, JSON.stringify(schedule));
   } catch {
     /* In-memory fallback. */
+  }
+  if (broadcast && typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(REFRESH_SYNC_EVENT, { detail: { key } }),
+    );
   }
 }
 function nextSlot(nextAt: number, interval: number, now: number) {
@@ -105,12 +120,27 @@ export function useAutoRefresh({
       const previous = schedule.current.requestedEnabled;
       schedule.current.requestedEnabled =
         typeof value === "function" ? value(previous) : value;
-      saveSchedule(scope, schedule.current);
+      saveSchedule(scope, schedule.current, true);
       render((count) => count + 1);
     },
     [scope],
   );
   const toggle = useCallback(() => setEnabled((value) => !value), [setEnabled]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ key?: string }>).detail;
+      if (detail?.key && detail.key !== scope) return;
+      schedule.current = {
+        key: scope,
+        ...loadSchedule(scope, interval, initialEnabled),
+      };
+      render((count) => count + 1);
+    };
+    window.addEventListener(REFRESH_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(REFRESH_SYNC_EVENT, onSync);
+  }, [scope, interval, initialEnabled]);
 
   useEffect(() => {
     saveSchedule(scope, schedule.current);
@@ -125,7 +155,8 @@ export function useAutoRefresh({
           interval,
           timestamp,
         );
-        saveSchedule(scope, schedule.current);
+        schedule.current.lastUpdatedAt = timestamp;
+        saveSchedule(scope, schedule.current, true);
         // Only the active queries that opted into this workspace's live clock.
         void client.refetchQueries({
           type: "active",
@@ -156,11 +187,17 @@ export function useAutoRefresh({
     [],
   );
 
+  const lastUpdatedSecondsAgo = Math.max(
+    0,
+    Math.floor((now - (schedule.current.lastUpdatedAt ?? now)) / 1000),
+  );
+
   return {
     enabled,
     setEnabled,
     toggle,
     countdown,
+    lastUpdatedSecondsAgo,
     refetchInterval,
     intervalSeconds,
   };

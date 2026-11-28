@@ -1,157 +1,414 @@
-import React, { useId, useMemo, useState } from 'react';
-import { ResponsiveContainer, ComposedChart, Area, Line, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
-import { Activity, TrendingUp } from 'lucide-react';
-import { uptimeTone } from '../../utils/endpointPresentation';
-import CheckOutcomes, { type CheckOutcomeCounts } from './CheckOutcomes';
+import React, { useId, useMemo, useState } from "react";
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { Activity, ChevronDown, ChevronRight, TrendingUp } from "lucide-react";
+import { uptimeTone } from "../../utils/endpointPresentation";
+import CheckOutcomes, { type CheckOutcomeCounts } from "./CheckOutcomes";
+import type { PerformanceScope } from "./NOCExecutiveKpis";
 
 export interface TelemetryPoint {
   timestamp?: number;
   time: string;
   uptime: number | null;
   latency: number | null;
+  p95_latency?: number | null;
   checks?: number | null;
-  operational_checks?:number; degraded_checks?:number; failed_checks?:number;
+  operational_checks?: number;
+  degraded_checks?: number;
+  failed_checks?: number;
   requests?: number;
   checks_per_minute?: number | null;
 }
+
 interface Props {
-  timeRange: '1h' | '6h' | '24h' | '7d';
+  timeRange: "1h" | "6h" | "24h" | "7d";
+  scope: PerformanceScope;
   checksPerMinute?: number | null;
   historicalData?: TelemetryPoint[];
   isLoading?: boolean;
   isError?: boolean;
   outcomes?: CheckOutcomeCounts;
 }
-const finite = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
-const number = (value: number) => value.toLocaleString('es', { maximumFractionDigits: value > 0 && value < 0.01 ? 6 : 2 });
-const colors = { uptime: '#4ade80', latency: '#cbd5e1', volume: '#94a3b8', grid: 'rgb(var(--sentinel-border-base))', text: '#e2e8f0' };
 
-function NOCPerformanceSection({ timeRange, checksPerMinute, historicalData, isLoading, isError, outcomes }: Props) {
-  const id = useId().replace(/:/g, '');
-  const [activeTrack, setActiveTrack] = useState<'latency' | 'uptime' | 'volume' | null>(null);
-  const trackEvents = (track: NonNullable<typeof activeTrack>) => ({
-    onPointerEnter: () => setActiveTrack(track),
-    onPointerLeave: () => setActiveTrack(previous => previous === track ? null : previous),
-    onFocusCapture: () => setActiveTrack(track),
-    onBlurCapture: (event: React.FocusEvent<HTMLDivElement>) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-        setActiveTrack(previous => previous === track ? null : previous);
-      }
-    },
+const finite = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+const number = (value: number) =>
+  value.toLocaleString("es", {
+    maximumFractionDigits: value > 0 && value < 0.01 ? 6 : 1,
   });
-  const points = useMemo(() => (historicalData || []).map((point, index) => {
-    const checks = finite(point.checks) ?? finite(point.requests);
-    const timestamp = finite(point.timestamp);
-    const date = timestamp == null ? null : new Date(timestamp);
-    const validDate = date && Number.isFinite(date.getTime());
-    return {
-      ...point,
-      checks,
-      sampleAt: timestamp ?? index,
-      // Explicitly empty buckets must not carry fabricated or previous readings.
-      uptime: checks === 0 ? null : finite(point.uptime),
-      latency: checks === 0 ? null : finite(point.latency),
-      checks_per_minute: finite(point.checks_per_minute),
-      label: validDate ? date.toLocaleString('es', timeRange === '7d'
-        ? { day: '2-digit', month: '2-digit', hour: '2-digit' }
-        : { hour: '2-digit', minute: '2-digit' }) : point.time,
-      fullDate: validDate ? date.toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : point.time,
-    };
-  }), [historicalData, timeRange]);
-  const hasData = points.some(point => (point.checks ?? 0) > 0 || point.uptime != null || point.latency != null);
-  const hasRate = points.some(point => point.checks_per_minute != null);
+
+const colors = {
+  latency: "#34d399",
+  volume: "#94a3b8",
+  grid: "rgb(var(--sentinel-border-base))",
+  text: "#94a3b8",
+};
+
+function NOCPerformanceSection({
+  timeRange,
+  scope,
+  checksPerMinute,
+  historicalData,
+  isLoading,
+  isError,
+  outcomes,
+}: Props) {
+  const id = useId().replace(/:/g, "");
+  const [userExpandedTelemetry, setUserExpandedTelemetry] = useState<
+    boolean | null
+  >(null);
+
+  const points = useMemo(
+    () =>
+      (historicalData || []).map((point, index) => {
+        const checks = finite(point.checks) ?? finite(point.requests);
+        const timestamp = finite(point.timestamp);
+        const date = timestamp == null ? null : new Date(timestamp);
+        const validDate = date && Number.isFinite(date.getTime());
+        const p95 =
+          checks === 0
+            ? null
+            : finite(point.p95_latency) ?? finite(point.latency);
+        return {
+          ...point,
+          checks,
+          sampleAt: timestamp ?? index,
+          uptime: checks === 0 ? null : finite(point.uptime),
+          latency: p95,
+          checks_per_minute: finite(point.checks_per_minute),
+          fullDate: validDate
+            ? date.toLocaleString("es", {
+                day: "2-digit",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : point.time,
+        };
+      }),
+    [historicalData],
+  );
+
+  const populatedCount = points.filter(
+    (point) =>
+      (point.checks ?? 0) > 0 || point.uptime != null || point.latency != null,
+  ).length;
+  const hasGaps = points.length > 1 && populatedCount < points.length;
+  const telemetryOpen =
+    userExpandedTelemetry !== null ? userExpandedTelemetry : hasGaps;
+
+  const hasData = populatedCount > 0;
+  const hasRate = points.some((point) => point.checks_per_minute != null);
   const rate = finite(checksPerMinute);
-  const maxLatency = Math.max(0, ...points.map(point => point.latency ?? 0));
-  const latencyCeiling = Math.max(100, Math.ceil(maxLatency * 1.15 / 100) * 100);
-  const samples = points.map(point => point.sampleAt);
+  const maxLatency = Math.max(0, ...points.map((point) => point.latency ?? 0));
+  const latencyCeiling = Math.max(
+    100,
+    Math.ceil((maxLatency * 1.15) / 100) * 100,
+  );
+  const samples = points.map((point) => point.sampleAt);
   const first = samples.length ? Math.min(...samples) : 0;
   const last = samples.length ? Math.max(...samples) : 0;
-  const hasTimestamps = points.some(point => point.timestamp != null);
+  const hasTimestamps = points.some((point) => point.timestamp != null);
   const padding = hasTimestamps ? 60000 : 1;
-  const timeDomain: [number, number] = first === last ? [first - padding, last + padding] : [first, last];
+  const timeDomain: [number, number] =
+    first === last ? [first - padding, last + padding] : [first, last];
+
   const timeAxis = {
-    dataKey: 'sampleAt', type: 'number' as const, scale: 'time' as const, domain: timeDomain,
-    ticks: first === last ? [first] : hasTimestamps
-      ? Array.from({length:5},(_,index)=>timeDomain[0]+(timeDomain[1]-timeDomain[0])*index/4)
-      : undefined,
-    padding: {left:12,right:12},
-    tickFormatter: (sample:number) => {
-      if (!hasTimestamps) return points.find(point=>point.sampleAt===sample)?.time||'';
-      return new Date(sample).toLocaleString('es', timeRange==='7d'
-        ? {day:'2-digit',month:'2-digit',hour:'2-digit'} : {hour:'2-digit',minute:'2-digit'});
+    dataKey: "sampleAt",
+    type: "number" as const,
+    scale: "time" as const,
+    domain: timeDomain,
+    ticks:
+      first === last
+        ? [first]
+        : hasTimestamps
+          ? Array.from(
+              { length: 5 },
+              (_, index) =>
+                timeDomain[0] + ((timeDomain[1] - timeDomain[0]) * index) / 4,
+            )
+          : undefined,
+    padding: { left: 10, right: 10 },
+    tickFormatter: (sample: number) => {
+      if (!hasTimestamps)
+        return points.find((point) => point.sampleAt === sample)?.time || "";
+      return new Date(sample).toLocaleString(
+        "es",
+        timeRange === "7d"
+          ? { day: "2-digit", month: "2-digit", hour: "2-digit" }
+          : { hour: "2-digit", minute: "2-digit" },
+      );
     },
   };
-  const tooltip = ({ active, payload }: { active?: boolean; payload?: readonly { payload?: unknown }[] }) => {
-    if (!active || !payload?.length) return null;
-    const point = payload[0].payload as typeof points[number];
-    if (!point) return null;
-    return <div className="rounded-xl border border-border-accent bg-bg-dark p-3 text-xs shadow-xl" data-testid="performance-tooltip">
-      <p className="mb-2 font-semibold text-text-main">{point.fullDate}</p>
-      <dl className="space-y-1 tabular-nums">
-        <div className="flex gap-4 justify-between"><dt className="text-text-muted">Disponibilidad</dt><dd className="ui-tone" data-tone={uptimeTone(point.uptime)}>{point.uptime == null ? 'Sin medición' : number(point.uptime) + '%'}</dd></div>
-        <div className="flex gap-4 justify-between"><dt className="text-text-muted">Latencia</dt><dd className="ui-tone" data-tone="muted">{point.latency == null ? 'Sin medición' : number(point.latency) + ' ms'}</dd></div>
-        <div className="flex gap-4 justify-between"><dt className="text-text-muted">Comprobaciones</dt><dd>{point.checks == null ? 'No disponible' : number(point.checks)}</dd></div>
-        {point.operational_checks!=null&&point.degraded_checks!=null&&point.failed_checks!=null&&<div className="flex flex-wrap gap-2"><span className="ui-tone" data-tone="success">{point.operational_checks} operacionales</span><span className="ui-tone" data-tone="warning">{point.degraded_checks} degradadas</span><span className="ui-tone" data-tone="danger">{point.failed_checks} fallidas</span></div>}
-        <div className="flex gap-4 justify-between"><dt className="text-text-muted">Ritmo del intervalo</dt><dd className="text-text-muted">{point.checks_per_minute == null ? 'No disponible' : number(point.checks_per_minute) + '/min'}</dd></div>
-      </dl>
-    </div>;
-  };
-  const axis = { stroke: colors.text, fontSize: 12, tickLine: false, axisLine: false };
-  const margin = { top: 8, right: 12, left: 0, bottom: 8 };
-  return <section className="min-w-0 bg-bg-card border border-border-base rounded-2xl p-4 h-full" data-testid="dashboard-performance" aria-label="Rendimiento global">
-    <header className="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <h3 className="flex items-center gap-2 text-base font-bold text-text-main"><TrendingUp size={18} className="text-accent-green"/>Histórico de comprobaciones</h3>
-      <span className="rounded-full border border-border-base bg-bg-dark px-2.5 py-1 text-xs text-text-muted">Solo Monitoring · {timeRange}</span>
-    </header>
-    {isLoading ? <div role="status" className="h-72 space-y-4 animate-pulse rounded-xl bg-bg-dark/40 p-4"><p className="text-sm text-text-muted">Cargando mediciones…</p><div className="h-28 bg-border-base/40 rounded-lg"/><div className="h-12 bg-border-base/25 rounded-lg"/></div>
-    : isError || !hasData ? <div role="status" className="h-72 flex flex-col items-center justify-center gap-3 text-center px-6">
-      <Activity className="text-text-dim" size={28}/>
-      <p className="text-sm font-semibold">{isError ? 'Telemetría no disponible' : 'Sin mediciones en este período'}</p>
-      <p className="max-w-sm text-xs text-text-muted">{isError ? 'No pudimos consultar las mediciones. Actualiza los datos para intentarlo de nuevo.' : 'Las gráficas aparecerán cuando se registren comprobaciones. Los intervalos vacíos no se consideran saludables.'}</p>
-    </div> : <>
-      <CheckOutcomes counts={outcomes} period={timeRange}/>
-      <div className="flex flex-wrap justify-between gap-2 text-xs mb-1"><span className="font-semibold text-text-main">Latencia media · ms</span><span className="text-text-muted">Intentos con tiempo registrado</span></div>
-      <div className="h-24 w-full" role="img" aria-label="Latencia histórica en milisegundos" {...trackEvents('latency')}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} syncId={id} margin={margin}>
-            <defs><linearGradient id={id + '-latency'} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.latency} stopOpacity={0.2}/><stop offset="100%" stopColor={colors.latency} stopOpacity={0}/></linearGradient></defs>
-            <CartesianGrid vertical={false} stroke={colors.grid} strokeDasharray="3 5" opacity={0.65}/>
-            <XAxis {...timeAxis} hide/>
-            <YAxis {...axis} width={52} domain={[0, latencyCeiling]} tickCount={4} tickFormatter={number}/>
-            <Tooltip content={props=>activeTrack==='latency'?tooltip(props):null} cursor={{stroke: colors.text, strokeDasharray:'3 3'}}/>
 
-            <Area type="linear" dataKey="latency" stroke={colors.latency} strokeWidth={2} fill={'url(#' + id + '-latency)'} dot={{r:2,fill:colors.latency,strokeWidth:0}} activeDot={{r:4}} connectNulls={false} isAnimationActive={false}/>
-          </ComposedChart>
-        </ResponsiveContainer>
+  const scopeLabel =
+    scope === "all"
+      ? "Uptime + API"
+      : scope === "monitoring"
+        ? "Uptime"
+        : "Endpoints API";
+
+  const tooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: readonly { payload?: unknown }[];
+  }) => {
+    if (!active || !payload?.length) return null;
+    const point = payload[0].payload as (typeof points)[number];
+    if (!point) return null;
+    return (
+      <div
+        className="rounded-xl border border-border-accent bg-bg-dark p-3 text-xs shadow-xl"
+        data-testid="performance-tooltip"
+      >
+        <p className="mb-1.5 font-semibold text-text-main">{point.fullDate}</p>
+        <dl className="space-y-1 tabular-nums">
+          <div className="flex gap-4 justify-between">
+            <dt className="text-text-muted">Latencia p95</dt>
+            <dd className="text-text-main font-medium">
+              {point.latency == null ? "Sin medición" : `${number(point.latency)} ms`}
+            </dd>
+          </div>
+          <div className="flex gap-4 justify-between">
+            <dt className="text-text-muted">Disponibilidad</dt>
+            <dd className="ui-tone" data-tone={uptimeTone(point.uptime)}>
+              {point.uptime == null ? "Sin medición" : `${number(point.uptime)}%`}
+            </dd>
+          </div>
+          {point.operational_checks != null &&
+            point.degraded_checks != null &&
+            point.failed_checks != null && (
+              <div className="flex flex-wrap gap-2 pt-0.5 text-[11px]">
+                <span className="text-emerald-400">
+                  {point.operational_checks} saludables
+                </span>
+                <span className="text-amber-400">
+                  {point.degraded_checks} degradadas
+                </span>
+                <span className="text-rose-400">
+                  {point.failed_checks} fallidas
+                </span>
+              </div>
+            )}
+          <div className="flex gap-4 justify-between text-[11px] pt-0.5 border-t border-border-base/50">
+            <dt className="text-text-dim">Ritmo</dt>
+            <dd className="text-text-muted">
+              {point.checks_per_minute == null
+                ? "—"
+                : `${number(point.checks_per_minute)}/min`}
+            </dd>
+          </div>
+        </dl>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-xs mt-2 mb-1"><span className="font-semibold text-text-main">Disponibilidad · %</span><span className="text-text-muted">Referencia visual: 99,9% / 99%</span></div>
-      <div className={hasRate ? 'h-16 w-full' : 'h-[88px] w-full'} role="img" aria-label="Disponibilidad histórica de cero a cien por ciento" {...trackEvents('uptime')}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} syncId={id} margin={margin}>
-            <CartesianGrid vertical={false} stroke={colors.grid} strokeDasharray="3 5" opacity={0.65}/>
-            <defs><linearGradient id={id+'-availability'} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={margin.top} y2={64-margin.bottom}><stop offset="0%" stopColor="#4ade80"/><stop offset="0.1%" stopColor="#4ade80"/><stop offset="0.1%" stopColor="#fbbf24"/><stop offset="1%" stopColor="#fbbf24"/><stop offset="1%" stopColor="#ff7384"/><stop offset="100%" stopColor="#ff7384"/></linearGradient></defs>
-            <XAxis {...axis} {...timeAxis} hide={hasRate} minTickGap={36} interval="preserveStartEnd" height={24}/>
-            <YAxis {...axis} width={52} domain={[0,100]} ticks={[0,100]} interval={0} tickFormatter={value=>number(value)+'%'}/>
-            <Tooltip content={props=>activeTrack==='uptime'?tooltip(props):null}/>
-            <ReferenceLine y={99.9} stroke="#fbbf24" strokeDasharray="4 4" opacity={0.5}/><ReferenceLine y={99} stroke="#ff7384" strokeDasharray="4 4" opacity={0.5}/>
-            <Line type="stepAfter" dataKey="uptime" stroke={`url(#${id}-availability)`} strokeWidth={2} dot={(props: {cx?:number;cy?:number;index?:number;payload?:{uptime?:number|null}})=>{const value=props.payload?.uptime;if(value==null)return <g key={props.index}/>;const tone=uptimeTone(value);return <circle key={props.index} className="recharts-line-dot" cx={props.cx} cy={props.cy} r={2} fill={tone==='success'?'#4ade80':tone==='warning'?'#fbbf24':tone==='danger'?'#ff7384':'#94a3b8'}/>;}} connectNulls={false} isAnimationActive={false}/>
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="flex flex-wrap justify-between gap-2 text-xs mt-2 mb-1"><span className="font-semibold text-text-muted">Comprobaciones / min</span><span className="text-text-muted">{rate == null ? 'Promedio no disponible' : number(rate) + '/min · promedio del período'}</span></div>
-      {hasRate ? <div className="h-20 w-full" role="img" aria-label="Comprobaciones por minuto y eje de tiempo" {...trackEvents('volume')}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} syncId={id} margin={margin}>
-            <CartesianGrid vertical={false} stroke={colors.grid} strokeDasharray="3 5" opacity={0.65}/>
-            <XAxis {...axis} {...timeAxis} minTickGap={36} interval="preserveStartEnd" height={24}/>
-            <YAxis {...axis} width={52} tickCount={2} domain={[0,'auto']} tickFormatter={number}/>
-            <Tooltip content={props=>activeTrack==='volume'?tooltip(props):null} cursor={{fill:'#94a3b815'}}/>
-            <Bar dataKey="checks_per_minute" fill={colors.volume} radius={[3,3,0,0]} maxBarSize={18} isAnimationActive={false}/>
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div> : <p className="py-4 text-xs text-text-muted">El ritmo de comprobaciones no está disponible para estos datos.</p>}
-      <p className="mt-2 text-xs text-text-dim">{points.filter(point=>(point.checks??0)>0||point.uptime!=null||point.latency!=null).length} de {points.length} intervalos con datos. Los huecos no se interpolan.</p>
-    </>}
-  </section>;
+    );
+  };
+
+  const axis = { stroke: colors.text, fontSize: 11, tickLine: false, axisLine: false };
+  const margin = { top: 6, right: 10, left: 0, bottom: 4 };
+
+  return (
+    <section
+      className="min-w-0 bg-bg-card border border-border-base rounded-2xl p-4 sm:p-5 space-y-3"
+      data-testid="dashboard-performance"
+      aria-label="Tendencias"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-text-main">
+          <TrendingUp size={15} className="text-accent-green" />
+          <span>Tendencias · {timeRange}</span>
+        </h3>
+        <span className="text-[11px] font-mono text-text-dim">
+          {scopeLabel} · {populatedCount}/{points.length} intervalos con datos
+        </span>
+      </header>
+
+      {isLoading ? (
+        <div
+          role="status"
+          className="h-44 space-y-3 animate-pulse rounded-xl bg-bg-dark/40 p-4"
+        >
+          <p className="text-xs text-text-muted">Cargando tendencias…</p>
+          <div className="h-24 bg-border-base/40 rounded-lg" />
+        </div>
+      ) : isError || !hasData ? (
+        <div
+          role="status"
+          className="py-10 flex flex-col items-center justify-center gap-2 text-center px-4"
+        >
+          <Activity className="text-text-dim" size={24} />
+          <p className="text-xs font-semibold text-text-main">
+            {isError
+              ? "Telemetría no disponible"
+              : "Sin comprobaciones en este período"}
+          </p>
+          <p className="max-w-md text-[11px] text-text-muted">
+            {isError
+              ? "No pudimos consultar las mediciones. Actualiza para reintentar."
+              : "Las gráficas aparecerán al registrarse comprobaciones. Los intervalos vacíos no se interpolan."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* 1. Outcome distribution bar */}
+          <CheckOutcomes counts={outcomes} period={timeRange} />
+
+          {/* 2. Latency p95 chart (successful responses only) */}
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-text-main">
+                Latencia p95 · ms
+              </span>
+              <span className="text-[11px] text-text-dim">
+                Solo respuestas correctas · los huecos no se interpolan
+              </span>
+            </div>
+            <div
+              className="h-28 w-full"
+              role="img"
+              aria-label="Latencia p95 histórica en milisegundos"
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={points} syncId={id} margin={margin}>
+                  <defs>
+                    <linearGradient
+                      id={`${id}-latency`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor={colors.latency}
+                        stopOpacity={0.22}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={colors.latency}
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke={colors.grid}
+                    strokeDasharray="3 5"
+                    opacity={0.5}
+                  />
+                  <XAxis
+                    {...axis}
+                    {...timeAxis}
+                    minTickGap={36}
+                    interval="preserveStartEnd"
+                    height={20}
+                  />
+                  <YAxis
+                    {...axis}
+                    width={46}
+                    domain={[0, latencyCeiling]}
+                    tickCount={4}
+                    tickFormatter={number}
+                  />
+                  <Tooltip
+                    content={tooltip}
+                    cursor={{ stroke: colors.text, strokeDasharray: "3 3" }}
+                  />
+                  <Area
+                    type="linear"
+                    dataKey="latency"
+                    stroke={colors.latency}
+                    strokeWidth={1.8}
+                    fill={`url(#${id}-latency)`}
+                    dot={{ r: 2, fill: colors.latency, strokeWidth: 0 }}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* 3. Compact ~40px collapsible execution telemetry strip (auto-opens on worker gaps) */}
+          <div className="rounded-xl border border-border-base/60 bg-bg-dark/40 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={telemetryOpen}
+              onClick={() => setUserExpandedTelemetry(!telemetryOpen)}
+              className="w-full h-10 px-3 flex items-center justify-between gap-2 text-xs text-text-muted hover:text-text-main transition-colors cursor-pointer !min-h-0"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                {telemetryOpen ? (
+                  <ChevronDown size={13} className="shrink-0" />
+                ) : (
+                  <ChevronRight size={13} className="shrink-0" />
+                )}
+                <span className="font-medium text-text-main">
+                  Ejecución del monitoreo
+                </span>
+                {hasGaps && (
+                  <span className="rounded-full bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                    {points.length - populatedCount} intervalos sin datos
+                  </span>
+                )}
+              </span>
+              <span className="font-mono text-[11px] text-text-dim shrink-0 tabular-nums">
+                {rate == null ? "—" : `${number(rate)} comp./min`}
+              </span>
+            </button>
+
+            {telemetryOpen && hasRate && (
+              <div
+                className="h-16 w-full px-2 pb-2"
+                role="img"
+                aria-label="Ritmo de comprobaciones por minuto"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={points} syncId={id} margin={margin}>
+                    <CartesianGrid
+                      vertical={false}
+                      stroke={colors.grid}
+                      strokeDasharray="3 5"
+                      opacity={0.4}
+                    />
+                    <XAxis {...timeAxis} hide />
+                    <YAxis
+                      {...axis}
+                      width={46}
+                      tickCount={2}
+                      domain={[0, "auto"]}
+                      tickFormatter={number}
+                    />
+                    <Tooltip
+                      content={tooltip}
+                      cursor={{ fill: "#94a3b815" }}
+                    />
+                    <Bar
+                      dataKey="checks_per_minute"
+                      fill={colors.volume}
+                      radius={[2, 2, 0, 0]}
+                      maxBarSize={14}
+                      isAnimationActive={false}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
+
 export default React.memo(NOCPerformanceSection);

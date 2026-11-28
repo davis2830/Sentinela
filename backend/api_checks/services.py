@@ -1,4 +1,5 @@
 import logging
+import re
 from django.db import transaction
 from common.beta_quota import beta_creation
 from django.utils import timezone
@@ -9,29 +10,96 @@ from .models import APICheckResult, APICheckTarget
 
 logger = logging.getLogger(__name__)
 
+REDACTED_HEADER_VALUE = "••••••••"
+_SENSITIVE_HEADER_RE = re.compile(
+    r"(authorization|proxy-authorization|cookie|set-cookie|token|api[-_]?key|secret|password|passwd|credential|auth)",
+    re.IGNORECASE,
+)
 
-def _infer_schema(data):
-    """Infers simplified schema types from a JSON response."""
+
+def is_sensitive_header(header_name: str) -> bool:
+    return bool(_SENSITIVE_HEADER_RE.search(str(header_name or "")))
+
+
+def is_redacted_header_value(value) -> bool:
+    text = str(value or "").strip()
+    return REDACTED_HEADER_VALUE in text or text == "<CREDENCIAL>"
+
+
+def mask_request_headers(headers: dict) -> dict:
+    """Return a copy of request_headers with sensitive values masked.
+
+    Preserves Bearer/Basic scheme prefixes on Authorization so the UI can
+    recognize the auth type without ever exposing the stored secret.
+    """
+    if not isinstance(headers, dict):
+        return {}
+    masked = {}
+    for k, v in headers.items():
+        if is_sensitive_header(k):
+            if str(k).lower() == "authorization":
+                raw = str(v or "").strip()
+                low = raw.lower()
+                if low.startswith("bearer "):
+                    masked[k] = f"Bearer {REDACTED_HEADER_VALUE}"
+                elif low.startswith("basic "):
+                    masked[k] = f"Basic {REDACTED_HEADER_VALUE}"
+                else:
+                    masked[k] = REDACTED_HEADER_VALUE
+            else:
+                masked[k] = REDACTED_HEADER_VALUE
+        else:
+            masked[k] = v
+    return masked
+
+
+def merge_redacted_headers(incoming_headers: dict, existing_headers: dict) -> dict:
+    """Preserve stored secret header values when the client sends masked placeholders."""
+    if not isinstance(incoming_headers, dict):
+        return {}
+    existing_by_lower = {
+        str(k).lower(): v for k, v in (existing_headers or {}).items()
+    }
+    merged = {}
+    for k, v in incoming_headers.items():
+        if is_redacted_header_value(v):
+            stored = existing_by_lower.get(str(k).lower())
+            if stored is not None:
+                merged[k] = stored
+        else:
+            merged[k] = v
+    return merged
+
+
+def _infer_schema(data, prefix="", depth=0):
+    """Infers simplified contract types (with dot-paths up to depth 2) from a JSON response."""
     if isinstance(data, dict):
         schema = {}
         for k, v in data.items():
-            if isinstance(v, bool):
-                schema[k] = "boolean"
+            key = f"{prefix}.{k}" if prefix else str(k)
+            if v is None:
+                schema[key] = "string|null"
+            elif isinstance(v, bool):
+                schema[key] = "boolean"
             elif isinstance(v, int):
-                schema[k] = "integer"
+                schema[key] = "integer"
             elif isinstance(v, float):
-                schema[k] = "float"
+                schema[key] = "number"
             elif isinstance(v, str):
-                schema[k] = "string"
+                schema[key] = "string"
             elif isinstance(v, list):
-                schema[k] = "list"
+                schema[key] = "array"
             elif isinstance(v, dict):
-                schema[k] = "dict"
+                if depth < 1 and 0 < len(v) <= 6:
+                    nested = _infer_schema(v, prefix=key, depth=depth + 1)
+                    schema.update(nested)
+                else:
+                    schema[key] = "object"
             else:
-                schema[k] = "string"
+                schema[key] = "string"
         return schema
     elif isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict):
-        return _infer_schema(data[0])
+        return _infer_schema(data[0], prefix=prefix, depth=depth)
     return {}
 
 
@@ -121,6 +189,8 @@ class APICheckService:
             if value is not None:
                 if field == "method":
                     value = str(value).upper()
+                elif field == "request_headers":
+                    value = merge_redacted_headers(value, target.request_headers or {})
                 setattr(target, field, value)
         target.save()
         from .tasks import run_api_check
@@ -163,7 +233,11 @@ class APICheckService:
                 "success": True,
                 "status_code": res.status_code,
                 "response_time_ms": elapsed_ms,
-                "headers": dict(res.headers),
+                "headers": {
+                    k: v
+                    for k, v in dict(res.headers).items()
+                    if not is_sensitive_header(k)
+                },
                 "redirect_location": res.headers.get("Location") if res.is_redirect else None,
                 "body": parsed_body,
                 "is_json": is_json,
@@ -228,10 +302,18 @@ class APICheckService:
         target.delete()
 
     @staticmethod
-    def list_results(target_id, organization_id, limit=50):
-        """Return recent check results for a target."""
+    def list_results(target_id, organization_id, limit=50, range_key=None):
+        """Return recent check results for a target, optionally filtered by time range."""
+        from datetime import timedelta
+
         target = APICheckTarget.objects.get(id=target_id, organization_id=organization_id)
-        return target.results.all()[:limit]
+        qs = target.results.all()
+        range_hours = {"1h": 1, "6h": 6, "24h": 24, "7d": 168}.get(str(range_key or "").lower())
+        if range_hours:
+            since = timezone.now() - timedelta(hours=range_hours)
+            qs = qs.filter(checked_at__gte=since)
+        bounded_limit = max(1, min(int(limit or 50), 500))
+        return qs[:bounded_limit]
 
     @staticmethod
     @transaction.atomic

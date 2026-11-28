@@ -101,3 +101,33 @@ class MeasurementCriteriaTests(TestCase):
         data = SecurityHeadersService.get_security_header_stats(self.org.id)
         self.assertEqual((data['healthy'],data['warning'],data['critical'],data['unmeasured']), (1,3,1,2))
         self.assertIn('grade_a', data)
+
+    def test_global_performance_scope_all_and_p95_excludes_failed_checks(self):
+        from api_checks.models import APICheckResult, APICheckTarget
+
+        now = timezone.now()
+        MonitoringCheck.objects.create(target=self.target, status='up', latency=300, checked_at=now - timedelta(minutes=5))
+        MonitoringCheck.objects.create(target=self.target, status='down', latency=40, checked_at=now - timedelta(minutes=4))
+        api_target = APICheckTarget.objects.create(
+            organization=self.org, name='API 500', url='https://api.example.test/health'
+        )
+        APICheckResult.objects.create(
+            target=api_target, status='pass', http_status=200, response_time_ms=420, checked_at=now - timedelta(minutes=3)
+        )
+        APICheckResult.objects.create(
+            target=api_target, status='fail', http_status=500, response_time_ms=25, checked_at=now - timedelta(minutes=2)
+        )
+
+        combined = MonitoringService.get_organization_global_performance(self.org.id, period='1h', scope='all')
+        self.assertEqual(combined['scope'], 'all')
+        self.assertEqual(combined['summary']['total_checks'], 4)
+        self.assertEqual(combined['summary']['operational_checks'], 2)
+        self.assertEqual(combined['summary']['failed_checks'], 2)
+        self.assertEqual(combined['summary']['avg_uptime'], 50.0)
+        # p95 must exclude failed 40ms and 25ms responses
+        self.assertEqual(combined['summary']['p95_latency'], 420)
+        self.assertEqual(combined['summary']['p95_by_module'], {'uptime': 300, 'api': 420})
+
+        api_only = MonitoringService.get_organization_global_performance(self.org.id, period='1h', scope='api')
+        self.assertEqual(api_only['summary']['total_checks'], 2)
+        self.assertEqual(api_only['summary']['p95_latency'], 420)
