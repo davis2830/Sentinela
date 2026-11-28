@@ -269,7 +269,22 @@ def build_dashboard_timeseries(
                 prev_ok_lats.append(float(lat))
 
     # Build bucket series (UTC epoch ms only — no pre-formatted `time`)
-    series = []
+    # Also distinguish two empty-bucket types:
+    # - "no_data": no enabled targets existed yet at that bucket
+    # - "stopped": enabled targets existed and contiguous gap > 3 * min_cadence
+    all_targets_meta = list(uptime_targets.values()) + list(api_targets.values())
+    target_created_epochs = [
+        info["created_at"].timestamp() for info in all_targets_meta if info.get("created_at")
+    ]
+    earliest_target_ts = min(target_created_epochs) if target_created_epochs else None
+    cadences = [
+        float(info.get("check_interval") or info.get("interval") or 60)
+        for info in all_targets_meta
+    ]
+    min_cadence = min(cadences) if cadences else 60.0
+    stopped_gap_threshold_sec = max(3.0 * min_cadence, float(bucket_seconds) * 2.0, 180.0)
+
+    series: list[dict[str, Any]] = []
     for ep in bucket_epochs:
         b = buckets[ep]
         n = b["ok_count"] + b["degraded_count"] + b["fail_count"] + b["maint_count"]
@@ -280,11 +295,65 @@ def build_dashboard_timeseries(
                 "degraded": b["degraded_count"],
                 "fail": b["fail_count"],
                 "maintenance": b["maint_count"],
+                "ok_sec": round(b["ok_sec"], 1),
+                "degraded_sec": round(b["degraded_sec"], 1),
+                "fail_sec": round(b["fail_sec"], 1),
+                "maint_sec": round(b["maint_sec"], 1),
                 "n": n,
                 "p50": _percentile(b["ok_lats"], 50),
                 "p95": _percentile(b["ok_lats"], 95),
+                "gap_type": None,
+                "gap_from_ts": None,
+                "gap_to_ts": None,
             }
         )
+
+    # Classify contiguous empty runs into "no_data" vs "stopped"
+    stopped_gaps: list[dict[str, int]] = []
+    if all_targets_meta and earliest_target_ts is not None:
+        idx = 0
+        total_buckets = len(series)
+        while idx < total_buckets:
+            if series[idx]["n"] > 0:
+                idx += 1
+                continue
+            run_start = idx
+            while idx < total_buckets and series[idx]["n"] == 0:
+                idx += 1
+            run_end = idx - 1
+
+            # Determine sub-portion where at least one active target already existed
+            run_from_sec = bucket_epochs[run_start]
+            run_to_sec = bucket_epochs[run_end] + bucket_seconds
+            active_run_indices = [
+                k for k in range(run_start, run_end + 1)
+                if (bucket_epochs[k] + bucket_seconds) > earliest_target_ts
+            ]
+            for k in range(run_start, run_end + 1):
+                series[k]["gap_type"] = "no_data"
+
+            if active_run_indices:
+                a_start = active_run_indices[0]
+                a_end = active_run_indices[-1]
+                gap_from_sec = bucket_epochs[a_start]
+                gap_to_sec = min(end_epoch, bucket_epochs[a_end] + bucket_seconds)
+                gap_duration = gap_to_sec - gap_from_sec
+                if gap_duration >= stopped_gap_threshold_sec:
+                    gap_from_ms = gap_from_sec * 1000
+                    gap_to_ms = gap_to_sec * 1000
+                    stopped_gaps.append({"from_ts": gap_from_ms, "to_ts": gap_to_ms})
+                    for k in active_run_indices:
+                        series[k]["gap_type"] = "stopped"
+                        series[k]["gap_from_ts"] = gap_from_ms
+                        series[k]["gap_to_ts"] = gap_to_ms
+    else:
+        for item in series:
+            if item["n"] == 0:
+                item["gap_type"] = "no_data"
+
+    primary_stopped_gap = (
+        max(stopped_gaps, key=lambda g: g["to_ts"] - g["from_ts"]) if stopped_gaps else None
+    )
 
     eligible_sec = total_ok_sec + total_degraded_sec + total_fail_sec
     availability = (
@@ -357,5 +426,7 @@ def build_dashboard_timeseries(
         },
         "api_success_rate": api_success_rate,
         "latency_limit_ms": latency_limit_ms,
+        "stopped_gaps": stopped_gaps,
+        "primary_stopped_gap": primary_stopped_gap,
         "series": series,
     }

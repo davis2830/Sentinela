@@ -1,15 +1,46 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, ArrowRight, X, Lock } from 'lucide-react';
-import { useAuthStore } from '../../store/authStore';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ShieldAlert, ArrowRight, X, Lock } from "lucide-react";
+import { useAuthStore } from "../../store/authStore";
 
-export default function TwoFactorReminderBanner() {
+const DISMISS_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+function isDismissedInStorage(key: string): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return false;
+    const until = Number(raw);
+    return Number.isFinite(until) && Date.now() < until;
+  } catch {
+    return false;
+  }
+}
+
+interface TwoFactorReminderBannerProps {
+  suppress?: boolean;
+}
+
+export default function TwoFactorReminderBanner({
+  suppress = false,
+}: TwoFactorReminderBannerProps) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const [isDismissed, setIsDismissed] = useState(false);
+  const storageKey = `sentinela_2fa_dismissed_until_${user?.id ?? "anon"}`;
+  const [isDismissed, setIsDismissed] = useState<boolean>(() =>
+    isDismissedInStorage(storageKey),
+  );
 
-  // Show only if 2FA is not enabled AND (user is admin/staff or organization requires 2FA or flag is set)
+  const handleDismiss = () => {
+    setIsDismissed(true);
+    try {
+      localStorage.setItem(storageKey, String(Date.now() + DISMISS_DURATION_MS));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const shouldShow =
+    !suppress &&
     !isDismissed &&
     user &&
     !user.is_2fa_enabled &&
@@ -21,8 +52,6 @@ export default function TwoFactorReminderBanner() {
 
   return (
     <div className="relative overflow-hidden bg-accent-purple/5 border border-accent-purple/25 rounded-lg px-3 py-2">
-      {/* Top subtle highlight border */}
-
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-1.5 rounded-lg bg-accent-purple/10 text-accent-purple shrink-0">
@@ -44,7 +73,7 @@ export default function TwoFactorReminderBanner() {
         <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0 justify-end">
           <button
             type="button"
-            onClick={() => navigate('/profile', { state: { tab: 'security' } })}
+            onClick={() => navigate("/profile", { state: { tab: "security" } })}
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border border-accent-purple/30 text-accent-purple hover:bg-accent-purple/10 transition-colors cursor-pointer"
           >
             <Lock size={14} />
@@ -54,8 +83,9 @@ export default function TwoFactorReminderBanner() {
 
           <button
             type="button"
-            onClick={() => setIsDismissed(true)}
-            title="Recordar más tarde"
+            onClick={handleDismiss}
+            title="Ocultar durante 30 días"
+            aria-label="Ocultar aviso de 2FA durante 30 días"
             className="p-2 rounded-xl text-text-dim hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer"
           >
             <X size={16} />

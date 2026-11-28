@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 from django.db.models import Count, OuterRef, Subquery
 from django.utils import timezone
@@ -24,6 +25,7 @@ from alerts.models import Alert, AlertRule
 from api_checks.models import APICheckTarget
 from common.models import ResourceStateTransition
 from dns_monitor.models import DNSRecord
+from dns_monitor.services import DNSMonitorService
 from domain.models import DomainInfo
 from incidents.models import Incident
 from maintenance.models import MaintenanceWindow
@@ -62,6 +64,8 @@ class ClassifiedResource:
     last_check_at: int | None
     cadence_seconds: int
     impact: int
+    host: str = ""
+    is_stale: bool = False
     acknowledged_by: str | None = None
     acknowledged: bool = False
     alert_id: str | None = None
@@ -78,6 +82,8 @@ class ClassifiedResource:
             "id": self.id,
             "module": self.module,
             "name": self.name,
+            "host": self.host,
+            "is_stale": self.is_stale,
             "state": self.state,
             "state_reason": self.state_reason,
             "state_since": self.state_since,
@@ -95,6 +101,20 @@ class ClassifiedResource:
             "group_key": self.group_key,
             "meta": self.meta,
         }
+
+
+def _extract_host(raw: str | None) -> str:
+    """Extract normalized lowercase hostname (without scheme, port, path, or leading www.)."""
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    parsed = urlparse(val if "://" in val else f"https://{val}")
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        host = val.split("/")[0].split(":")[0].strip().lower()
+    if host.startswith("www.") and len(host) > 4:
+        host = host[4:]
+    return host
 
 
 def _epoch_ms(dt) -> int | None:
@@ -314,6 +334,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         rid = str(t.id)
         cadence = max(30, int(t.interval or 60))
         stale_threshold = max(3 * cadence, 120)
+        is_stale = False
         if not t.enabled:
             state, reason = "paused", "pausado"
         elif _in_maintenance(global_maint, scoped_maint, "monitoring", rid):
@@ -324,6 +345,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif t.last_checked_at is None or not t.last_status:
             state, reason = "no_data", "sin mediciones aún"
         elif (now - t.last_checked_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - t.last_checked_at).total_seconds())
         else:
             st = (t.last_status or "").lower()
@@ -345,6 +367,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="uptime",
             name=t.name,
+            host=_extract_host(t.endpoint),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("uptime", rid, state),
@@ -353,7 +377,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             impact=target_impact.get(rid, 1),
             link=f"/monitoring?target={rid}",
             can_scan=t.enabled and t.runner_type != "agent",
-            group_key=f"uptime:{state}:{reason}" if state in ("down", "degraded") else f"uptime:{rid}",
+            group_key=f"uptime:{rid}",
             meta={
                 "endpoint": t.endpoint,
                 "target_type": t.target_type,
@@ -369,6 +393,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         rid = str(t.id)
         cadence = max(30, int(t.check_interval or 60))
         stale_threshold = max(3 * cadence, 120)
+        is_stale = False
         if not t.enabled:
             state, reason = "paused", "pausado"
         elif _in_maintenance(global_maint, scoped_maint, "api_check", rid):
@@ -376,6 +401,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif t.last_checked_at is None or not t.last_status:
             state, reason = "no_data", "sin mediciones aún"
         elif (now - t.last_checked_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - t.last_checked_at).total_seconds())
         else:
             st = (t.last_status or "").lower()
@@ -407,6 +433,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="api",
             name=t.name,
+            host=_extract_host(t.url),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("api", rid, state),
@@ -415,7 +443,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             impact=1,
             link=f"/api-checks?id={rid}",
             can_scan=t.enabled,
-            group_key=f"api:{state}:{reason}" if state in ("down", "degraded") else f"api:{rid}",
+            group_key=f"api:{rid}",
             meta={
                 "url": t.url,
                 "method": t.method,
@@ -431,6 +459,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         rid = str(cert.id)
         cadence = 300
         stale_threshold = 900  # 15 min
+        is_stale = False
         days = cert.days_remaining
         if cert.expiration_date is not None:
             days = (cert.expiration_date - now).days
@@ -440,6 +469,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif cert.last_scanned_at is None:
             state, reason = "no_data", "sin escaneo aún"
         elif (now - cert.last_scanned_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - cert.last_scanned_at).total_seconds())
         elif cert.error_message:
             state, reason = "down", cert.error_message[:90]
@@ -456,6 +486,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="ssl",
             name=f"{cert.domain}:{cert.port}" if cert.port and cert.port != 443 else cert.domain,
+            host=_extract_host(cert.domain),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("ssl", rid, state),
@@ -476,30 +508,52 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         _attach_alert_incident(item, "ssl")
         resources.append(item)
 
-    # 4. DNS RECORDS (out-of-reference is degraded; only error/no response is down)
+    # 4. DNS RECORDS (out-of-reference is degraded; rotating CDN IPs within same /24 are healthy)
     for rec in DNSRecord.objects.filter(organization_id=organization_id):
         rid = str(rec.id)
         cadence = 300
         stale_threshold = 900  # 15 min
+        is_stale = False
         attempt = (rec.last_attempt_status or "unknown").lower()
         prop = (rec.propagation_status or "").lower()
+
+        # Detect intra-/24 (IPv4) or /48 (IPv6) CDN rotation
+        is_rotating_cidr = False
+        if rec.record_type in ("A", "AAAA") and rec.value:
+            if prop == "rotating":
+                is_rotating_cidr = True
+            elif prop == "propagating" and isinstance(rec.resolver_results, list):
+                succ = [rr for rr in rec.resolver_results if isinstance(rr, dict) and rr.get("success") and rr.get("values")]
+                if len(succ) >= 2:
+                    cidr_sets = [frozenset(DNSMonitorService._values_to_cidr_reference(rr["values"])) for rr in succ]
+                    if len(set(cidr_sets)) == 1:
+                        is_rotating_cidr = True
+
+        cidr_matches_expected = (
+            bool(rec.expected_values)
+            and rec.record_type in ("A", "AAAA")
+            and DNSMonitorService._evaluate_reference_match(rec.value, rec.expected_values, "cidr") is True
+        )
 
         if _in_maintenance(global_maint, scoped_maint, "dns", rid):
             state, reason = "maintenance", "en mantenimiento"
         elif rec.last_scanned_at is None:
             state, reason = "no_data", "sin escaneo aún"
         elif (now - rec.last_scanned_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - rec.last_scanned_at).total_seconds())
         elif attempt in ("error", "timeout", "nxdomain", "failed") or rec.last_error_message:
             state = "down"
             reason = (rec.last_error_message or rec.last_error_code or "sin respuesta DNS")[:90]
         elif rec.matches_expected is False:
-            # Closed decision: DNS out-of-reference is degraded, never down.
-            state, reason = "degraded", "fuera de referencia"
+            if is_rotating_cidr and cidr_matches_expected:
+                state, reason = "healthy", "rotando (mismo rango /24)"
+            else:
+                state, reason = "degraded", "fuera de referencia"
+        elif is_rotating_cidr:
+            state, reason = "healthy", "rotando (mismo rango /24)"
         elif prop == "propagating":
             state, reason = "degraded", "propagando entre resolvers"
-        elif prop == "rotating":
-            state, reason = "healthy", "IPs rotando (CDN)"
         else:
             state = "healthy"
             reason = f"{round(rec.response_time_ms)} ms" if rec.response_time_ms is not None else "resuelto"
@@ -508,6 +562,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="dns",
             name=f"{rec.domain} ({rec.record_type})",
+            host=_extract_host(rec.domain),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("dns", rid, state),
@@ -521,6 +577,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
                 "domain": rec.domain,
                 "record_type": rec.record_type,
                 "last_change_at": _epoch_ms(rec.last_change_at),
+                "is_rotating": is_rotating_cidr,
             },
         )
         _attach_alert_incident(item, "dns")
@@ -531,6 +588,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         rid = str(dom.id)
         cadence = 43200  # 12 h
         stale_threshold = 129600  # 36 h
+        is_stale = False
         if dom.expiration_date is not None:
             days = (dom.expiration_date - now).days
         elif dom.manual_expiration_date is not None:
@@ -548,9 +606,9 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif dom.last_scanned_at is None and days is None:
             state, reason = "no_data", "sin escaneo aún"
         elif dom.last_scanned_at is not None and (now - dom.last_scanned_at).total_seconds() > stale_threshold and days is None:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - dom.last_scanned_at).total_seconds())
         elif days is None:
-            # Closed decision: ccTLDs without RDAP/WHOIS (e.g. .gt) are no_data (never down/invalid).
             state, reason = "no_data", "sin datos del registro · definir fecha manual"
         elif days <= 0:
             state, reason = "down", f"vencido hace {abs(days)} d"
@@ -561,6 +619,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif days <= dom_warn_days or (days <= 30 and dom.auto_renew is not True):
             state, reason = "degraded", f"vence en {days} d" + (" · sin renovar auto" if dom.auto_renew is not True else "")
         elif dom.last_scanned_at is not None and (now - dom.last_scanned_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - dom.last_scanned_at).total_seconds())
         else:
             state, reason = "healthy", f"vence en {days} d"
@@ -569,6 +628,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="domain",
             name=dom.domain,
+            host=_extract_host(dom.domain),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_epoch_ms(dom.last_change_at) if has_unack_changes else _state_since_ms("domain", rid, state),
@@ -595,6 +656,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         rid = str(sec.id)
         cadence = 3600  # 1 h
         stale_threshold = 10800  # 3 h
+        is_stale = False
         grade = (sec.last_grade or "").strip().upper()
         if not sec.enabled:
             state, reason = "paused", "pausado"
@@ -603,6 +665,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif sec.last_checked_at is None or sec.last_score is None:
             state, reason = "no_data", "sin escaneo aún"
         elif (now - sec.last_checked_at).total_seconds() > stale_threshold:
+            is_stale = True
             state, reason = "no_data", _format_stale_age((now - sec.last_checked_at).total_seconds())
         elif grade in ("A+", "A", "B") and not sec.info_leak_detected:
             state, reason = "healthy", f"grado {grade} ({sec.last_score}/100)"
@@ -619,6 +682,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="security",
             name=sec.name,
+            host=_extract_host(sec.url),
+            is_stale=is_stale,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("security", rid, state),
@@ -629,6 +694,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             can_scan=sec.enabled,
             group_key=f"security:{rid}",
             meta={
+                "url": sec.url,
                 "score": sec.last_score,
                 "grade": grade,
             },
@@ -648,7 +714,6 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             state = "healthy"
             reason = f"conectado · {affected} monitores" if affected > 0 else "conectado"
         elif affected == 0:
-            # Closed rule: disconnected guardian with 0 monitors -> no_data (gray), "no afecta monitores"
             state = "no_data"
             reason = "guardián desconectado · no afecta monitores"
         else:
@@ -659,6 +724,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             id=rid,
             module="guardian",
             name=probe.name,
+            host="",
+            is_stale=not is_online,
             state=state,
             state_reason=reason,
             state_since=_state_since_ms("guardian", rid, state) or (_epoch_ms(probe.last_heartbeat) if not is_online and probe.last_heartbeat else None),
@@ -677,14 +744,38 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         _attach_alert_incident(item, "agent_probe")
         resources.append(item)
 
-    # Standalone open incidents not already tied to a classified non-healthy resource
+    # Standalone open incidents not already tied to a classified resource,
+    # excluding incidents tied to paused resources (Health and Pending stay coherent).
     matched_incident_ids = {r.incident_id for r in resources if r.incident_id}
-    orphan_open_incidents = [inc for inc in open_incidents_all if str(inc.id) not in matched_incident_ids]
+    resource_by_target_key = {}
+    target_type_for_mod = {
+        "uptime": "monitoring",
+        "api": "api_check",
+        "ssl": "ssl",
+        "dns": "dns",
+        "domain": "domain",
+        "security": "security_headers",
+        "guardian": "agent_probe",
+    }
+    for r in resources:
+        tt = target_type_for_mod.get(r.module)
+        if tt:
+            resource_by_target_key[(tt, r.id)] = r
+
+    orphan_open_incidents = []
+    for inc in open_incidents_all:
+        if str(inc.id) in matched_incident_ids:
+            continue
+        linked = resource_by_target_key.get((inc.target_type, str(inc.target_id))) if inc.target_id else None
+        if linked and linked.state in ("paused", "maintenance"):
+            continue
+        orphan_open_incidents.append(inc)
 
     return {
         "resources": resources,
         "open_incidents": open_incidents_all,
         "orphan_open_incidents": orphan_open_incidents,
+        "resource_by_target_key": resource_by_target_key,
         "ssl_thresholds": {"warning_days": ssl_warn_days, "critical_days": ssl_crit_days},
         "domain_thresholds": {"warning_days": dom_warn_days, "critical_days": dom_crit_days},
     }

@@ -107,6 +107,23 @@ export default function DashboardExpiringList({
               </Link>
             );
           })}
+          {items.length < 5 && (
+            <div className="px-4 py-2 text-[11px] text-text-dim">
+              Nada más vence en 90 d
+              {nextBeyond90d && (
+                <>
+                  {" · próximo: "}
+                  <Link
+                    to={nextBeyond90d.link}
+                    className="font-mono text-text-muted hover:text-accent-green hover:underline"
+                  >
+                    {nextBeyond90d.resource}
+                  </Link>{" "}
+                  en {nextBeyond90d.days} d
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

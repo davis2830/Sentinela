@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   DashboardModuleKey,
   DashboardRange,
@@ -12,27 +12,61 @@ const RANGE_LABELS: Record<DashboardRange, string> = {
   "7d": "7 d",
 };
 
-function formatUtcTick(epochMs: number, range: DashboardRange): string {
+function formatBucketLabel(bucketSeconds: number): string {
+  if (bucketSeconds < 60) return `bloques de ${bucketSeconds} s`;
+  if (bucketSeconds < 3600) return `bloques de ${Math.round(bucketSeconds / 60)} min`;
+  return `bloques de ${Math.round(bucketSeconds / 3600)} h`;
+}
+
+export function formatUtcHhMm(epochMs: number): string {
   const d = new Date(epochMs);
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function formatUtcTick(epochMs: number, range: DashboardRange): string {
+  const d = new Date(epochMs);
   if (range === "7d") {
     const dd = String(d.getUTCDate()).padStart(2, "0");
-    const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
-    return `${dd}/${mo} ${hh}:00`;
+    const mo = d
+      .toLocaleDateString("es-ES", { month: "short", timeZone: "UTC" })
+      .replace(/\.$/, "");
+    return `${dd} ${mo}`;
   }
-  return `${hh}:${mm}`;
+  return formatUtcHhMm(epochMs);
 }
 
 function formatUtcFull(epochMs: number): string {
   const d = new Date(epochMs);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
   const dd = String(d.getUTCDate()).padStart(2, "0");
   const mo = d
     .toLocaleDateString("es-ES", { month: "short", timeZone: "UTC" })
     .replace(/\.$/, "");
-  return `${dd} ${mo} · ${hh}:${mm} UTC`;
+  return `${dd} ${mo} · ${formatUtcHhMm(epochMs)} UTC`;
+}
+
+function computeRoundClockTicks(
+  startMs: number,
+  endMs: number,
+  range: DashboardRange,
+): number[] {
+  if (endMs <= startMs) return [];
+  const stepMs =
+    range === "1h"
+      ? 15 * 60_000
+      : range === "6h"
+        ? 60 * 60_000
+        : range === "24h"
+          ? 4 * 60 * 60_000
+          : 24 * 60 * 60_000;
+
+  const first = Math.ceil(startMs / stepMs) * stepMs;
+  const ticks: number[] = [];
+  for (let t = first; t <= endMs; t += stepMs) {
+    ticks.push(t);
+  }
+  return ticks;
 }
 
 function niceCeil(maxVal: number): { yMax: number; ticks: number[] } {
@@ -53,6 +87,7 @@ function niceCeil(maxVal: number): { yMax: number; ticks: number[] } {
 interface DashboardChartsProps {
   series: DashboardSeriesBucket[];
   range: DashboardRange;
+  bucketSeconds: number;
   latencyLimitMs: number | null;
   activeModule: DashboardModuleKey | null;
 }
@@ -60,15 +95,29 @@ interface DashboardChartsProps {
 export default function DashboardCharts({
   series,
   range,
+  bucketSeconds,
   latencyLimitMs,
   activeModule,
 }: DashboardChartsProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [chartWidth, setChartWidth] = useState<number>(960);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const hasAnyData = useMemo(
-    () => series.some((b) => b.n > 0),
-    [series],
-  );
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.floor(el.getBoundingClientRect().width);
+      if (w > 120) setChartWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const hasAnyData = useMemo(() => series.some((b) => b.n > 0), [series]);
   const hasLatencyData = useMemo(
     () => series.some((b) => b.p50 !== null),
     [series],
@@ -92,21 +141,31 @@ export default function DashboardCharts({
     activeModule !== "uptime" &&
     activeModule !== "api";
 
-  // SVG layout dimensions (responsive via viewBox)
-  const W = 900;
-  const PAD_L = 48;
-  const PAD_R = 14;
-  const PLOT_W = W - PAD_L - PAD_R;
+  // Native pixel geometry matching container 100%
+  const W = chartWidth;
+  const PAD_L = 52;
+  const PAD_R = 16;
+  const PLOT_W = Math.max(100, W - PAD_L - PAD_R);
 
-  const STATUS_H = 38;
-  const LAT_H = 160;
-  const LAT_TOP = 10;
-  const LAT_BOT = 24;
+  const STATUS_H = 44;
+  const STATUS_TOP = 3;
+  const STATUS_BAR_H = 38;
+
+  const LAT_H = 180;
+  const LAT_TOP = 14;
+  const LAT_BOT = 28;
   const LAT_PLOT_H = LAT_H - LAT_TOP - LAT_BOT;
 
   const count = Math.max(1, series.length);
-  const xForIdx = (i: number) =>
-    count === 1 ? PAD_L + PLOT_W / 2 : PAD_L + (i / (count - 1)) * PLOT_W;
+  const bucketMs = bucketSeconds * 1000;
+  const firstTs = series[0]?.ts ?? 0;
+  const lastEndTs = (series[series.length - 1]?.ts ?? 0) + bucketMs;
+  const spanMs = Math.max(bucketMs, lastEndTs - firstTs);
+
+  const segW = PLOT_W / count;
+  const xCenterForIdx = (i: number) => PAD_L + (i + 0.5) * segW;
+  const xForEpochMs = (ms: number) =>
+    PAD_L + ((ms - firstTs) / spanMs) * PLOT_W;
 
   const { yMax, ticks } = useMemo(() => {
     let maxMs = 0;
@@ -143,28 +202,24 @@ export default function DashboardCharts({
     return runs;
   }, [series]);
 
-  // 5 evenly spaced X-axis labels
-  const xTickIndices = useMemo(() => {
-    if (series.length === 0) return [];
-    if (series.length <= 5) return series.map((_, i) => i);
-    const idxs = [0, 0.25, 0.5, 0.75, 1].map((f) =>
-      Math.round(f * (series.length - 1)),
-    );
-    return Array.from(new Set(idxs));
-  }, [series]);
+  // Round UTC clock ticks (e.g. 16:00, 17:00, 18:00...)
+  const clockTicks = useMemo(
+    () => computeRoundClockTicks(firstTs, lastEndTs, range),
+    [firstTs, lastEndTs, range],
+  );
 
   const hovered = hoverIdx !== null ? series[hoverIdx] ?? null : null;
 
   const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (series.length === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * W;
-    const frac = Math.min(1, Math.max(0, (relX - PAD_L) / PLOT_W));
-    const idx = Math.min(
-      series.length - 1,
-      Math.max(0, Math.round(frac * (series.length - 1))),
-    );
-    setHoverIdx(idx);
+    const relX = e.clientX - rect.left;
+    const idx = Math.floor((relX - PAD_L) / segW);
+    if (idx >= 0 && idx < series.length) {
+      setHoverIdx(idx);
+    } else {
+      setHoverIdx(null);
+    }
   };
 
   return (
@@ -187,33 +242,39 @@ export default function DashboardCharts({
         </div>
 
         {/* Synchronized readout for hovered bucket */}
-        <div className="text-[11px] font-mono text-text-muted tabular-nums min-h-[16px] flex items-center gap-2.5 flex-wrap">
+        <div className="text-xs font-mono text-text-muted tabular-nums min-h-[18px] flex items-center gap-2.5 flex-wrap">
           {hovered ? (
             <>
               <span className="text-text-main font-semibold">
                 {formatUtcFull(hovered.ts)}
               </span>
               {hovered.n === 0 ? (
-                <span className="text-text-dim">Sin mediciones</span>
+                hovered.gap_type === "stopped" &&
+                hovered.gap_from_ts &&
+                hovered.gap_to_ts ? (
+                  <span className="text-slate-300">
+                    sin mediciones de {formatUtcHhMm(hovered.gap_from_ts)} a{" "}
+                    {formatUtcHhMm(hovered.gap_to_ts)} UTC
+                  </span>
+                ) : (
+                  <span className="text-text-dim">sin datos</span>
+                )
               ) : (
                 <>
                   <span className="text-emerald-400">ok {hovered.ok}</span>
-                  {hovered.degraded > 0 && (
-                    <span className="text-amber-400">
-                      deg {hovered.degraded}
-                    </span>
-                  )}
-                  {hovered.fail > 0 && (
-                    <span className="text-rose-400">caído {hovered.fail}</span>
-                  )}
+                  <span className="text-amber-400">
+                    degradado {hovered.degraded}
+                  </span>
+                  <span className="text-rose-400">caído {hovered.fail}</span>
                   {hovered.maintenance > 0 && (
                     <span className="text-slate-400">
                       mant {hovered.maintenance}
                     </span>
                   )}
+                  <span className="text-text-dim">· n = {hovered.n}</span>
                   {hovered.p50 !== null && (
                     <span className="text-text-main">
-                      p50 {Math.round(hovered.p50)} ms
+                      · p50 {Math.round(hovered.p50)} ms
                     </span>
                   )}
                   {hovered.p95 !== null && (
@@ -221,13 +282,12 @@ export default function DashboardCharts({
                       p95 {Math.round(hovered.p95)} ms
                     </span>
                   )}
-                  <span className="text-text-dim">n = {hovered.n}</span>
                 </>
               )}
             </>
           ) : (
-            <span className="text-text-dim">
-              p50 línea · p95 banda · pasa el cursor para inspeccionar
+            <span className="text-text-dim font-sans text-[11px]">
+              Pasa el cursor sobre las gráficas para ver el detalle por bloque
             </span>
           )}
         </div>
@@ -245,77 +305,174 @@ export default function DashboardCharts({
           UTC)
         </div>
       ) : (
-        <div className="px-3 pt-3 pb-2 space-y-2">
-          {/* Chart 1: StatusBar (~40px) */}
+        <div ref={containerRef} className="w-full px-3 pt-3 pb-2.5 space-y-3">
+          {/* Chart 1: Proportional StatusBar (~40px) */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between px-1 text-[10px] text-text-dim">
+            <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-[11px] text-text-muted">
               <span>Estado del periodo · {scopeLabel}</span>
-              <span className="font-mono">
-                {series.length} bloques
-              </span>
+              <div className="flex items-center gap-3 flex-wrap text-[11px] text-text-dim">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-slate-500/20 border border-slate-500/30" />
+                  <span>Sin datos</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-sm border border-slate-500/40"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(135deg, rgba(148,163,184,0.35) 0 2px, transparent 2px 4px)",
+                    }}
+                  />
+                  <span>Monitoreo detenido</span>
+                </span>
+                <span className="font-mono text-text-dim">
+                  {formatBucketLabel(bucketSeconds)}
+                </span>
+              </div>
             </div>
+
             <svg
-              viewBox={`0 0 ${W} ${STATUS_H}`}
-              className="w-full h-[38px] block select-none"
+              width={W}
+              height={STATUS_H}
+              className="w-full block select-none"
               onMouseMove={handlePointerMove}
               onMouseLeave={() => setHoverIdx(null)}
               role="img"
-              aria-label={`Barra de estado de ${scopeLabel} en ${RANGE_LABELS[range]}`}
+              aria-label={`Barra de estado proporcional de ${scopeLabel} en ${RANGE_LABELS[range]}`}
             >
               <defs>
                 <pattern
-                  id="dash-maint-hatch"
+                  id="dash-stopped-hatch"
                   width="6"
                   height="6"
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(45)"
                 >
-                  <rect width="6" height="6" fill="rgba(100,116,139,0.22)" />
+                  <rect width="6" height="6" fill="rgba(71,85,105,0.22)" />
                   <line
                     x1="0"
                     y1="0"
                     x2="0"
                     y2="6"
-                    stroke="rgba(148,163,184,0.55)"
+                    stroke="rgba(148,163,184,0.45)"
+                    strokeWidth="2"
+                  />
+                </pattern>
+                <pattern
+                  id="dash-maint-hatch"
+                  width="6"
+                  height="6"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(-45)"
+                >
+                  <rect width="6" height="6" fill="rgba(100,116,139,0.28)" />
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="6"
+                    stroke="rgba(203,213,225,0.55)"
                     strokeWidth="2"
                   />
                 </pattern>
               </defs>
 
               {series.map((b, i) => {
-                const segW = PLOT_W / series.length;
-                const gap = series.length > 90 ? 0.6 : 1.5;
+                const gap = segW > 10 ? 2 : segW > 5 ? 1 : 0.5;
                 const x = PAD_L + i * segW;
-                const w = Math.max(1, segW - gap);
+                const w = Math.max(1.5, segW - gap);
+                const opacity = hoverIdx === null || hoverIdx === i ? 1 : 0.6;
 
-                let fill = "rgba(100,116,139,0.16)";
-                if (b.fail > 0) fill = "rgba(244,63,94,0.85)";
-                else if (b.degraded > 0) fill = "rgba(251,191,36,0.85)";
-                else if (b.maintenance > 0 && b.ok === 0)
-                  fill = "url(#dash-maint-hatch)";
-                else if (b.ok > 0) fill = "rgba(16,185,129,0.72)";
+                if (b.n === 0) {
+                  const fill =
+                    b.gap_type === "stopped"
+                      ? "url(#dash-stopped-hatch)"
+                      : "rgba(100,116,139,0.14)";
+                  return (
+                    <rect
+                      key={b.ts}
+                      x={x}
+                      y={STATUS_TOP}
+                      width={w}
+                      height={STATUS_BAR_H}
+                      rx={2}
+                      fill={fill}
+                      opacity={opacity}
+                    />
+                  );
+                }
+
+                // Proportional stacked column by covered seconds (matches availability KPI)
+                const okSec = b.ok_sec ?? b.ok;
+                const degSec = b.degraded_sec ?? b.degraded;
+                const failSec = b.fail_sec ?? b.fail;
+                const maintSec = b.maint_sec ?? b.maintenance;
+                const totSec = Math.max(0.001, okSec + degSec + failSec + maintSec);
+
+                const hFail = (failSec / totSec) * STATUS_BAR_H;
+                const hDeg = (degSec / totSec) * STATUS_BAR_H;
+                const hMaint = (maintSec / totSec) * STATUS_BAR_H;
+                const hOk = Math.max(0, STATUS_BAR_H - hFail - hDeg - hMaint);
+
+                // Stack top-to-bottom: fail (red) -> degraded (amber) -> maint (hatched) -> ok (green)
+                let curY = STATUS_TOP;
+                const segments: Array<{ y: number; h: number; fill: string }> = [];
+                if (hFail > 0.3) {
+                  segments.push({
+                    y: curY,
+                    h: hFail,
+                    fill: "rgba(244,63,94,0.88)",
+                  });
+                  curY += hFail;
+                }
+                if (hDeg > 0.3) {
+                  segments.push({
+                    y: curY,
+                    h: hDeg,
+                    fill: "rgba(251,191,36,0.88)",
+                  });
+                  curY += hDeg;
+                }
+                if (hMaint > 0.3) {
+                  segments.push({
+                    y: curY,
+                    h: hMaint,
+                    fill: "url(#dash-maint-hatch)",
+                  });
+                  curY += hMaint;
+                }
+                if (hOk > 0.3) {
+                  segments.push({
+                    y: curY,
+                    h: Math.max(0, STATUS_TOP + STATUS_BAR_H - curY),
+                    fill: "rgba(16,185,129,0.78)",
+                  });
+                }
 
                 return (
-                  <rect
-                    key={b.ts}
-                    x={x}
-                    y={4}
-                    width={w}
-                    height={STATUS_H - 8}
-                    rx={1.5}
-                    fill={fill}
-                    opacity={hoverIdx === null || hoverIdx === i ? 1 : 0.65}
-                  />
+                  <g key={b.ts} opacity={opacity}>
+                    {segments.map((seg, sIdx) => (
+                      <rect
+                        key={sIdx}
+                        x={x}
+                        y={seg.y}
+                        width={w}
+                        height={seg.h}
+                        rx={segments.length === 1 ? 2 : 0.5}
+                        fill={seg.fill}
+                      />
+                    ))}
+                  </g>
                 );
               })}
 
               {hoverIdx !== null && (
                 <line
-                  x1={xForIdx(hoverIdx)}
+                  x1={xCenterForIdx(hoverIdx)}
                   y1={0}
-                  x2={xForIdx(hoverIdx)}
+                  x2={xCenterForIdx(hoverIdx)}
                   y2={STATUS_H}
-                  stroke="rgba(226,232,240,0.65)"
+                  stroke="rgba(241,245,249,0.75)"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
@@ -323,29 +480,40 @@ export default function DashboardCharts({
             </svg>
           </div>
 
-          {/* Chart 2: LatencyBand p50 + shaded p95 (~160px) */}
+          {/* Chart 2: Full-width LatencyBand p50 + shaded p95 */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between px-1 text-[10px] text-text-dim">
-              <span>Latencia p50 / p95 (solo respuestas correctas)</span>
-              <span className="font-mono">ms</span>
+            <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-[11px] text-text-muted">
+              <span>Latencia (solo respuestas correctas)</span>
+              <div className="flex items-center gap-3 text-[11px] text-text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-0.5 w-3.5 rounded bg-emerald-400" />
+                  <span className="font-mono">p50</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-3.5 rounded-sm bg-emerald-400/20 border-t border-dashed border-emerald-400/70" />
+                  <span className="font-mono">p95</span>
+                </span>
+              </div>
             </div>
 
             {!hasLatencyData ? (
-              <div className="h-[140px] rounded-xl border border-dashed border-border-base/70 bg-bg-dark/30 grid place-items-center text-xs text-text-dim">
+              <div className="h-[150px] rounded-xl border border-dashed border-border-base/70 bg-bg-dark/30 grid place-items-center text-xs text-text-dim">
                 Sin respuestas correctas para calcular latencia en este rango
               </div>
             ) : (
               <svg
-                viewBox={`0 0 ${W} ${LAT_H}`}
-                className="w-full h-[160px] block select-none"
+                width={W}
+                height={LAT_H}
+                className="w-full block select-none"
                 onMouseMove={handlePointerMove}
                 onMouseLeave={() => setHoverIdx(null)}
                 role="img"
                 aria-label={`Latencia p50 y p95 de ${scopeLabel} en ${RANGE_LABELS[range]}`}
               >
-                {/* Y-axis grid & round labels (always from 0) */}
-                {ticks.map((t) => {
+                {/* Y-axis grid & round labels with ms unit right beside the axis */}
+                {ticks.map((t, tIdx) => {
                   const y = yForMs(t);
+                  const isTop = tIdx === ticks.length - 1;
                   return (
                     <g key={t}>
                       <line
@@ -353,18 +521,18 @@ export default function DashboardCharts({
                         y1={y}
                         x2={W - PAD_R}
                         y2={y}
-                        stroke="rgba(148,163,184,0.14)"
+                        stroke="rgba(148,163,184,0.16)"
                         strokeWidth="1"
                       />
                       <text
                         x={PAD_L - 8}
-                        y={y + 3}
+                        y={y + 4}
                         textAnchor="end"
-                        fill="rgba(148,163,184,0.72)"
-                        fontSize="10"
+                        fill="rgba(203,213,225,0.82)"
+                        fontSize="11"
                         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                       >
-                        {t}
+                        {isTop ? `${t} ms` : `${t}`}
                       </text>
                     </g>
                   );
@@ -378,16 +546,16 @@ export default function DashboardCharts({
                       y1={yForMs(latencyLimitMs)}
                       x2={W - PAD_R}
                       y2={yForMs(latencyLimitMs)}
-                      stroke="rgba(251,191,36,0.75)"
+                      stroke="rgba(251,191,36,0.8)"
                       strokeWidth="1"
                       strokeDasharray="4 4"
                     />
                     <text
                       x={W - PAD_R - 4}
-                      y={Math.max(LAT_TOP + 10, yForMs(latencyLimitMs) - 4)}
+                      y={Math.max(LAT_TOP + 12, yForMs(latencyLimitMs) - 5)}
                       textAnchor="end"
-                      fill="rgba(251,191,36,0.9)"
-                      fontSize="10"
+                      fill="rgba(251,191,36,0.95)"
+                      fontSize="11"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >
                       Límite {Math.round(latencyLimitMs)} ms
@@ -399,7 +567,7 @@ export default function DashboardCharts({
                 {latencyRuns.map((run, rIdx) => {
                   if (run.length === 1) {
                     const pt = run[0];
-                    const cx = xForIdx(pt.i);
+                    const cx = xCenterForIdx(pt.i);
                     return (
                       <g key={rIdx}>
                         <line
@@ -407,14 +575,14 @@ export default function DashboardCharts({
                           y1={yForMs(pt.p50)}
                           x2={cx}
                           y2={yForMs(pt.p95)}
-                          stroke="rgba(52,211,153,0.45)"
+                          stroke="rgba(52,211,153,0.5)"
                           strokeWidth="3"
                           strokeLinecap="round"
                         />
                         <circle
                           cx={cx}
                           cy={yForMs(pt.p50)}
-                          r="2.5"
+                          r="3"
                           fill="#34d399"
                         />
                       </g>
@@ -422,22 +590,28 @@ export default function DashboardCharts({
                   }
 
                   const topPts = run
-                    .map((p) => `${xForIdx(p.i).toFixed(1)},${yForMs(p.p95).toFixed(1)}`)
+                    .map(
+                      (p) =>
+                        `${xCenterForIdx(p.i).toFixed(1)},${yForMs(p.p95).toFixed(1)}`,
+                    )
                     .join(" ");
                   const botPtsReversed = [...run]
                     .reverse()
-                    .map((p) => `${xForIdx(p.i).toFixed(1)},${yForMs(p.p50).toFixed(1)}`)
+                    .map(
+                      (p) =>
+                        `${xCenterForIdx(p.i).toFixed(1)},${yForMs(p.p50).toFixed(1)}`,
+                    )
                     .join(" ");
                   const p50Path = run
                     .map(
                       (p, k) =>
-                        `${k === 0 ? "M" : "L"}${xForIdx(p.i).toFixed(1)},${yForMs(p.p50).toFixed(1)}`,
+                        `${k === 0 ? "M" : "L"}${xCenterForIdx(p.i).toFixed(1)},${yForMs(p.p50).toFixed(1)}`,
                     )
                     .join(" ");
                   const p95Path = run
                     .map(
                       (p, k) =>
-                        `${k === 0 ? "M" : "L"}${xForIdx(p.i).toFixed(1)},${yForMs(p.p95).toFixed(1)}`,
+                        `${k === 0 ? "M" : "L"}${xCenterForIdx(p.i).toFixed(1)},${yForMs(p.p95).toFixed(1)}`,
                     )
                     .join(" ");
 
@@ -445,20 +619,20 @@ export default function DashboardCharts({
                     <g key={rIdx}>
                       <polygon
                         points={`${topPts} ${botPtsReversed}`}
-                        fill="rgba(52,211,153,0.16)"
+                        fill="rgba(52,211,153,0.18)"
                       />
                       <path
                         d={p95Path}
                         fill="none"
-                        stroke="rgba(52,211,153,0.48)"
-                        strokeWidth="1"
-                        strokeDasharray="2 2"
+                        stroke="rgba(52,211,153,0.58)"
+                        strokeWidth="1.2"
+                        strokeDasharray="3 3"
                       />
                       <path
                         d={p50Path}
                         fill="none"
                         stroke="#34d399"
-                        strokeWidth="1.75"
+                        strokeWidth="2"
                         strokeLinejoin="round"
                         strokeLinecap="round"
                       />
@@ -470,19 +644,19 @@ export default function DashboardCharts({
                 {hoverIdx !== null && (
                   <g>
                     <line
-                      x1={xForIdx(hoverIdx)}
+                      x1={xCenterForIdx(hoverIdx)}
                       y1={LAT_TOP}
-                      x2={xForIdx(hoverIdx)}
+                      x2={xCenterForIdx(hoverIdx)}
                       y2={LAT_H - LAT_BOT}
-                      stroke="rgba(226,232,240,0.65)"
+                      stroke="rgba(241,245,249,0.75)"
                       strokeWidth="1"
                       strokeDasharray="2 2"
                     />
                     {hovered && hovered.p95 !== null && (
                       <circle
-                        cx={xForIdx(hoverIdx)}
+                        cx={xCenterForIdx(hoverIdx)}
                         cy={yForMs(hovered.p95)}
-                        r="3"
+                        r="3.5"
                         fill="#6ee7b7"
                         stroke="#090d14"
                         strokeWidth="1.2"
@@ -490,9 +664,9 @@ export default function DashboardCharts({
                     )}
                     {hovered && hovered.p50 !== null && (
                       <circle
-                        cx={xForIdx(hoverIdx)}
+                        cx={xCenterForIdx(hoverIdx)}
                         cy={yForMs(hovered.p50)}
-                        r="3.5"
+                        r="4"
                         fill="#34d399"
                         stroke="#090d14"
                         strokeWidth="1.2"
@@ -501,26 +675,31 @@ export default function DashboardCharts({
                   </g>
                 )}
 
-                {/* Shared UTC X-axis labels */}
-                {xTickIndices.map((idx, pos) => {
-                  const anchor =
-                    pos === 0
-                      ? "start"
-                      : pos === xTickIndices.length - 1
-                        ? "end"
-                        : "middle";
+                {/* Round UTC clock X-axis ticks (11px high contrast) */}
+                {clockTicks.map((ms) => {
+                  const x = xForEpochMs(ms);
+                  if (x < PAD_L + 16 || x > W - PAD_R - 16) return null;
                   return (
-                    <text
-                      key={idx}
-                      x={xForIdx(idx)}
-                      y={LAT_H - 6}
-                      textAnchor={anchor}
-                      fill="rgba(148,163,184,0.72)"
-                      fontSize="10"
-                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                    >
-                      {formatUtcTick(series[idx].ts, range)}
-                    </text>
+                    <g key={ms}>
+                      <line
+                        x1={x}
+                        y1={LAT_H - LAT_BOT}
+                        x2={x}
+                        y2={LAT_H - LAT_BOT + 4}
+                        stroke="rgba(148,163,184,0.4)"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={x}
+                        y={LAT_H - 8}
+                        textAnchor="middle"
+                        fill="rgba(203,213,225,0.88)"
+                        fontSize="11"
+                        fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      >
+                        {formatUtcTick(ms, range)}
+                      </text>
+                    </g>
                   );
                 })}
               </svg>

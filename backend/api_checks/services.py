@@ -193,6 +193,15 @@ class APICheckService:
                     value = merge_redacted_headers(value, target.request_headers or {})
                 setattr(target, field, value)
         target.save()
+        if not target.enabled:
+            from incidents.services import IncidentService
+
+            IncidentService.close_incidents_for_resource(
+                organization_id=organization_id,
+                target_type="api_check",
+                target_id=target.id,
+                reason="Recurso pausado",
+            )
         from .tasks import run_api_check
         from common.executions import initial_scan
 

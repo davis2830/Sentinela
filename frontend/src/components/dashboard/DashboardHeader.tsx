@@ -186,7 +186,13 @@ export default function DashboardHeader({
         <div className="rounded-xl border border-amber-500/35 px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
           <span className="inline-flex items-center gap-2 text-amber-300/90 font-medium">
             <AlertTriangle size={14} className="text-amber-400 shrink-0" />
-            <span>Sin destinos de notificación</span>
+            <span>
+              {kpis.pending_with_incident > 0
+                ? `Hay ${kpis.pending_with_incident} ${kpis.pending_with_incident === 1 ? "incidente abierto" : "incidentes abiertos"} y nadie será notificado`
+                : kpis.down > 0 || kpis.degraded > 0
+                  ? "Hay problemas activos y nadie será notificado"
+                  : "Sin destinos de notificación"}
+            </span>
           </span>
           <Link
             to="/notifications"

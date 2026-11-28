@@ -189,7 +189,7 @@ class DNSMonitorServicesTest(TestCase):
         self.assertEqual(payload["expected_values"], ["104.21.91.196", "172.67.197.121"])
 
     def test_resolve_dns_query_detects_propagation_divergence(self):
-        fake_results = [
+        fake_divergent = [
             {
                 "resolver": "1.1.1.1",
                 "label": "Cloudflare",
@@ -204,19 +204,28 @@ class DNSMonitorServicesTest(TestCase):
                 "resolver": "8.8.8.8",
                 "label": "Google",
                 "success": True,
-                "values": ["216.198.79.64"],
+                "values": ["198.51.100.10"],
                 "ttl": 300,
                 "latency_ms": 18.0,
                 "error_type": None,
                 "error_message": None,
             },
         ]
-        with patch.object(DNSMonitorService, "_query_single_resolver", side_effect=fake_results):
+        with patch.object(DNSMonitorService, "_query_single_resolver", side_effect=fake_divergent):
             result = DNSMonitorService.resolve_dns_query("gctorque.com", "A")
         self.assertTrue(result["success"])
         self.assertEqual(result["resolver"], "1.1.1.1")
         self.assertEqual(result["propagation_status"], "propagating")
         self.assertEqual(len(result["resolver_results"]), 2)
+
+        # Same /24 prefix across resolvers is CDN IP rotation ("rotating"), not propagation drift
+        fake_rotating = [
+            {**fake_divergent[0], "values": ["216.198.79.65"]},
+            {**fake_divergent[1], "values": ["216.198.79.64"]},
+        ]
+        with patch.object(DNSMonitorService, "_query_single_resolver", side_effect=fake_rotating):
+            rot = DNSMonitorService.resolve_dns_query("gctorque.com", "A")
+        self.assertEqual(rot["propagation_status"], "rotating")
 
     def test_linked_and_suggested_targets_prioritize_active_targets(self):
         paused_target = MonitoringTarget.objects.create(

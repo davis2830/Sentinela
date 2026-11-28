@@ -225,29 +225,40 @@ def build_dashboard_payload(
 
     # Include open incidents whose underlying resource is currently healthy/deleted
     # so "Pendientes" KPI and "Necesita atención" never contradict each other.
+    res_map = classified.get("resource_by_target_key") or {}
     if mod is None:
+        from common.dashboard.events import _humanize_incident
+
         for inc in orphan_incidents:
-            origin = "automatic" if getattr(inc, "source_alert_id", None) else "manual"
+            has_linked_alerts = bool(inc.incident_alerts.all())
+            origin = "automatic" if has_linked_alerts else "manual"
             inc_state = "down" if inc.priority == "critical" else "degraded"
             is_acked = inc.status == "investigating" or bool(getattr(inc, "acknowledged_at", None))
+            linked_res = res_map.get((inc.target_type, str(inc.target_id))) if inc.target_id else None
+            res_name, reason_es, _badge, _raw = _humanize_incident(inc)
             attention_all.append(
                 {
                     "id": str(inc.id),
                     "module": "incident",
-                    "name": inc.title,
+                    "name": res_name,
+                    "host": linked_res.host if linked_res else "",
+                    "is_stale": False,
                     "state": inc_state,
-                    "state_reason": inc.impacted_service or "incidente abierto",
+                    "state_reason": reason_es or "incidente abierto",
                     "state_since": _epoch_ms(inc.opened_at),
                     "last_check_at": None,
                     "cadence_seconds": 0,
                     "impact": 1,
                     "acknowledged": is_acked,
                     "acknowledged_by": (
-                        (inc.assigned_to.get_full_name() or inc.assigned_to.email)
-                        if getattr(inc, "assigned_to", None)
-                        else None
+                        inc.assigned_to_name
+                        or (
+                            (inc.assigned_to.get_full_name() or inc.assigned_to.email)
+                            if getattr(inc, "assigned_to", None)
+                            else None
+                        )
                     ),
-                    "alert_id": str(inc.source_alert_id) if getattr(inc, "source_alert_id", None) else None,
+                    "alert_id": None,
                     "incident_id": str(inc.id),
                     "incident_origin": origin,
                     "incident_title": inc.title,
@@ -318,13 +329,29 @@ def build_dashboard_payload(
     else:
         overall_status = "operational"
 
-    changes = build_recent_changes(organization_id, module_filter=mod, limit=12)
+    changes = build_recent_changes(
+        organization_id,
+        module_filter=mod,
+        range_key=range_key,
+        limit=12,
+        now=now,
+    )
     expiring = build_upcoming_expirations(
         organization_id=organization_id,
         ssl_warning_days=classified["ssl_thresholds"]["warning_days"],
         domain_warning_days=classified["domain_thresholds"]["warning_days"],
         now=now,
     )
+
+    cov_pct = ts_data["coverage_pct"]
+    if ts_data["availability"] is None:
+        avail_status = "none"
+    elif cov_pct is not None and cov_pct < 50.0:
+        avail_status = "insufficient"
+    elif cov_pct is not None and cov_pct < 95.0:
+        avail_status = "partial"
+    else:
+        avail_status = "ok"
 
     payload = {
         "generated_at": _epoch_ms(now),
@@ -341,9 +368,10 @@ def build_dashboard_payload(
             "total": len(active_resources),
             "total_all": len(resources),
             "availability": ts_data["availability"],
+            "availability_status": avail_status,
             "downtime_min": ts_data["downtime_min"],
             "downtime_resources": ts_data["downtime_resources"],
-            "coverage_pct": ts_data["coverage_pct"],
+            "coverage_pct": cov_pct,
             "p50_ms": ts_data["p50_ms"],
             "p95_ms": ts_data["p95_ms"],
             "p95_prev_ms": ts_data["p95_prev_ms"],
@@ -370,6 +398,9 @@ def build_dashboard_payload(
             "scheduler_stopped_since": sched["stopped_since"],
             "scheduler_last_beat": sched["scheduler_last_beat"],
             "last_check_at": sched["last_check_at"],
+            "primary_stopped_gap": ts_data["primary_stopped_gap"],
+            "stopped_gaps": ts_data["stopped_gaps"],
+            "changes_scope": range_key,
             "plan_tier": public_tier,
             "allowed_ranges": ["1h", "6h", "24h", "7d"],
         },

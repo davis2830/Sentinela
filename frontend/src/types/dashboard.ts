@@ -17,6 +17,11 @@ export type NormalizedResourceState =
   | "paused"
   | "maintenance";
 
+export interface StoppedGap {
+  from_ts: number;
+  to_ts: number;
+}
+
 export interface DashboardKpis {
   healthy: number;
   degraded: number;
@@ -27,6 +32,7 @@ export interface DashboardKpis {
   total: number;
   total_all: number;
   availability: number | null;
+  availability_status: "ok" | "partial" | "insufficient" | "none";
   downtime_min: number;
   downtime_resources: number;
   coverage_pct: number | null;
@@ -60,6 +66,8 @@ export interface DashboardAttentionItem {
   id: string;
   module: DashboardModuleKey | "incident";
   name: string;
+  host?: string;
+  is_stale?: boolean;
   state: NormalizedResourceState;
   state_reason: string;
   state_since: number | null;
@@ -89,6 +97,8 @@ export interface DashboardChangeEvent {
   from: string;
   to: string;
   label: string;
+  badge?: string | null;
+  detail?: string | null;
   link: string;
 }
 
@@ -98,9 +108,16 @@ export interface DashboardSeriesBucket {
   degraded: number;
   fail: number;
   maintenance: number;
+  ok_sec?: number;
+  degraded_sec?: number;
+  fail_sec?: number;
+  maint_sec?: number;
   n: number;
   p50: number | null;
   p95: number | null;
+  gap_type?: "no_data" | "stopped" | null;
+  gap_from_ts?: number | null;
+  gap_to_ts?: number | null;
 }
 
 export interface DashboardExpiringItem {
@@ -124,6 +141,9 @@ export interface DashboardContext {
   scheduler_stopped_since: number | null;
   scheduler_last_beat: number | null;
   last_check_at: number | null;
+  primary_stopped_gap?: StoppedGap | null;
+  stopped_gaps?: StoppedGap[];
+  changes_scope?: DashboardRange;
   plan_tier: "free" | "pro" | "business";
   allowed_ranges: DashboardRange[];
 }

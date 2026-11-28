@@ -4,10 +4,21 @@ import {
   ArrowRight,
   CheckCircle2,
   HelpCircle,
+  Wrench,
   XCircle,
 } from "lucide-react";
-import type { DashboardChangeEvent } from "../../types/dashboard";
+import type {
+  DashboardChangeEvent,
+  DashboardRange,
+} from "../../types/dashboard";
 import { formatRelativeSince } from "./DashboardHeader";
+
+const RANGE_LABELS: Record<DashboardRange, string> = {
+  "1h": "1 h",
+  "6h": "6 h",
+  "24h": "24 h",
+  "7d": "7 d",
+};
 
 function formatExactUtc(epochMs: number): string {
   const d = new Date(epochMs);
@@ -26,10 +37,12 @@ function formatExactUtc(epochMs: number): string {
 
 interface DashboardRecentChangesProps {
   events: DashboardChangeEvent[];
+  range: DashboardRange;
 }
 
 export default function DashboardRecentChanges({
   events,
+  range,
 }: DashboardRecentChangesProps) {
   const renderIcon = (toState: string) => {
     if (toState === "healthy") {
@@ -41,6 +54,9 @@ export default function DashboardRecentChanges({
     if (toState === "down") {
       return <XCircle size={13} className="text-rose-400 shrink-0" />;
     }
+    if (toState === "maintenance") {
+      return <Wrench size={13} className="text-slate-400 shrink-0" />;
+    }
     return <HelpCircle size={13} className="text-slate-400 shrink-0" />;
   };
 
@@ -50,9 +66,14 @@ export default function DashboardRecentChanges({
       className="rounded-2xl border border-border-base bg-bg-card overflow-hidden flex flex-col"
     >
       <div className="px-4 py-2.5 border-b border-border-base/70 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-text-main">
-          Cambios recientes
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xs font-semibold text-text-main">
+            Cambios recientes
+          </h2>
+          <span className="font-mono text-[11px] text-text-dim">
+            {RANGE_LABELS[range]}
+          </span>
+        </div>
         <Link
           to="/audit-logs"
           className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-accent-green transition-colors"
@@ -64,37 +85,43 @@ export default function DashboardRecentChanges({
 
       {events.length === 0 ? (
         <div className="px-4 py-6 text-xs text-text-dim">
-          Sin cambios de estado recientes
+          Sin cambios de estado en el rango seleccionado ({RANGE_LABELS[range]})
         </div>
       ) : (
         <div className="divide-y divide-border-base/50">
-          {events.map((ev) => (
-            <Link
-              key={ev.id}
-              to={ev.link}
-              className="px-4 h-9 flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 transition-colors text-xs"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                {renderIcon(ev.to)}
-                <span className="font-mono text-text-main truncate max-w-[160px] sm:max-w-[200px]">
-                  {ev.resource}
-                </span>
-                <span
-                  className="text-text-muted truncate"
-                  title={ev.label}
-                >
-                  {ev.label}
-                </span>
-              </div>
-
-              <span
-                title={formatExactUtc(ev.at)}
-                className="font-mono text-[11px] text-text-dim whitespace-nowrap shrink-0 tabular-nums"
+          {events.map((ev) => {
+            const fullTooltip = ev.detail
+              ? `${ev.resource} · ${ev.label}\n${ev.detail}`
+              : `${ev.resource} · ${ev.label}`;
+            return (
+              <Link
+                key={ev.id}
+                to={ev.link}
+                title={fullTooltip}
+                className="px-4 h-9 flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 transition-colors text-xs"
               >
-                hace {formatRelativeSince(ev.at)}
-              </span>
-            </Link>
-          ))}
+                <div className="flex items-center gap-2 min-w-0">
+                  {renderIcon(ev.to)}
+                  <span className="font-sans font-semibold text-text-main truncate max-w-[160px] sm:max-w-[190px]">
+                    {ev.resource}
+                  </span>
+                  {ev.badge && (
+                    <span className="text-[10px] px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 shrink-0">
+                      {ev.badge}
+                    </span>
+                  )}
+                  <span className="text-text-muted truncate">{ev.label}</span>
+                </div>
+
+                <span
+                  title={formatExactUtc(ev.at)}
+                  className="font-mono text-[11px] text-text-dim whitespace-nowrap shrink-0 tabular-nums"
+                >
+                  hace {formatRelativeSince(ev.at)}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </section>

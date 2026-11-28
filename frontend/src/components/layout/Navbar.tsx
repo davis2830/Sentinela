@@ -7,8 +7,7 @@ import BetaFeedbackLink from "../common/BetaFeedbackLink";
 import NavbarFrame from "./NavbarFrame";
 
 function formatElapsedShort(seconds: number): string {
-  if (seconds < 5) return "recién";
-  if (seconds < 60) return `hace ${seconds} s`;
+  if (seconds < 60) return `hace ${Math.max(1, seconds)} s`;
   const mins = Math.floor(seconds / 60);
   if (mins < 60) return `hace ${mins} min`;
   return `hace ${Math.floor(mins / 60)} h`;

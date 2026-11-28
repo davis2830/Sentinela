@@ -111,6 +111,52 @@ class IncidentService:
 
     @staticmethod
     @transaction.atomic
+    def close_incidents_for_resource(
+        organization_id,
+        target_type: str,
+        target_id,
+        reason: str = "Recurso pausado o eliminado",
+        actor_name: str = "Sistema",
+    ) -> int:
+        """Auto-close open incidents when their monitored resource is paused or deleted."""
+        if not target_type or not target_id:
+            return 0
+        open_qs = Incident.objects.filter(
+            organization_id=organization_id,
+            target_type=target_type,
+            target_id=target_id,
+        ).exclude(status__in=[Incident.Status.RESOLVED, Incident.Status.CLOSED])
+        now = timezone.now()
+        closed_count = 0
+        for inc in open_qs:
+            old_status = inc.status
+            inc.status = Incident.Status.CLOSED
+            if not inc.resolved_at:
+                inc.resolved_at = now
+            inc.closed_at = now
+            if not inc.resolution_summary:
+                inc.resolution_summary = reason
+            inc.save(
+                update_fields=[
+                    "status",
+                    "resolved_at",
+                    "closed_at",
+                    "resolution_summary",
+                ]
+            )
+            IncidentTimelineEvent.objects.create(
+                incident=inc,
+                event_type=IncidentTimelineEvent.EventType.CLOSED,
+                description=f"Incidente cerrado automáticamente: {reason}",
+                old_value=old_status,
+                new_value=Incident.Status.CLOSED,
+                actor_name=actor_name,
+            )
+            closed_count += 1
+        return closed_count
+
+    @staticmethod
+    @transaction.atomic
     def update_status(incident_id, organization_id, new_status, actor_name="Sistema"):
         """Update incident status, record timeline event and manage MTTA/MTTR timestamps."""
         incident = Incident.objects.get(id=incident_id, organization_id=organization_id)

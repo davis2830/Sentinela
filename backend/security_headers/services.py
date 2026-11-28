@@ -124,20 +124,32 @@ class SecurityHeadersService:
         return SecurityHeaderTarget.objects.get(id=target_id, organization_id=organization_id)
 
     @staticmethod
+    def _normalize_site_url(raw_url: str) -> str:
+        from urllib.parse import urlparse
+
+        cleaned = (raw_url or "").strip()
+        if not cleaned:
+            return ""
+        parsed = urlparse(cleaned if "://" in cleaned else f"https://{cleaned}")
+        scheme = (parsed.scheme or "https").lower()
+        host = (parsed.hostname or "").lower()
+        port = f":{parsed.port}" if parsed.port and not ((scheme == "https" and parsed.port == 443) or (scheme == "http" and parsed.port == 80)) else ""
+        path = (parsed.path or "").rstrip("/")
+        return f"{scheme}://{host}{port}{path}"
+
+    @staticmethod
     @transaction.atomic
     @beta_creation("security_headers")
     def create_target(organization_id, name, url, enabled=True):
-        """Create a new security header target.
+        """Create a new security header target (rejecting duplicate normalized URLs)."""
+        norm_new = SecurityHeadersService._normalize_site_url(url)
+        if norm_new:
+            for existing_url in SecurityHeaderTarget.objects.filter(
+                organization_id=organization_id
+            ).values_list("url", flat=True):
+                if SecurityHeadersService._normalize_site_url(existing_url) == norm_new:
+                    raise ValueError("Ya existe este sitio en Cabeceras de seguridad.")
 
-        Args:
-            organization_id: UUID of the organization.
-            name: Display name for the target.
-            url: URL to scan for security headers.
-            enabled: Whether scans are active (default True).
-
-        Returns:
-            The created SecurityHeaderTarget instance.
-        """
         target = SecurityHeaderTarget.objects.create(
             organization_id=organization_id,
             name=name,
@@ -159,6 +171,16 @@ class SecurityHeadersService:
             if value is not None:
                 setattr(target, field, value)
         target.save()
+        if not target.enabled:
+            from incidents.services import IncidentService
+
+            IncidentService.close_incidents_for_resource(
+                organization_id=organization_id,
+                target_type="security_headers",
+                target_id=target.id,
+                reason="Recurso pausado",
+            )
+            return target
         from .tasks import scan_security_headers
         from common.executions import initial_scan
 

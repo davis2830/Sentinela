@@ -258,10 +258,19 @@ class DNSMonitorService:
         ttl = primary["ttl"]
         latency_ms = primary["latency_ms"]
 
-        # Compare value sets across all succeeding resolvers to detect propagation drift
+        # Compare value sets across all succeeding resolvers to detect propagation drift vs CDN IP rotation
         if len(succeeded) >= 2:
             sets = [frozenset(v.lower() for v in r["values"]) for r in succeeded]
-            propagation_status = "consistent" if len(set(sets)) == 1 else "propagating"
+            if len(set(sets)) == 1:
+                propagation_status = "consistent"
+            elif rec_type in ("A", "AAAA"):
+                cidr_sets = [
+                    frozenset(DNSMonitorService._values_to_cidr_reference(r["values"]))
+                    for r in succeeded
+                ]
+                propagation_status = "rotating" if len(set(cidr_sets)) == 1 else "propagating"
+            else:
+                propagation_status = "propagating"
         else:
             propagation_status = "consistent"
 
@@ -519,8 +528,20 @@ class DNSMonitorService:
                 for rr in succeeded_rr
             ):
                 record.propagation_status = "consistent"
-        # Compare sets so round-robin IP ordering never triggers false mutations
+        # Compare sets so round-robin IP ordering never triggers false mutations.
+        # For A/AAAA records rotating within the same /24 (IPv4) or /48 (IPv6) range,
+        # classify as "rotating" and avoid flooding change history when CIDR prefixes are unchanged.
         value_changed = bool(old_set) and (old_set != new_set)
+        is_cidr_rotation = False
+        if value_changed and record.record_type in ("A", "AAAA"):
+            old_cidrs = DNSMonitorService._values_to_cidr_reference(old_set)
+            new_cidrs = DNSMonitorService._values_to_cidr_reference(new_set)
+            if old_cidrs and old_cidrs == new_cidrs:
+                is_cidr_rotation = True
+                if record.propagation_status != "consistent":
+                    record.propagation_status = "rotating"
+                elif record.reference_mode == DNSRecord.ReferenceMode.EXACT:
+                    record.propagation_status = "rotating"
 
         record.value = canonical_new
         record.ttl = ttl
@@ -528,7 +549,10 @@ class DNSMonitorService:
             record.response_time_ms = response_time_ms
         record.last_scanned_at = now
 
-        if value_changed:
+        if value_changed and not (
+            is_cidr_rotation
+            and record.reference_mode in (DNSRecord.ReferenceMode.CIDR, DNSRecord.ReferenceMode.PROVIDER)
+        ):
             record.last_change_at = now
             DNSChangeHistory.objects.create(
                 record=record,

@@ -299,13 +299,12 @@ export default function DashboardPage() {
       {toast && (
         <div
           role="status"
-          className={`fixed right-5 top-5 z-[70] flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 shadow-2xl ${
-            toast.type === "success"
-              ? "border-accent-green/40 bg-bg-card text-accent-green"
-              : toast.type === "error"
-                ? "border-rose-500/40 bg-bg-card text-rose-400"
-                : "border-border-accent bg-bg-card text-text-main"
-          }`}
+          className={`fixed right-5 top-5 z-[70] flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 shadow-2xl ${toast.type === "success"
+            ? "border-accent-green/40 bg-bg-card text-accent-green"
+            : toast.type === "error"
+              ? "border-rose-500/40 bg-bg-card text-rose-400"
+              : "border-border-accent bg-bg-card text-text-main"
+            }`}
         >
           {toast.type === "success" ? (
             <CheckCircle2 size={15} className="shrink-0" />
@@ -345,10 +344,12 @@ export default function DashboardPage() {
         staleSinceMs={data.generated_at}
       />
 
-      {/* Account-level banners */}
+      {/* Account-level banners (2FA reminder hidden during active incidents/outages) */}
       <div className="space-y-1.5">
         <TrialStatusBanner />
-        <TwoFactorReminderBanner />
+        <TwoFactorReminderBanner
+          suppress={data.status !== "operational" && data.status !== "empty"}
+        />
       </div>
 
       {/* Empty / brand-new account onboarding (no empty charts) */}
@@ -431,7 +432,11 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* 2. Four KPIs */}
-          <DashboardKpiStrip kpis={data.kpis} range={range} />
+          <DashboardKpiStrip
+            kpis={data.kpis}
+            range={range}
+            primaryStoppedGap={data.context.primary_stopped_gap}
+          />
 
           {/* 3. Seven-module strip (clickable filter) */}
           <DashboardModuleStrip
@@ -440,7 +445,7 @@ export default function DashboardPage() {
             onSelectModule={setActiveModule}
           />
 
-          {/* 4 & 5. Attention list + Recent state transitions */}
+          {/* 4 & 5. Attention list (grouped by site) + Recent state transitions */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-7">
               <DashboardAttentionList
@@ -459,14 +464,15 @@ export default function DashboardPage() {
             </div>
 
             <div className="lg:col-span-5">
-              <DashboardRecentChanges events={data.changes} />
+              <DashboardRecentChanges events={data.changes} range={range} />
             </div>
           </div>
 
-          {/* 6. Two synchronized charts: StatusBar + LatencyBand (p50 / p95) */}
+          {/* 6. Two synchronized full-width charts: Proportional StatusBar + LatencyBand */}
           <DashboardCharts
             series={data.series}
             range={range}
+            bucketSeconds={data.bucket_seconds}
             latencyLimitMs={data.latency_limit_ms}
             activeModule={activeModule}
           />

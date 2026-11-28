@@ -244,3 +244,68 @@ class UnifiedDashboardTests(TestCase):
         after = self.client.get("/api/v1/dashboard/?range=6h&refresh=1").json()["data"]
         self.assertEqual(after["kpis"]["pending"], 0)
         self.assertTrue(after["attention"][0]["acknowledged"])
+
+    def test_paused_incident_autoclose_dns_rotating_humanized_changes_and_duplicate_headers(self):
+        from dns_monitor.models import DNSRecord
+        from incidents.models import Incident
+        from monitoring.services import MonitoringService
+        from security_headers.services import SecurityHeadersService
+
+        now = timezone.now()
+        t = MonitoringTarget.objects.create(
+            organization=self.org,
+            name="test",
+            target_type="https",
+            endpoint="https://www.gctorque.com/health",
+            last_status="down",
+            last_checked_at=now - timedelta(seconds=20),
+            enabled=True,
+        )
+        inc = Incident.objects.create(
+            organization=self.org,
+            title="Incidente: [FLAPPING] Slow response time: test",
+            status=Incident.Status.OPEN,
+            priority=Incident.Priority.HIGH,
+            impacted_service="test",
+            target_type="monitoring",
+            target_id=t.id,
+        )
+
+        # Pausing target auto-closes its open incident
+        MonitoringService.update_target(t.id, self.org.id, enabled=False)
+        inc.refresh_from_db()
+        self.assertEqual(inc.status, Incident.Status.CLOSED)
+        self.assertIsNotNone(inc.resolved_at)
+
+        # DNS record rotating within the same /24 should classify as healthy, not degraded
+        DNSRecord.objects.create(
+            organization=self.org,
+            domain="gctorque.com",
+            record_type="A",
+            value="216.198.79.1\n64.29.17.1",
+            expected_values=["216.198.79.65", "64.29.17.65"],
+            reference_mode="exact",
+            matches_expected=False,
+            propagation_status="rotating",
+            last_attempt_status="success",
+            last_scanned_at=now - timedelta(seconds=30),
+        )
+
+        # Security headers duplicate normalized URL is rejected
+        SecurityHeadersService.create_target(self.org.id, "gctorque", "https://gctorque.com/")
+        with self.assertRaises(ValueError) as ctx:
+            SecurityHeadersService.create_target(self.org.id, "gctorque dup", "https://gctorque.com")
+        self.assertIn("Ya existe este sitio", str(ctx.exception))
+
+        payload = self.client.get("/api/v1/dashboard/?range=6h&refresh=1").json()["data"]
+        # Paused resource incident must NOT inflate pending
+        self.assertEqual(payload["kpis"]["pending"], 0)
+        # DNS rotating record is healthy (1/1)
+        dns_mod = next(m for m in payload["modules"] if m["key"] == "dns")
+        self.assertEqual(dns_mod["healthy"], 1)
+        self.assertEqual(dns_mod["degraded"], 0)
+        # Changes contain humanized Spanish incident open + close with badge "Inestable"
+        inc_events = [c for c in payload["changes"] if c["module"] == "incidents"]
+        self.assertGreaterEqual(len(inc_events), 2)
+        self.assertTrue(any(e["badge"] == "Inestable" and "respuesta lenta" in e["label"] for e in inc_events))
+        self.assertTrue(any("incidente cerrado" in e["label"] for e in inc_events))

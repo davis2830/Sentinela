@@ -151,13 +151,30 @@ class MonitoringService:
             if value is not None:
                 setattr(target, field, value)
         target.save()
+        if not target.enabled:
+            from incidents.services import IncidentService
+
+            IncidentService.close_incidents_for_resource(
+                organization_id=organization_id,
+                target_type="monitoring",
+                target_id=target.id,
+                reason="Recurso pausado",
+            )
         return target
 
     @staticmethod
     @transaction.atomic
     def delete_target(target_id, organization_id):
-        """Delete a monitoring target."""
+        """Delete a monitoring target and close any open incidents tied to it."""
         target = MonitoringTarget.objects.get(id=target_id, organization_id=organization_id)
+        from incidents.services import IncidentService
+
+        IncidentService.close_incidents_for_resource(
+            organization_id=organization_id,
+            target_type="monitoring",
+            target_id=target.id,
+            reason="Recurso eliminado",
+        )
         target.delete()
 
     @staticmethod

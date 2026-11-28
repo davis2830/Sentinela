@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import type {
   DashboardModuleKey,
   DashboardModuleSummary,
@@ -24,13 +24,26 @@ export default function DashboardModuleStrip({
   activeModule,
   onSelectModule,
 }: DashboardModuleStripProps) {
+  const activeLabel =
+    modules.find((m) => m.key === activeModule)?.label ?? null;
+
   return (
     <section aria-label="Estado por módulo" className="space-y-2">
       {/* Single legend for the entire dashboard */}
       <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-text-dim px-0.5">
-        <span className="font-medium text-text-muted">
-          Módulos · clic para filtrar
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-text-muted">Módulos</span>
+          {activeModule && activeLabel && (
+            <button
+              type="button"
+              onClick={() => onSelectModule(null)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-accent-green/40 bg-accent-green/10 text-[11px] text-accent-green hover:bg-accent-green/20 transition-colors cursor-pointer !min-h-0"
+            >
+              <span>Filtrando: {activeLabel}</span>
+              <X size={11} />
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-emerald-500/80" />
