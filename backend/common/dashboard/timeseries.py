@@ -111,7 +111,7 @@ def build_dashboard_timeseries(
     if not bucket_epochs:
         bucket_epochs = [start_epoch]
 
-    # Per-bucket accumulators (seconds weighted by check coverage + successful-only latencies)
+    # Per-bucket accumulators (seconds weighted by check coverage + successful-only latencies + peak attribution)
     buckets = {
         ep: {
             "ok_sec": 0.0,
@@ -123,6 +123,9 @@ def build_dashboard_timeseries(
             "fail_count": 0,
             "maint_count": 0,
             "ok_lats": [],
+            "peak_ms": None,
+            "peak_resource": None,
+            "peak_ts": None,
         }
         for ep in bucket_epochs
     }
@@ -142,12 +145,12 @@ def build_dashboard_timeseries(
     if include_uptime:
         for row in MonitoringTarget.objects.filter(
             organization_id=organization_id, enabled=True
-        ).values("id", "interval", "max_latency_ms", "created_at"):
+        ).values("id", "name", "interval", "max_latency_ms", "created_at"):
             uptime_targets[str(row["id"])] = row
     if include_api:
         for row in APICheckTarget.objects.filter(
             organization_id=organization_id, enabled=True
-        ).values("id", "check_interval", "expected_response_time_ms", "created_at"):
+        ).values("id", "name", "check_interval", "expected_response_time_ms", "created_at"):
             api_targets[str(row["id"])] = row
 
     all_ok_lats: list[float] = []
@@ -220,6 +223,10 @@ def build_dashboard_timeseries(
                 if lat_eligible and lat is not None and lat >= 0:
                     f_lat = float(lat)
                     b["ok_lats"].append(f_lat)
+                    if b["peak_ms"] is None or f_lat > b["peak_ms"]:
+                        b["peak_ms"] = round(f_lat, 1)
+                        b["peak_resource"] = meta.get("name") or None
+                        b["peak_ts"] = int(ts * 1000)
                     all_ok_lats.append(f_lat)
                     if is_api:
                         api_ok_lats.append(f_lat)
@@ -302,6 +309,9 @@ def build_dashboard_timeseries(
                 "n": n,
                 "p50": _percentile(b["ok_lats"], 50),
                 "p95": _percentile(b["ok_lats"], 95),
+                "peak_ms": b["peak_ms"],
+                "peak_resource": b["peak_resource"],
+                "peak_ts": b["peak_ts"],
                 "gap_type": None,
                 "gap_from_ts": None,
                 "gap_to_ts": None,

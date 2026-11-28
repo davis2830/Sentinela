@@ -20,6 +20,20 @@ const RANGE_LABELS: Record<DashboardRange, string> = {
   "7d": "7 d",
 };
 
+const MODULE_LABELS: Record<string, string> = {
+  uptime: "Uptime",
+  api: "API",
+  ssl: "SSL",
+  dns: "DNS",
+  domain: "Dominios",
+  security: "Cabeceras",
+  guardian: "Guardianes",
+  incidents: "Incidentes",
+  maintenance: "Mantenimiento",
+  system: "Sistema",
+  alerts: "Alertas",
+};
+
 function formatExactUtc(epochMs: number): string {
   const d = new Date(epochMs);
   const hh = String(d.getUTCHours()).padStart(2, "0");
@@ -60,6 +74,8 @@ export default function DashboardRecentChanges({
     return <HelpCircle size={13} className="text-slate-400 shrink-0" />;
   };
 
+  const visibleEvents = events.slice(0, 6);
+
   return (
     <section
       aria-label="Cambios recientes"
@@ -83,34 +99,48 @@ export default function DashboardRecentChanges({
         </Link>
       </div>
 
-      {events.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <div className="px-4 py-6 text-xs text-text-dim">
           Sin cambios de estado en el rango seleccionado ({RANGE_LABELS[range]})
         </div>
       ) : (
         <div className="divide-y divide-border-base/50">
-          {events.map((ev) => {
-            const fullTooltip = ev.detail
-              ? `${ev.resource} · ${ev.label}\n${ev.detail}`
-              : `${ev.resource} · ${ev.label}`;
+          {visibleEvents.map((ev) => {
+            const modLabel = MODULE_LABELS[ev.module] ?? ev.module;
+            const fullTooltip = [
+              `${ev.resource} · ${ev.label}`,
+              ev.secondary ? ev.secondary : null,
+              ev.detail ? ev.detail : null,
+            ]
+              .filter(Boolean)
+              .join("\n");
+
             return (
               <Link
                 key={ev.id}
                 to={ev.link}
                 title={fullTooltip}
-                className="px-4 h-9 flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 transition-colors text-xs"
+                className="px-4 h-10 flex items-center justify-between gap-2.5 hover:bg-bg-card-hover/60 transition-colors text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   {renderIcon(ev.to)}
-                  <span className="font-sans font-semibold text-text-main truncate max-w-[160px] sm:max-w-[190px]">
+                  <span className="font-sans font-semibold text-text-main truncate max-w-[145px] sm:max-w-[175px]">
                     {ev.resource}
+                  </span>
+                  <span className="text-[10px] px-1.5 py-px rounded border border-border-base/80 bg-bg-dark/80 text-text-dim shrink-0">
+                    {modLabel}
                   </span>
                   {ev.badge && (
                     <span className="text-[10px] px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 shrink-0">
                       {ev.badge}
                     </span>
                   )}
-                  <span className="text-text-muted truncate">{ev.label}</span>
+                  <span className="text-text-muted truncate">
+                    {ev.label}
+                    {ev.secondary && (
+                      <span className="text-text-dim"> · {ev.secondary}</span>
+                    )}
+                  </span>
                 </div>
 
                 <span

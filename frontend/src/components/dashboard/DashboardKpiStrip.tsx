@@ -42,19 +42,18 @@ export default function DashboardKpiStrip({
     .filter(Boolean)
     .join("\n");
 
-  const stoppedSpan = primaryStoppedGap
-    ? `monitoreo detenido de ${formatUtcHhMm(primaryStoppedGap.from_ts)} a ${formatUtcHhMm(primaryStoppedGap.to_ts)} UTC`
+  const stoppedShort = primaryStoppedGap
+    ? `sin datos ${formatUtcHhMm(primaryStoppedGap.from_ts)}–${formatUtcHhMm(primaryStoppedGap.to_ts)} UTC`
     : null;
 
   const availTooltip = [
     "Solo Uptime y Endpoints API, ponderado por tiempo de cobertura real y excluyendo mantenimiento.",
     "Cobertura >= 95 %: valor completo · 50–95 %: parcial · < 50 %: datos insuficientes.",
-    stoppedSpan ? `Hueco detectado: ${stoppedSpan}.` : null,
+    stoppedShort ? `Hueco detectado: ${stoppedShort}.` : null,
   ]
     .filter(Boolean)
     .join("\n");
 
-  // Subtle 2px top accent bar per KPI; primary numbers stay crisp white so red retains weight
   const healthBarColor =
     kpis.total === 0
       ? "bg-border-base"
@@ -80,6 +79,8 @@ export default function DashboardKpiStrip({
       : kpis.down > 0
         ? "bg-rose-500/80"
         : "bg-amber-400/80";
+
+  const ackedCount = kpis.pending_acknowledged ?? 0;
 
   return (
     <section
@@ -111,7 +112,9 @@ export default function DashboardKpiStrip({
           {kpis.total === 0 ? (
             <span>Sin recursos activos</span>
           ) : kpis.down === 0 && kpis.degraded === 0 && kpis.no_data === 0 ? (
-            <span className="text-emerald-400/90">Todos los recursos en verde</span>
+            <span className="text-emerald-400/90">
+              Todos los recursos en verde
+            </span>
           ) : (
             <>
               {kpis.down > 0 && (
@@ -135,7 +138,7 @@ export default function DashboardKpiStrip({
         </p>
       </div>
 
-      {/* 2. Disponibilidad · {range} (coverage tiers: >=95%, 50-95% parcial, <50% insuficiente) */}
+      {/* 2. Disponibilidad · {range} — crisp 2-line footer when partial/insufficient */}
       <div
         className="relative rounded-2xl border border-border-base bg-bg-card px-4 py-3.5 space-y-1 overflow-hidden"
         title={availTooltip}
@@ -166,43 +169,37 @@ export default function DashboardKpiStrip({
             <span className="text-2xl font-bold text-text-dim">—</span>
           )}
         </div>
-        <p className="text-[11px] text-text-dim truncate" title={stoppedSpan ?? undefined}>
-          {availStatus === "none" ? (
-            "Sin checks de Uptime/API en el periodo"
-          ) : availStatus === "insufficient" ? (
-            stoppedSpan ? (
-              <span className="text-amber-300/90">
-                datos insuficientes · {stoppedSpan}
-              </span>
-            ) : (
-              <span>
-                datos insuficientes · cobertura{" "}
-                {kpis.coverage_pct !== null ? Math.round(kpis.coverage_pct) : 0} %
-              </span>
-            )
-          ) : availStatus === "partial" ? (
-            stoppedSpan ? (
-              <span>
-                cobertura {Math.round(kpis.coverage_pct ?? 0)} % · {stoppedSpan}
-              </span>
-            ) : (
-              <span>
-                cobertura {Math.round(kpis.coverage_pct ?? 0)} % ·{" "}
-                {Math.round(kpis.downtime_min)} min caídos
-              </span>
-            )
-          ) : kpis.downtime_min > 0 ? (
-            <span>
-              <span className="text-rose-400 font-medium">
-                {Math.round(kpis.downtime_min)} min caídos
-              </span>{" "}
-              ({kpis.downtime_resources}{" "}
-              {kpis.downtime_resources === 1 ? "recurso" : "recursos"})
-            </span>
-          ) : (
-            "Sin tiempo caído en Uptime y API"
-          )}
-        </p>
+
+        {availStatus === "none" ? (
+          <p className="text-[11px] text-text-dim">
+            Sin checks de Uptime/API en el periodo
+          </p>
+        ) : availStatus === "insufficient" || availStatus === "partial" ? (
+          <div className="text-[11px] leading-snug space-y-0.5">
+            <p className="text-text-muted font-mono tabular-nums">
+              cobertura{" "}
+              {kpis.coverage_pct !== null ? Math.round(kpis.coverage_pct) : 0} %
+              {availStatus === "insufficient" ? " · datos insuficientes" : ""}
+            </p>
+            {stoppedShort && (
+              <p className="text-amber-300/90 font-mono tabular-nums">
+                {stoppedShort}
+              </p>
+            )}
+          </div>
+        ) : kpis.downtime_min > 0 ? (
+          <p className="text-[11px] text-text-dim truncate">
+            <span className="text-rose-400 font-medium">
+              {Math.round(kpis.downtime_min)} min caídos
+            </span>{" "}
+            ({kpis.downtime_resources}{" "}
+            {kpis.downtime_resources === 1 ? "recurso" : "recursos"})
+          </p>
+        ) : (
+          <p className="text-[11px] text-text-dim">
+            Sin tiempo caído en Uptime y API
+          </p>
+        )}
       </div>
 
       {/* 3. Latencia p95 · {range} */}
@@ -261,33 +258,38 @@ export default function DashboardKpiStrip({
         </p>
       </div>
 
-      {/* 4. Pendientes · Ahora */}
+      {/* 4. Pendientes · Ahora (no redundant "pendientes" word; actionable breakdown) */}
       <div className="relative rounded-2xl border border-border-base bg-bg-card px-4 py-3.5 space-y-1 overflow-hidden">
         <div className={`absolute inset-x-0 top-0 h-[2px] ${pendingBarColor}`} />
         <div className="flex items-center justify-between text-[11px] text-text-dim">
           <span className="font-medium text-text-muted">Pendientes</span>
           <span className="font-mono">Ahora</span>
         </div>
-        <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+        <div className="flex items-baseline gap-2 font-mono tabular-nums">
           <span className="text-2xl font-bold text-text-main">
             {kpis.pending}
           </span>
-          <span className="text-xs font-sans text-text-muted">
-            {kpis.pending === 1 ? "pendiente" : "pendientes"}
-          </span>
         </div>
         <p className="text-[11px] text-text-dim truncate">
-          {kpis.pending === 0 ? (
-            <span className="text-emerald-400/90">Sin elementos sin reconocer</span>
-          ) : kpis.pending_with_incident > 0 ? (
-            <span className="text-rose-400 font-medium">
-              {kpis.pending_with_incident}{" "}
-              {kpis.pending_with_incident === 1
-                ? "con incidente abierto"
-                : "con incidentes abiertos"}
-            </span>
+          {kpis.pending === 0 && ackedCount === 0 ? (
+            <span className="text-emerald-400/90">Todo al día</span>
           ) : (
-            "Sin incidentes abiertos"
+            <>
+              <span
+                className={
+                  kpis.pending_with_incident > 0
+                    ? "text-rose-400 font-medium"
+                    : "text-text-muted"
+                }
+              >
+                {kpis.pending_with_incident} con incidente
+              </span>
+              {" · "}
+              <span>
+                {ackedCount}{" "}
+                {ackedCount === 1 ? "reconocido" : "reconocidos"}
+              </span>
+            </>
           )}
         </p>
       </div>

@@ -47,6 +47,7 @@ export interface DashboardKpis {
   };
   pending: number;
   pending_with_incident: number;
+  pending_acknowledged?: number;
 }
 
 export interface DashboardModuleSummary {
@@ -97,6 +98,7 @@ export interface DashboardChangeEvent {
   from: string;
   to: string;
   label: string;
+  secondary?: string | null;
   badge?: string | null;
   detail?: string | null;
   link: string;
@@ -115,6 +117,9 @@ export interface DashboardSeriesBucket {
   n: number;
   p50: number | null;
   p95: number | null;
+  peak_ms?: number | null;
+  peak_resource?: string | null;
+  peak_ts?: number | null;
   gap_type?: "no_data" | "stopped" | null;
   gap_from_ts?: number | null;
   gap_to_ts?: number | null;

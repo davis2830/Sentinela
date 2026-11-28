@@ -445,9 +445,9 @@ export default function DashboardPage() {
             onSelectModule={setActiveModule}
           />
 
-          {/* 4 & 5. Attention list (grouped by site) + Recent state transitions */}
+          {/* 4 & 5. Balanced 2-column grid: Left (Attention + Upcoming Expirations), Right (Recent Changes <= 6) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 space-y-4">
               <DashboardAttentionList
                 items={data.attention}
                 activeModule={activeModule}
@@ -461,6 +461,11 @@ export default function DashboardPage() {
                 onAcknowledge={(item) => acknowledgeMutation.mutate(item)}
                 onOpenIncident={(item) => openIncidentMutation.mutate(item)}
               />
+
+              <DashboardExpiringList
+                items={data.expiring}
+                nextBeyond90d={data.next_expiring_beyond_90d}
+              />
             </div>
 
             <div className="lg:col-span-5">
@@ -468,19 +473,14 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* 6. Two synchronized full-width charts: Proportional StatusBar + LatencyBand */}
+          {/* 6. Full-width synchronized charts: Proportional StatusBar + LatencyBand with spikes & event markers */}
           <DashboardCharts
             series={data.series}
             range={range}
             bucketSeconds={data.bucket_seconds}
             latencyLimitMs={data.latency_limit_ms}
             activeModule={activeModule}
-          />
-
-          {/* 7. Upcoming expirations (certs & domains, no chart) */}
-          <DashboardExpiringList
-            items={data.expiring}
-            nextBeyond90d={data.next_expiring_beyond_90d}
+            events={data.changes}
           />
         </>
       )}

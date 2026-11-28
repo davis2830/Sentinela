@@ -105,7 +105,12 @@ export default function DashboardAttentionList({
       }
     }
 
-    // Sort groups by worst severity, then problem count desc
+    for (const grp of ordered) {
+      grp.items.sort(
+        (a, b) => SEVERITY_ORDER[a.state] - SEVERITY_ORDER[b.state],
+      );
+    }
+
     ordered.sort((a, b) => {
       const sevDiff =
         SEVERITY_ORDER[a.worstState] - SEVERITY_ORDER[b.worstState];
@@ -132,24 +137,79 @@ export default function DashboardAttentionList({
     return <HelpCircle size={15} className="text-slate-400 shrink-0" />;
   };
 
-  const renderSingleRow = (
+  const renderActionButtons = (
     item: DashboardAttentionItem,
-    nested = false,
+    alwaysSubtle = false,
   ) => {
+    if (!canManage) return null;
     const rowKey = `${item.module}:${item.id}`;
     const isBusy = pendingKey === rowKey;
     const canAck =
-      canManage &&
       !item.acknowledged &&
-      Boolean(
-        item.alert_id || item.incident_id || item.module === "domain",
-      );
+      Boolean(item.alert_id || item.incident_id || item.module === "domain");
     const canIncident =
-      canManage &&
       !item.incident_id &&
       (item.state === "down" || item.state === "degraded");
 
-    // Only show real duration: state_since if known, or last_check_at ONLY when stale / no_data
+    if (!item.can_scan && !canAck && !canIncident) return null;
+
+    return (
+      <div
+        className={`flex items-center gap-1 shrink-0 transition-opacity ${
+          alwaysSubtle
+            ? "opacity-75 group-hover:opacity-100 group-focus-within:opacity-100"
+            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {item.can_scan && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onScan(item)}
+            title="Comprobar ahora"
+            aria-label={`Comprobar ${item.name} ahora`}
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-accent-green hover:border-accent-green/50 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+          >
+            <RefreshCw size={11} className={isBusy ? "animate-spin" : ""} />
+            <span className="hidden xl:inline">Comprobar</span>
+          </button>
+        )}
+
+        {canAck && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onAcknowledge(item)}
+            title="Reconocer"
+            aria-label={`Reconocer ${item.name}`}
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-amber-300 hover:border-amber-500/40 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+          >
+            <Check size={11} />
+            <span>Reconocer</span>
+          </button>
+        )}
+
+        {canIncident && (
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onOpenIncident(item)}
+            title="Abrir incidente"
+            aria-label={`Abrir incidente para ${item.name}`}
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+          >
+            <AlertOctagon size={11} />
+            <span>Abrir incidente</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderSingleRow = (item: DashboardAttentionItem, nested = false) => {
+    const rowKey = `${item.module}:${item.id}`;
+
     const sinceLabel = item.state_since
       ? `desde hace ${formatRelativeSince(item.state_since)}`
       : (item.is_stale || item.state === "no_data") && item.last_check_at
@@ -180,7 +240,7 @@ export default function DashboardAttentionList({
         }}
         className={`group flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent-green/60 transition-colors cursor-pointer ${
           nested
-            ? "pl-10 pr-4 py-2 min-h-[48px] bg-bg-dark/35"
+            ? "pl-9 pr-4 py-2 min-h-[48px] bg-bg-dark/35"
             : "px-4 py-2.5 min-h-[56px]"
         } ${item.acknowledged ? "opacity-65" : ""}`}
       >
@@ -218,54 +278,7 @@ export default function DashboardAttentionList({
           </div>
         </div>
 
-        {canManage && (
-          <div
-            className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {item.can_scan && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onScan(item)}
-                title="Comprobar ahora"
-                aria-label={`Comprobar ${item.name} ahora`}
-                className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-accent-green hover:border-accent-green/50 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
-              >
-                <RefreshCw size={11} className={isBusy ? "animate-spin" : ""} />
-                <span className="hidden xl:inline">Comprobar</span>
-              </button>
-            )}
-
-            {canAck && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onAcknowledge(item)}
-                title="Reconocer"
-                aria-label={`Reconocer ${item.name}`}
-                className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-amber-300 hover:border-amber-500/40 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
-              >
-                <Check size={11} />
-                <span className="hidden xl:inline">Reconocer</span>
-              </button>
-            )}
-
-            {canIncident && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onOpenIncident(item)}
-                title="Abrir incidente"
-                aria-label={`Abrir incidente para ${item.name}`}
-                className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
-              >
-                <AlertOctagon size={11} />
-                <span className="hidden xl:inline">Incidente</span>
-              </button>
-            )}
-          </div>
-        )}
+        {renderActionButtons(item, nested)}
       </div>
     );
   };
@@ -282,8 +295,10 @@ export default function DashboardAttentionList({
             Necesita atención
           </h2>
           {items.length > 0 && (
-            <span className="font-mono text-[11px] px-1.5 py-px rounded-full bg-bg-dark border border-border-base text-text-muted tabular-nums">
-              {items.length}
+            <span className="font-mono text-[11px] text-text-dim tabular-nums">
+              {groups.length} {groups.length === 1 ? "sitio" : "sitios"} ·{" "}
+              {items.length}{" "}
+              {items.length === 1 ? "problema" : "problemas"}
             </span>
           )}
         </div>
@@ -302,7 +317,7 @@ export default function DashboardAttentionList({
 
       {/* Body */}
       {items.length === 0 ? (
-        <div className="px-4 py-6 flex items-center justify-between gap-3 flex-wrap text-xs">
+        <div className="px-4 py-5 flex items-center justify-between gap-3 flex-wrap text-xs">
           {activeModule && activeModuleLabel ? (
             <>
               <span className="inline-flex items-center gap-2 text-text-muted">
@@ -345,34 +360,36 @@ export default function DashboardAttentionList({
 
               const isExpanded = Boolean(expandedHosts[grp.key]);
               const lead = grp.items[0];
+              const extraCount = grp.items.length - 1;
               const uniqueModules = Array.from(
                 new Set(grp.items.map((it) => it.module)),
               );
               const incidentItem = grp.items.find((it) => it.incident_id);
-              const distinctReasons = Array.from(
-                new Set(grp.items.map((it) => it.state_reason).filter(Boolean)),
-              ).slice(0, 3);
-              const earliestSince = grp.items
-                .map((it) => it.state_since)
-                .filter((v): v is number => v !== null)
-                .sort((a, b) => a - b)[0];
 
-              const summaryLine = [
-                distinctReasons.join(" · "),
-                earliestSince
-                  ? `desde hace ${formatRelativeSince(earliestSince)}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ");
+              // Collapsed summary shows ONLY the worst cause (+ its own duration) and "+N más"
+              const leadSince = lead.state_since
+                ? `desde hace ${formatRelativeSince(lead.state_since)}`
+                : null;
+              const summaryParts = [
+                `${MODULE_CHIP_LABEL[lead.module]}: ${lead.state_reason}`,
+                leadSince,
+                extraCount > 0 ? `+${extraCount} más` : null,
+              ].filter(Boolean);
 
               return (
                 <div key={grp.key}>
-                  <button
-                    type="button"
-                    onClick={() => toggleHost(grp.key)}
+                  <div
+                    role="button"
+                    tabIndex={0}
                     aria-expanded={isExpanded}
-                    className="w-full text-left px-4 py-2.5 min-h-[56px] flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 transition-colors cursor-pointer !min-h-0"
+                    onClick={() => toggleHost(grp.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleHost(grp.key);
+                      }
+                    }}
+                    className="group w-full text-left px-4 py-2.5 min-h-[56px] flex items-center justify-between gap-3 hover:bg-bg-card-hover/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent-green/60 transition-colors cursor-pointer"
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <div className="mt-0.5 flex items-center gap-1">
@@ -409,24 +426,32 @@ export default function DashboardAttentionList({
                           ))}
 
                           {incidentItem?.incident_id && (
-                            <span className="text-[10px] px-1.5 py-px rounded border border-rose-500/35 bg-rose-500/10 text-rose-300 shrink-0">
+                            <Link
+                              to={`/incidents?id=${incidentItem.incident_id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              title={incidentItem.incident_title ?? "Ver incidente"}
+                              className="text-[10px] px-1.5 py-px rounded border border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition-colors shrink-0"
+                            >
                               Incidente ·{" "}
                               {incidentItem.incident_origin === "manual"
                                 ? "manual"
                                 : "automático"}
-                            </span>
+                            </Link>
                           )}
                         </div>
 
                         <p
                           className="text-[11px] text-text-muted truncate"
-                          title={summaryLine}
+                          title={summaryParts.join(" · ")}
                         >
-                          {summaryLine || lead.state_reason}
+                          {summaryParts.join(" · ")}
                         </p>
                       </div>
                     </div>
-                  </button>
+
+                    {/* Quick actions on lead item visible on hover */}
+                    {renderActionButtons(lead, false)}
+                  </div>
 
                   {isExpanded && (
                     <div className="divide-y divide-border-base/40 border-t border-border-base/50">

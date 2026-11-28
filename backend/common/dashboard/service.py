@@ -17,7 +17,11 @@ from notifications.models import NotificationChannel
 from organizations.models import Organization
 
 from .classifier import MODULE_ORDER, SEVERITY_RANK, ClassifiedResource, classify_organization_resources
-from .events import build_recent_changes, build_upcoming_expirations
+from .events import (
+    build_recent_changes,
+    build_upcoming_expirations,
+    get_latest_real_dns_change_ms,
+)
 from .timeseries import RANGE_CONFIG, build_dashboard_timeseries
 
 CACHE_TTL_SECONDS = 30
@@ -82,6 +86,7 @@ def _module_preventive_subtitle(
     key: str,
     items: list[ClassifiedResource],
     ts_data: dict[str, Any],
+    latest_real_dns_change_ms: int | None = None,
 ) -> tuple[str, str]:
     """Return (subtitle_text, tone) — worst issue if any, else real preventive metric."""
     down = [r for r in items if r.state == "down"]
@@ -114,10 +119,9 @@ def _module_preventive_subtitle(
             return (f"próximo vence en {min(days_list)} d", "healthy")
         return ("certificados vigentes", "healthy")
     if key == "dns":
-        changes = [r.meta.get("last_change_at") for r in items if r.meta.get("last_change_at")]
-        if changes:
-            latest_ms = max(changes)
-            age_sec = max(0, int(timezone.now().timestamp() - latest_ms / 1000))
+        # Use exact same non-rotating DNS change source as Cambios recientes
+        if latest_real_dns_change_ms:
+            age_sec = max(0, int(timezone.now().timestamp() - latest_real_dns_change_ms / 1000))
             if age_sec < 3600:
                 age_txt = f"hace {max(1, age_sec // 60)} min"
             elif age_sec < 86400:
@@ -270,25 +274,33 @@ def build_dashboard_payload(
             )
 
     # Pending KPI (global, derived from the exact same classified set so numbers never contradict)
-    unhealthy_unacked = [
-        r for r in active_resources if r.state in ("down", "degraded") and not r.acknowledged
-    ]
+    unhealthy_all = [r for r in active_resources if r.state in ("down", "degraded")]
+    unhealthy_unacked = [r for r in unhealthy_all if not r.acknowledged]
+    acknowledged_count = sum(1 for r in unhealthy_all if r.acknowledged)
     unacked_orphans = [
         inc for inc in orphan_incidents
         if not (inc.status == "investigating" or bool(getattr(inc, "acknowledged_at", None)))
     ]
+    acked_orphans = len(orphan_incidents) - len(unacked_orphans)
     with_incident_count = sum(1 for r in unhealthy_unacked if r.incident_id) + len(unacked_orphans)
     pending_total = len(unhealthy_unacked) + len(unacked_orphans)
+    pending_acknowledged = acknowledged_count + acked_orphans
 
     # Module strip (7 cards in menu order)
     by_mod: dict[str, list[ClassifiedResource]] = defaultdict(list)
     for r in resources:
         by_mod[r.module].append(r)
 
+    latest_real_dns_change_ms = get_latest_real_dns_change_ms(organization_id)
     modules_payload = []
     for key, label, path in MODULE_ORDER:
         m_items = [r for r in by_mod.get(key, []) if r.state not in ("paused", "maintenance")]
-        subtitle, tone = _module_preventive_subtitle(key, m_items, ts_data)
+        subtitle, tone = _module_preventive_subtitle(
+            key,
+            m_items,
+            ts_data,
+            latest_real_dns_change_ms=latest_real_dns_change_ms if key == "dns" else None,
+        )
         modules_payload.append(
             {
                 "key": key,
@@ -333,8 +345,10 @@ def build_dashboard_payload(
         organization_id,
         module_filter=mod,
         range_key=range_key,
-        limit=12,
+        limit=6,
         now=now,
+        resources=resources,
+        stopped_gaps=ts_data["stopped_gaps"],
     )
     expiring = build_upcoming_expirations(
         organization_id=organization_id,
@@ -380,6 +394,7 @@ def build_dashboard_payload(
             "p95_by_module": ts_data["p95_by_module"],
             "pending": pending_total,
             "pending_with_incident": with_incident_count,
+            "pending_acknowledged": pending_acknowledged,
         },
         "modules": modules_payload,
         "attention": attention_all,
