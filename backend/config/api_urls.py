@@ -2,8 +2,11 @@ from django.urls import include, path
 from common.views_health import HealthCheckView
 
 from common.executions import ScanExecutionView
+from common.dashboard.views import DashboardAcknowledgeView, DashboardView
 
 urlpatterns = [
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("dashboard/acknowledge/", DashboardAcknowledgeView.as_view(), name="dashboard-acknowledge"),
     path("scan-executions/<uuid:execution_id>/", ScanExecutionView.as_view()),
     # Accounts (Auth)
     path("auth/", include("accounts.urls")),

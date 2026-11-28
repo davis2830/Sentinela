@@ -8,7 +8,7 @@ from api_checks.models import APICheckResult
 from dns_monitor.models import DNSChangeHistory
 from monitoring.models import MonitoringCheck, AgentExecution
 from organizations.models import Organization
-from common.models import ScanExecution
+from common.models import ResourceStateTransition, ScanExecution
 from security_headers.models import SecurityHeaderResult
 
 
@@ -45,6 +45,9 @@ class Command(BaseCommand):
                 ),
                 "agent_execution_receipts": AgentExecution.objects.filter(
                     organization=organization, expires_at__lt=timezone.now()
+                ),
+                "state_transitions": ResourceStateTransition.objects.filter(
+                    organization=organization, transitioned_at__lt=cutoff
                 ),
             }
             counts = {name: queryset.count() for name, queryset in querysets.items()}

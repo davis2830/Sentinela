@@ -290,6 +290,8 @@ class SecurityHeadersService:
         if changed:
             return result
 
+        prev_grade = target.last_grade
+        prev_leak = target.info_leak_detected
         target.last_checked_at = now
         target.last_score = score
         target.last_grade = grade
@@ -313,6 +315,20 @@ class SecurityHeadersService:
                 "server_header",
                 "powered_by_header",
             ]
+        )
+
+        from common.state_transitions import normalize_security_state, record_state_transition
+
+        reason = error_message[:120] if error_message else f"grado {grade} ({score}/100)"
+        record_state_transition(
+            organization_id=target.organization_id,
+            module="security",
+            resource_id=target.id,
+            resource_name=target.name,
+            from_state=normalize_security_state(prev_grade, prev_leak),
+            to_state=normalize_security_state(grade, info_leak_detected, error_message),
+            reason=reason,
+            at=now,
         )
 
         return result

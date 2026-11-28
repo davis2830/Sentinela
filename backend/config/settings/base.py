@@ -270,9 +270,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "organizations.check_expired_trials",
         "schedule": 900.0,
     },
-    "check-sentinine-heartbeats-every-60s": {
+    "check-sentinine-heartbeats-every-15s": {
         "task": "monitoring.check_sentinine_heartbeats",
-        "schedule": 60.0,
+        "schedule": 15.0,
     },
     "purge-telemetry-every-sunday": {
         "task": "monitoring.purge_telemetry",

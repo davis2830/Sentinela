@@ -360,6 +360,7 @@ class APICheckService:
         if changed:
             return result
 
+        prev_status = target.last_status
         target.last_checked_at = now
         target.last_status = status
         target.last_response_time_ms = response_time_ms
@@ -371,6 +372,29 @@ class APICheckService:
                 "last_response_time_ms",
                 "last_http_status",
             ]
+        )
+
+        from common.state_transitions import normalize_api_state, record_state_transition
+
+        reason = ""
+        if status in ("fail", "error"):
+            if http_status and target.expected_status and http_status != target.expected_status:
+                reason = f"{http_status} ≠ {target.expected_status}"
+            else:
+                reason = (error_message or "sin respuesta")[:120]
+        elif status == "rate_limited":
+            reason = f"{http_status or 429} límite de tasa"
+        elif status == "slow" and response_time_ms is not None:
+            reason = f"{round(response_time_ms)} ms > {target.expected_response_time_ms} ms"
+        record_state_transition(
+            organization_id=target.organization_id,
+            module="api",
+            resource_id=target.id,
+            resource_name=target.name,
+            from_state=normalize_api_state(prev_status),
+            to_state=normalize_api_state(status),
+            reason=reason,
+            at=now,
         )
 
         return result

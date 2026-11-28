@@ -208,10 +208,34 @@ class MonitoringService:
         if changed:
             return check
 
+        prev_status = target.last_status
         target.last_checked_at = now
         target.last_status = status
         target.last_latency = latency
         target.save(update_fields=["last_checked_at", "last_status", "last_latency"])
+
+        from common.state_transitions import normalize_uptime_state, record_state_transition
+
+        det = details or {}
+        reason = ""
+        if status in ("down", "error"):
+            code = det.get("status_code") or det.get("http_status")
+            if code and target.expected_status:
+                reason = f"{code} ≠ {target.expected_status}"
+            else:
+                reason = str(det.get("error") or det.get("message") or "sin respuesta")[:120]
+        elif status == "slow" and latency is not None:
+            reason = f"{round(latency)} ms > {target.max_latency_ms} ms"
+        record_state_transition(
+            organization_id=target.organization_id,
+            module="uptime",
+            resource_id=target.id,
+            resource_name=target.name,
+            from_state=normalize_uptime_state(prev_status),
+            to_state=normalize_uptime_state(status),
+            reason=reason,
+            at=now,
+        )
 
         return check
 
@@ -838,10 +862,25 @@ class AgentProbeService:
         )
         if probe.revoked_at or probe.token_hash != authenticated_hash:
             return []
+        was_online = probe.is_online and probe.status == AgentProbe.ProbeStatus.ONLINE
+        had_previous_heartbeat = probe.last_heartbeat is not None
         probe.last_heartbeat = timezone.now()
         probe.status = AgentProbe.ProbeStatus.ONLINE
         probe.operational_snapshot = telemetry
         probe.telemetry_received_at = probe.last_heartbeat if telemetry is not None else None
+        if not was_online:
+            from common.state_transitions import record_state_transition
+
+            record_state_transition(
+                organization_id=probe.organization_id,
+                module="guardian",
+                resource_id=probe.id,
+                resource_name=probe.name,
+                from_state="down" if had_previous_heartbeat else "no_data",
+                to_state="healthy",
+                reason="guardián conectado",
+                at=probe.last_heartbeat,
+            )
         if hostname:
             probe.hostname = hostname
         if ip_address:

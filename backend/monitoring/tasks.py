@@ -286,6 +286,18 @@ def check_sentinine_heartbeats():
         probe.status = AgentProbe.ProbeStatus.OFFLINE
         probe.save(update_fields=["status"])
         count += 1
+        from common.state_transitions import record_state_transition
+
+        assigned_count = probe.assigned_targets.filter(enabled=True).count()
+        record_state_transition(
+            organization_id=probe.organization_id,
+            module="guardian",
+            resource_id=probe.id,
+            resource_name=probe.name,
+            from_state="healthy",
+            to_state="down" if assigned_count > 0 else "no_data",
+            reason=f"afecta {assigned_count} monitores" if assigned_count > 0 else "no afecta monitores",
+        )
         logger.warning(
             "Sentinine Agent '%s' (%s) marked OFFLINE (last heartbeat: %s).",
             probe.name,

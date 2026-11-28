@@ -58,3 +58,38 @@ class ScanExecution(OrganizationOwnedModel):
     started_at = models.DateTimeField(null=True)
     finished_at = models.DateTimeField(null=True)
     expires_at = models.DateTimeField()
+
+
+class ResourceStateTransition(OrganizationOwnedModel):
+    """Records real state transitions (from_state -> to_state) across all modules.
+
+    Created only when a resource actually changes normalized state, powering
+    real state_since durations and the dashboard 'Cambios recientes' feed.
+    """
+
+    class NormalizedState(models.TextChoices):
+        HEALTHY = "healthy", "Saludable"
+        DEGRADED = "degraded", "Degradado"
+        DOWN = "down", "Caído"
+        NO_DATA = "no_data", "Sin datos"
+        PAUSED = "paused", "Pausado"
+        MAINTENANCE = "maintenance", "Mantenimiento"
+
+    module = models.CharField(max_length=30, db_index=True)
+    resource_id = models.UUIDField(db_index=True)
+    resource_name = models.CharField(max_length=255)
+    from_state = models.CharField(max_length=20, choices=NormalizedState.choices)
+    to_state = models.CharField(max_length=20, choices=NormalizedState.choices)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    transitioned_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "common_resource_state_transition"
+        ordering = ["-transitioned_at"]
+        indexes = [
+            models.Index(fields=["organization", "-transitioned_at"]),
+            models.Index(fields=["organization", "module", "resource_id", "-transitioned_at"]),
+        ]
+
+    def __str__(self):
+        return f"[{self.module}] {self.resource_name}: {self.from_state} -> {self.to_state}"
