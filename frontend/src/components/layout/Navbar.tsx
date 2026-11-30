@@ -5,17 +5,9 @@ import { Bell, LogOut, Pause, Search } from "lucide-react";
 import { api } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
-import { formatRefreshCountdown } from "../../hooks/useAutoRefresh";
 import BetaFeedbackLink from "../common/BetaFeedbackLink";
 import OmnibarSearch from "../common/OmnibarSearch";
 import NavbarFrame from "./NavbarFrame";
-
-function formatElapsedShort(seconds: number): string {
-  if (seconds < 60) return `hace ${Math.max(1, seconds)} s`;
-  const mins = Math.floor(seconds / 60);
-  if (mins < 60) return `hace ${mins} min`;
-  return `hace ${Math.floor(mins / 60)} h`;
-}
 
 function getUserInitials(name?: string | null, email?: string | null): string {
   const source = (name || email || "US").trim();
@@ -119,8 +111,8 @@ export default function Navbar() {
                 refresh.blockedReason
                   ? refresh.blockedReason
                   : refresh.enabled
-                    ? `Consulta automática de datos guardados activa. Próxima actualización en ${formatRefreshCountdown(refresh.countdown)}. Haz clic para pausar.`
-                    : "Consulta automática pausada. Haz clic para reanudar."
+                    ? "Actualización automática de pantalla activa (no pausa el monitoreo del servidor). Haz clic para pausar."
+                    : "Actualización automática de pantalla pausada (el monitoreo del servidor sigue activo). Haz clic para reanudar."
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 !min-h-0 ${
                 refresh.enabled && !liveDisabled
@@ -136,14 +128,14 @@ export default function Navbar() {
               ) : (
                 <Pause size={11} className="shrink-0" aria-hidden="true" />
               )}
-              <span className="tabular-nums whitespace-nowrap">
+              <span className="whitespace-nowrap">
                 {refresh.blockedReason
                   ? refresh.blockedReason
                   : !refresh.ready
-                    ? "Auto no disponible"
+                    ? "Sin auto-refresco"
                     : refresh.enabled
-                      ? `En vivo · ${formatElapsedShort(refresh.lastUpdatedSecondsAgo)}`
-                      : "Auto pausado"}
+                      ? "En vivo"
+                      : "Pausado"}
               </span>
             </button>
 
