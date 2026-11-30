@@ -109,4 +109,8 @@ class DashboardAcknowledgeView(APIView):
             )
 
         invalidate_dashboard_cache(org_id)
+        if resource_id:
+            from monitoring.endpoint_overview import invalidate_endpoint_overview_cache
+
+            invalidate_endpoint_overview_cache(org_id, resource_id)
         return success_response({"acknowledged": True, "acknowledged_by": actor_name})

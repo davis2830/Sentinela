@@ -18,6 +18,7 @@ urlpatterns = [
     # Monitoring
     path("monitoring-targets/", include("monitoring.urls")),
     path("monitoring/", include("monitoring.urls")),
+    path("endpoints/", include("monitoring.urls_endpoints")),
     path("agent-probes/", include("monitoring.urls_probes")),
     # SSL
     path("ssl-certificates/", include("ssl_monitor.urls")),

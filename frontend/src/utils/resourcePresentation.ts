@@ -34,12 +34,12 @@ export function resourceMetrics(module:CoverageModule,r:CoverageResource):Resour
     {label:'Resolución DNS',value:!measuredAt(r)?'Sin medición':r.error_message?'Error':typeof r.value==='string'&&r.value.trim()?'Resuelve':'Sin respuesta',caption:`Registro ${resourceValue(r.record_type)}`,icon:Network,tone:!measuredAt(r)?'muted':r.error_message?'danger':typeof r.value==='string'&&r.value.trim()?'success':'warning',textValue:true},
     number('Respuesta DNS',r.response_time_ms,'ms','Tiempo de consulta · Sin umbral propio',Activity),
     number('TTL',r.ttl,'s','Tiempo de caché',Clock),
-    text('Último cambio',typeof r.last_change_at==='string'&&Number.isFinite(Date.parse(r.last_change_at))?new Intl.DateTimeFormat('es-GT',{day:'numeric',month:'short'}).format(new Date(r.last_change_at)):null,'Cambio registrado',CalendarClock),
+    text('Último cambio',typeof r.last_change_at==='string'&&Number.isFinite(Date.parse(r.last_change_at))?`${new Intl.DateTimeFormat('es-GT',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(r.last_change_at))} UTC`:null,'Cambio registrado',CalendarClock),
   ];
   if(module==='domain')return [
     number('Vigencia',r.days_until_expiration,'días','Hasta el vencimiento',CalendarClock,expiry(r.days_until_expiration)),
     text('Transferencia',boolean(r.is_locked,'Bloqueada','Sin bloqueo'),'Bloqueo del registrador',Lock,r.is_locked===false?'warning':'success'),
-    text('DNSSEC',r.dnssec,'Según el registro WHOIS',ShieldCheck),
+    text('DNSSEC',r.dnssec==='signed'?'Firmado':r.dnssec==='unsigned'?'Sin firmar':r.dnssec,'Según el registro WHOIS',ShieldCheck),
     text('País',r.registrant_country,'Dato del registro',Globe),
   ];
   const knownControls=['has_hsts','has_csp','has_xfo'].filter(k=>typeof r[k]==='boolean');

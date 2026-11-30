@@ -200,6 +200,9 @@ def set_links(target_id, organization_id, selections, request):
         else:
             setattr(links, module, resources[0] if resources else None)
     links.save()
+    from .endpoint_overview import invalidate_endpoint_overview_cache
+
+    invalidate_endpoint_overview_cache(organization_id, target.pk)
     from audit.services import AuditService
     AuditService.log_from_request(request, "update", "monitoring", "Cobertura del endpoint actualizada.", {"target_id": str(target.pk), "coverage": selections})
     return links

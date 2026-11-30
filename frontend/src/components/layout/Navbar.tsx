@@ -1,9 +1,13 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LogOut, Activity, Pause } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Bell, LogOut, Pause, Search } from "lucide-react";
+import { api } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
 import { formatRefreshCountdown } from "../../hooks/useAutoRefresh";
 import BetaFeedbackLink from "../common/BetaFeedbackLink";
+import OmnibarSearch from "../common/OmnibarSearch";
 import NavbarFrame from "./NavbarFrame";
 
 function formatElapsedShort(seconds: number): string {
@@ -13,10 +17,47 @@ function formatElapsedShort(seconds: number): string {
   return `hace ${Math.floor(mins / 60)} h`;
 }
 
+function getUserInitials(name?: string | null, email?: string | null): string {
+  const source = (name || email || "US").trim();
+  const parts = source.split(/[\s.@_+-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 export default function Navbar() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const refresh = useConnectivityRefresh();
+  const [omnibarOpen, setOmnibarOpen] = useState(false);
+
+  const organizationId =
+    typeof user?.organization === "string"
+      ? user.organization
+      : (user?.organization as { id?: string } | null | undefined)?.id ?? null;
+
+  const { data: navSummary } = useQuery<{
+    items?: Record<string, { count?: number; severity?: string }>;
+  }>({
+    queryKey: ["org-nav-summary", organizationId],
+    queryFn: async () =>
+      (await api.get("organizations/current/nav-summary/")).data?.data,
+    enabled: Boolean(organizationId),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOmnibarOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -24,14 +65,45 @@ export default function Navbar() {
   };
 
   const liveDisabled = !refresh.ready || Boolean(refresh.blockedReason);
+  const alertsBadge = navSummary?.items?.["/alerts"];
+  const alertCount = Number(alertsBadge?.count ?? 0);
+  const initials = getUserInitials(
+    `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim(),
+    user?.email,
+  );
 
   return (
     <>
       <NavbarFrame
         badge="Observabilidad"
         home="/dashboard"
+        center={
+          <button
+            type="button"
+            onClick={() => setOmnibarOpen(true)}
+            aria-label="Abrir búsqueda rápida (Ctrl+K)"
+            className="hidden md:flex items-center justify-between gap-4 w-72 lg:w-96 rounded-md border border-border-base bg-bg-card/80 px-3 py-1.5 text-xs text-text-muted hover:border-border-subtle hover:text-text-main transition-colors cursor-pointer !min-h-0"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search size={13} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">Buscar sitios, incidentes o secciones…</span>
+            </span>
+            <kbd className="rounded border border-border-base bg-bg-dark px-1.5 py-0.5 text-[10px] font-mono text-text-muted shrink-0">
+              Ctrl+K
+            </kbd>
+          </button>
+        }
         actions={
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
+            <button
+              type="button"
+              onClick={() => setOmnibarOpen(true)}
+              aria-label="Buscar"
+              className="md:hidden inline-flex items-center justify-center rounded-md border border-border-base bg-bg-card p-1.5 text-text-muted hover:text-text-main !min-h-0"
+            >
+              <Search size={15} />
+            </button>
+
             <button
               type="button"
               onClick={refresh.toggle}
@@ -75,30 +147,58 @@ export default function Navbar() {
               </span>
             </button>
 
+            <Link
+              to="/alerts"
+              aria-label={
+                alertCount > 0
+                  ? `${alertCount} alertas activas`
+                  : "Ver alertas"
+              }
+              title={alertCount > 0 ? `${alertCount} alertas activas` : "Alertas"}
+              className="relative inline-flex items-center justify-center rounded-md p-1.5 text-text-muted hover:text-text-main hover:bg-bg-card transition-colors"
+            >
+              <Bell size={16} />
+              {alertCount > 0 && (
+                <span
+                  className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-semibold flex items-center justify-center tabular-nums ${
+                    alertsBadge?.severity === "danger"
+                      ? "bg-red-500 text-white"
+                      : "bg-amber-400 text-slate-950"
+                  }`}
+                >
+                  {alertCount > 99 ? "99+" : alertCount}
+                </span>
+              )}
+            </Link>
+
             <BetaFeedbackLink />
+
             <Link
               to="/profile"
-              className="hidden md:flex items-center gap-2 text-xs text-text-muted hover:text-accent-green transition-colors"
-              title="Ver perfil de usuario"
+              className="hidden md:flex items-center gap-2 text-xs text-text-muted hover:text-text-main transition-colors"
+              title={user?.email || "Ver perfil de usuario"}
             >
-              <Activity className="text-accent-green" size={16} />
-              <span className="max-w-52 truncate">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border-base bg-bg-card text-[10px] font-semibold text-text-main shrink-0">
+                {initials}
+              </span>
+              <span className="max-w-44 truncate">
                 {user?.email || "admin@sentinel.local"}
               </span>
             </Link>
+
             <button
               aria-label="Cerrar sesión"
               onClick={handleLogout}
-              className="flex items-center gap-2 text-text-muted hover:text-accent-red transition-colors text-sm"
+              className="flex items-center gap-1.5 text-text-muted hover:text-accent-red transition-colors text-sm cursor-pointer"
             >
-              <LogOut size={18} />
-              <span className="hidden sm:inline">Cerrar Sesion</span>
+              <LogOut size={16} />
+              <span className="hidden sm:inline">Cerrar sesión</span>
             </button>
           </div>
         }
       />
 
-      {/* Omnibar Modal */}
+      <OmnibarSearch isOpen={omnibarOpen} onClose={() => setOmnibarOpen(false)} />
     </>
   );
 }

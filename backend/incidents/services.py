@@ -156,6 +156,153 @@ class IncidentService:
         return closed_count
 
     @staticmethod
+    def auto_close_recovered_incidents(organization_id=None, now=None) -> int:
+        """Close open incidents whose underlying resource has sustained recovery for max(10 min, 3x interval)
+        and has zero active/acknowledged alerts remaining.
+        """
+        from datetime import datetime, timedelta, timezone as dt_timezone
+        from collections import defaultdict
+        from alerts.models import Alert
+        from common.dashboard.classifier import classify_organization_resources
+        from common.dashboard.service import invalidate_dashboard_cache
+        from monitoring.models import MonitoringCheck
+        from api_checks.models import APICheckResult
+
+        now = now or timezone.now()
+        open_qs = (
+            Incident.objects.exclude(status__in=[Incident.Status.RESOLVED, Incident.Status.CLOSED])
+            .filter(target_id__isnull=False)
+            .exclude(target_type="")
+            .prefetch_related("incident_alerts")
+        )
+        if organization_id is not None:
+            open_qs = open_qs.filter(organization_id=organization_id)
+
+        by_org = defaultdict(list)
+        for inc in open_qs:
+            by_org[inc.organization_id].append(inc)
+
+        closed_total = 0
+        for org_id, org_incidents in by_org.items():
+            classified = classify_organization_resources(org_id, now=now)
+            resource_map = classified["resource_by_target_key"]
+            org_closed = 0
+
+            for inc in org_incidents:
+                res = resource_map.get((inc.target_type, str(inc.target_id)))
+                if res is None or res.state != "healthy" or res.is_stale or res.last_check_at is None:
+                    continue
+
+                # Require ALL linked alerts AND target alerts to be resolved
+                linked_ids = [ia.alert_id for ia in inc.incident_alerts.all()]
+                has_unresolved = Alert.objects.filter(
+                    organization_id=org_id,
+                    status__in=[Alert.Status.ACTIVE, Alert.Status.ACKNOWLEDGED],
+                ).filter(
+                    Q(id__in=linked_ids) | Q(target_type=inc.target_type, target_id=inc.target_id)
+                ).exists()
+                if has_unresolved:
+                    continue
+
+                required_sec = max(600, 3 * int(res.cadence_seconds or 60))
+                last_check_dt = datetime.fromtimestamp(res.last_check_at / 1000.0, tz=dt_timezone.utc)
+
+                recovered_since = None
+                if res.state_since is not None:
+                    recovered_since = datetime.fromtimestamp(res.state_since / 1000.0, tz=dt_timezone.utc)
+                else:
+                    # Fallback strictly from resolved alert timestamp when transition row doesn't exist
+                    last_res_dt = (
+                        Alert.objects.filter(
+                            organization_id=org_id,
+                            resolved_at__isnull=False,
+                        )
+                        .filter(Q(id__in=linked_ids) | Q(target_type=inc.target_type, target_id=inc.target_id))
+                        .order_by("-resolved_at")
+                        .values_list("resolved_at", flat=True)
+                        .first()
+                    )
+                    if last_res_dt is not None and last_check_dt >= last_res_dt:
+                        recovered_since = last_res_dt
+
+                if recovered_since is None:
+                    continue
+                if (now - recovered_since) < timedelta(seconds=required_sec):
+                    continue
+
+                # Verify sustained clean measurements during the recovery window
+                if inc.target_type == "monitoring":
+                    had_bad = MonitoringCheck.objects.filter(
+                        target_id=inc.target_id,
+                        checked_at__gte=recovered_since,
+                        status__in=["down", "error", "slow"],
+                    ).exists()
+                    has_up = MonitoringCheck.objects.filter(
+                        target_id=inc.target_id,
+                        checked_at__gte=recovered_since,
+                        status="up",
+                    ).exists()
+                    if had_bad or not has_up:
+                        continue
+                elif inc.target_type == "api_check":
+                    had_bad = APICheckResult.objects.filter(
+                        target_id=inc.target_id,
+                        checked_at__gte=recovered_since,
+                        status__in=["fail", "error", "slow", "rate_limited"],
+                    ).exists()
+                    has_pass = APICheckResult.objects.filter(
+                        target_id=inc.target_id,
+                        checked_at__gte=recovered_since,
+                        status="pass",
+                    ).exists()
+                    if had_bad or not has_pass:
+                        continue
+
+                mins = max(10, int(round(required_sec / 60)))
+                with transaction.atomic():
+                    locked = Incident.objects.select_for_update().get(pk=inc.pk)
+                    if locked.status in (Incident.Status.RESOLVED, Incident.Status.CLOSED):
+                        continue
+                    old_status = locked.status
+                    locked.status = Incident.Status.RESOLVED
+                    if not locked.resolved_at:
+                        locked.resolved_at = now
+                    if not locked.closed_at:
+                        locked.closed_at = now
+                    if not locked.resolution_summary:
+                        locked.resolution_summary = (
+                            f"Recuperación sostenida durante {mins} min con todas las alertas resueltas"
+                        )
+                    locked.save(
+                        update_fields=[
+                            "status",
+                            "resolved_at",
+                            "closed_at",
+                            "resolution_summary",
+                            "updated_at",
+                        ]
+                    )
+                    IncidentTimelineEvent.objects.create(
+                        incident=locked,
+                        event_type=IncidentTimelineEvent.EventType.RESOLVED,
+                        description=locked.resolution_summary,
+                        old_value=old_status,
+                        new_value=Incident.Status.RESOLVED,
+                        actor_name="Sistema",
+                    )
+                if locked.target_type == "monitoring" and locked.target_id:
+                    from monitoring.endpoint_overview import invalidate_endpoint_overview_cache
+
+                    invalidate_endpoint_overview_cache(org_id, locked.target_id)
+                org_closed += 1
+                closed_total += 1
+
+            if org_closed:
+                invalidate_dashboard_cache(org_id)
+
+        return closed_total
+
+    @staticmethod
     @transaction.atomic
     def update_status(incident_id, organization_id, new_status, actor_name="Sistema"):
         """Update incident status, record timeline event and manage MTTA/MTTR timestamps."""

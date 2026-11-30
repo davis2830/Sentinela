@@ -159,6 +159,9 @@ class MonitoringService:
                 target_id=target.id,
                 reason="Recurso pausado",
             )
+        from .endpoint_overview import invalidate_endpoint_overview_cache
+
+        invalidate_endpoint_overview_cache(organization_id, target.id)
         return target
 
     @staticmethod
@@ -174,6 +177,9 @@ class MonitoringService:
             target_id=target.id,
             reason="Recurso eliminado",
         )
+        from .endpoint_overview import invalidate_endpoint_overview_cache
+
+        invalidate_endpoint_overview_cache(organization_id, target.id)
         target.delete()
 
     @staticmethod
@@ -229,6 +235,9 @@ class MonitoringService:
         target.last_status = status
         target.last_latency = latency
         target.save(update_fields=["last_checked_at", "last_status", "last_latency"])
+        from .endpoint_overview import invalidate_endpoint_overview_cache
+
+        invalidate_endpoint_overview_cache(target.organization_id, target.id)
 
         from common.state_transitions import normalize_uptime_state, record_state_transition
 
