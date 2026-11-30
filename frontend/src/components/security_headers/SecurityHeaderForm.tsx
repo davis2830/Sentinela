@@ -325,7 +325,7 @@ export default function SecurityHeaderForm({
               </span>
               <span className="block text-[11px] text-text-dim">
                 {enabled
-                  ? "Se auditará automáticamente cada 6 h"
+                  ? "Se auditará automáticamente cada 1 h"
                   : "Se guardará en pausa"}
               </span>
             </div>

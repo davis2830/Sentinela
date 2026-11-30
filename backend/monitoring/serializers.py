@@ -181,6 +181,27 @@ class AgentProbeCreateSerializer(serializers.Serializer):
 class MonitoringTargetSerializer(ScanAvailabilitySerializer):
     """Serializer for MonitoringTarget model."""
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_read_token = getattr(getattr(request, "auth", None), "scope", None) == "read"
+        can_edit = False
+        if user and not is_read_token:
+            if user.is_staff or user.is_superuser:
+                can_edit = True
+            else:
+                from common.authorization import effective_permissions
+
+                can_edit = "monitoring.update" in effective_permissions(user)
+        if not can_edit:
+            data["custom_headers"] = {}
+        else:
+            from api_checks.services import mask_request_headers
+
+            data["custom_headers"] = mask_request_headers(data.get("custom_headers") or {})
+        return data
+
     class Meta:
         list_serializer_class = AvailabilityListSerializer
         model = MonitoringTarget

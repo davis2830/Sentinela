@@ -1,4 +1,5 @@
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework.exceptions import APIException
 from rest_framework import status
 from common.scan_limits import enqueue_scan, enqueue_many, ScanLimited, limited_response
@@ -590,7 +591,8 @@ class TestConnectionView(ConfigurationDiagnosticAPIView):
         start = time.perf_counter()
         try:
             if target_type in ("http", "https", "api"):
-                url = endpoint if endpoint.startswith(("http://", "https://")) else f"http://{endpoint}"
+                default_scheme = "https" if target_type == "https" else "http"
+                url = endpoint if endpoint.startswith(("http://", "https://")) else f"{default_scheme}://{endpoint}"
                 headers = {"User-Agent": "Sentinel-Diagnostic/1.0"}
                 if isinstance(custom_headers, dict):
                     headers.update(custom_headers)
@@ -617,6 +619,29 @@ class TestConnectionView(ConfigurationDiagnosticAPIView):
                         else f"Código inesperado: HTTP {resp.status_code} (esperaba {expected_status}).",
                         "headers": dict(resp.headers),
                         "redirect_location": resp.headers.get("Location") if resp.is_redirect else None,
+                    }
+                )
+            elif target_type == "ssl":
+                from ssl_monitor.services import SSLMonitorService
+
+                ssl_res = SSLMonitorService.perform_ssl_scan(endpoint)
+                latency = round((time.perf_counter() - start) * 1000, 2)
+                is_valid = bool(ssl_res.get("is_valid"))
+                days_rem = ssl_res.get("days_remaining")
+                if is_valid:
+                    msg = f"Certificado TLS válido ({ssl_res.get('tls_version') or 'TLS'}"
+                    if days_rem is not None:
+                        msg += f", vence en {days_rem} d"
+                    msg += ")."
+                else:
+                    msg = ssl_res.get("error_message") or "Certificado SSL inválido."
+                return success_response(
+                    {
+                        "status": "up" if is_valid else "down",
+                        "latency_ms": latency,
+                        "status_code": 0,
+                        "message": msg,
+                        "ssl": ssl_res,
                     }
                 )
             elif target_type == "tcp":
@@ -659,14 +684,14 @@ class TestConnectionView(ConfigurationDiagnosticAPIView):
                 return error_response(
                     f"Tipo {target_type} no soportado para test rápido.", status_code=status.HTTP_400_BAD_REQUEST
                 )
-        except (ValueError, ObjectDoesNotExist, APIException, DjangoValidationError) as exc:
+        except Exception as exc:
             latency = round((time.perf_counter() - start) * 1000, 2)
             return success_response(
                 {
                     "status": "down",
                     "latency_ms": latency,
                     "status_code": 0,
-                    "message": f"Fallo de conexión: {str(exc)}",
+                    "message": f"Fallo de conexión: {str(exc)[:200]}",
                 }
             )
 
@@ -815,7 +840,28 @@ class AgentProbeDetailView(APIView):
             )
 
         probe.enabled = enabled
-        probe.save(update_fields=["enabled", "updated_at"])
+        update_fields = ["enabled", "updated_at"]
+        if not enabled:
+            probe.status = AgentProbe.ProbeStatus.OFFLINE
+            update_fields.append("status")
+        probe.save(update_fields=update_fields)
+
+        if not enabled:
+            from alerts.models import Alert
+            from incidents.services import IncidentService
+
+            IncidentService.close_incidents_for_resource(
+                organization_id=org_id,
+                target_type="agent_probe",
+                target_id=probe.id,
+                reason="Recurso pausado",
+            )
+            Alert.objects.filter(
+                organization_id=org_id,
+                target_type="agent_probe",
+                target_id=probe.id,
+                status__in=[Alert.Status.ACTIVE, Alert.Status.ACKNOWLEDGED],
+            ).update(status=Alert.Status.RESOLVED, resolved_at=timezone.now())
 
         try:
             from audit.services import AuditService

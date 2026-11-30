@@ -206,14 +206,33 @@ class DomainService:
     """
 
     @staticmethod
+    def _validate_public_domain_syntax(clean_domain: str) -> None:
+        """Validate domain syntax and reject localhost/private IPs without requiring live DNS A/AAAA."""
+        import ipaddress
+        import re
+
+        if not clean_domain or len(clean_domain) > 253 or "." not in clean_domain:
+            raise ValueError("Dominio inválido.")
+        if clean_domain in ("localhost", "localhost.localdomain") or clean_domain.endswith(
+            (".local", ".internal", ".localhost", ".lan", ".home", ".arpa")
+        ):
+            raise ValueError("No se permiten dominios internos o reservados.")
+        try:
+            ipaddress.ip_address(clean_domain)
+            raise ValueError("Se requiere un nombre de dominio, no una dirección IP.")
+        except ValueError as exc:
+            if "dirección IP" in str(exc):
+                raise
+        if not re.match(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", clean_domain):
+            raise ValueError("Formato de dominio inválido.")
+
+    @staticmethod
     def perform_whois_query(domain):
         """Performs a live RDAP/WHOIS query, extracts registrar, dates, EPP status, and nameservers."""
-        clean_domain = domain.strip().replace("https://", "").replace("http://", "").split("/")[0].split(":")[0].lower()
+        clean_domain = domain.strip().replace("https://", "").replace("http://", "").split("/")[0].split(":")[0].lower().rstrip(".")
 
         try:
-            from common.security import validate_safe_target_endpoint
-
-            validate_safe_target_endpoint(f"https://{clean_domain}", allow_private=False)
+            DomainService._validate_public_domain_syntax(clean_domain)
             from .rdap import query
 
             try:

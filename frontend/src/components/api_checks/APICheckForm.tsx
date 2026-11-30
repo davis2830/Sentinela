@@ -592,6 +592,10 @@ export default function APICheckForm({
     setTestResult(null);
     setContractApplied(false);
 
+    const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(
+      method.toUpperCase(),
+    );
+
     try {
       const response = await api.post("api-checks/test-request/", {
         url: cleanUrl,
@@ -599,6 +603,7 @@ export default function APICheckForm({
         headers: buildRequestHeaders(),
         body: supportsBody ? body : undefined,
         target_id: target?.id,
+        ...(isMutating ? { confirm_side_effects: true } : {}),
       });
       setTestResult(response.data?.data as APITestRequestResult);
     } catch (err: unknown) {

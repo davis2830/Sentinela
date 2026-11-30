@@ -75,7 +75,7 @@ def scan_security_headers(self, target_id):
         SecurityHeadersService.record_result(
             target_id=target.id,
             score=0,
-            grade="F",
+            grade="",
             headers_found={},
             headers_missing=[],
             raw_headers={},
@@ -85,7 +85,7 @@ def scan_security_headers(self, target_id):
         SecurityHeadersService.record_result(
             target_id=target.id,
             score=0,
-            grade="F",
+            grade="",
             headers_found={},
             headers_missing=[],
             raw_headers={},
@@ -96,7 +96,7 @@ def scan_security_headers(self, target_id):
         SecurityHeadersService.record_result(
             target_id=target.id,
             score=0,
-            grade="F",
+            grade="",
             headers_found={},
             headers_missing=[],
             raw_headers={},

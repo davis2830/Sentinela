@@ -279,6 +279,8 @@ def check_sentinine_heartbeats():
     cutoff = timezone.now() - timedelta(seconds=45)
     stale_probes = AgentProbe.objects.filter(
         status=AgentProbe.ProbeStatus.ONLINE,
+        enabled=True,
+        revoked_at__isnull=True,
         last_heartbeat__lt=cutoff,
     )
     count = 0
@@ -299,34 +301,45 @@ def check_sentinine_heartbeats():
             reason=f"afecta {assigned_count} monitores" if assigned_count > 0 else "no afecta monitores",
         )
         logger.warning(
-            "Sentinine Agent '%s' (%s) marked OFFLINE (last heartbeat: %s).",
+            "Guardián Senti9 '%s' (%s) marked OFFLINE (last heartbeat: %s).",
             probe.name,
             probe.id,
             probe.last_heartbeat,
         )
 
-        try:
-            from alerts.services import AlertService
+        # Only alert when the guardian actually impacts active monitors, and deduplicate
+        if assigned_count > 0:
+            try:
+                from alerts.models import Alert
+                from alerts.services import AlertService
 
-            AlertService.create_alert(
-                organization_id=probe.organization_id,
-                rule_id=None,
-                title=f"Guardián Sentinine desconectado: {probe.name}",
-                message=(
-                    f"El agente Sentinine '{probe.name}' en la red local ha dejado de emitir latidos (heartbeat). "
-                    f"Los objetivos de infraestructura asignados a esta sonda no están siendo auditados."
-                ),
-                severity="critical",
-                target_type="agent_probe",
-                target_id=probe.id,
-                metadata={
-                    "probe_id": str(probe.id),
-                    "probe_name": probe.name,
-                    "last_heartbeat": probe.last_heartbeat.isoformat() if probe.last_heartbeat else None,
-                },
-            )
-        except Exception as alert_exc:
-            logger.debug("Could not dispatch offline alert for probe %s: %s", probe.name, alert_exc)
+                already_open = Alert.objects.filter(
+                    organization_id=probe.organization_id,
+                    target_type="agent_probe",
+                    target_id=probe.id,
+                    status__in=[Alert.Status.ACTIVE, Alert.Status.ACKNOWLEDGED],
+                ).exists()
+                if not already_open:
+                    AlertService.create_alert(
+                        organization_id=probe.organization_id,
+                        rule_id=None,
+                        title=f"Guardián Senti9 desconectado: {probe.name}",
+                        message=(
+                            f"El guardián '{probe.name}' dejó de emitir latidos y afecta a "
+                            f"{assigned_count} {'monitor' if assigned_count == 1 else 'monitores'}."
+                        ),
+                        severity="critical",
+                        target_type="agent_probe",
+                        target_id=probe.id,
+                        metadata={
+                            "probe_id": str(probe.id),
+                            "probe_name": probe.name,
+                            "affected_monitors": assigned_count,
+                            "last_heartbeat": probe.last_heartbeat.isoformat() if probe.last_heartbeat else None,
+                        },
+                    )
+            except Exception as alert_exc:
+                logger.debug("Could not dispatch offline alert for probe %s: %s", probe.name, alert_exc)
 
     return f"Checked Sentinine probes: {count} transitioned to OFFLINE."
 

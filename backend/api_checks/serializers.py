@@ -168,12 +168,18 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        user = getattr(self.context.get("request"), "user", None)
-        if (
-            not user
-            or not (user.is_staff or user.is_superuser)
-            or getattr(getattr(self.context.get("request"), "auth", None), "scope", None) == "read"
-        ):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_read_token = getattr(getattr(request, "auth", None), "scope", None) == "read"
+        can_edit = False
+        if user and not is_read_token:
+            if user.is_staff or user.is_superuser:
+                can_edit = True
+            else:
+                from common.authorization import effective_permissions
+
+                can_edit = "api_checks.update" in effective_permissions(user)
+        if not can_edit:
             data["request_headers"] = {}
             data["request_body"] = {}
         else:

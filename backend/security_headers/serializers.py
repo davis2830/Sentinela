@@ -93,7 +93,7 @@ class SecurityHeaderTargetSerializer(ScanAvailabilitySerializer):
                 val = entry.get("schedule")
                 if isinstance(val, (int, float)) and val > 0:
                     return int(val)
-        return 21600
+        return 3600
 
     def get_score_target(self, instance: SecurityHeaderTarget) -> int:
         from .services import SCORE_HEALTHY_THRESHOLD

@@ -36,14 +36,20 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"SSL certificate expiring: {cert.domain}",
-                    message=f"Certificate for {cert.domain} expires in {days_left} days.",
+                    title=f"Certificado SSL por vencer: {cert.domain}",
+                    message=f"El certificado para {cert.domain} vence en {days_left} días.",
                     severity=rule.severity,
                     target_type="ssl",
                     target_id=cert.id,
                     metadata={"days_left": days_left, "domain": cert.domain},
                 )
                 triggered = True
+            elif cert.expiration_date and cert.expiration_date > threshold_date:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=cert.id,
+                )
         return triggered
 
     @staticmethod
@@ -59,19 +65,28 @@ class MetricEvaluators:
         triggered = False
 
         for cert in certs:
-            val = grade_order.get(cert.crypto_grade, 0)
-            if val < 4 and cert.crypto_grade:  # Below A
+            if not cert.is_valid or cert.error_message:
+                continue
+            grade = (cert.security_grade or "").strip().upper()
+            val = grade_order.get(grade, 0)
+            if grade and val < 4:  # Below A
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
                     title=f"Baja calificación TLS: {cert.domain}",
-                    message=f"El certificado para {cert.domain} tiene calificación criptográfica '{cert.crypto_grade}' (esperada A o A+).",
+                    message=f"El certificado para {cert.domain} tiene calificación criptográfica '{grade}' (esperada A o A+).",
                     severity=rule.severity,
                     target_type="ssl",
                     target_id=cert.id,
-                    metadata={"grade": cert.crypto_grade, "domain": cert.domain},
+                    metadata={"grade": grade, "domain": cert.domain},
                 )
                 triggered = True
+            elif val >= 4:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=cert.id,
+                )
         return triggered
 
     @staticmethod
@@ -85,12 +100,12 @@ class MetricEvaluators:
 
         triggered = False
         for cert in certs:
-            if not cert.is_valid or cert.handshake_error:
-                err = cert.handshake_error or "Certificado no válido o expirado"
+            if not cert.is_valid or cert.error_message:
+                err = cert.error_message or "Certificado no válido o expirado"
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Certificado SSL Inválido: {cert.domain}",
+                    title=f"Certificado SSL inválido: {cert.domain}",
                     message=f"Fallo en la negociación TLS para {cert.domain}: {err}.",
                     severity=rule.severity,
                     target_type="ssl",
@@ -98,6 +113,12 @@ class MetricEvaluators:
                     metadata={"error": err, "domain": cert.domain},
                 )
                 triggered = True
+            else:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=cert.id,
+                )
         return triggered
 
     @staticmethod
@@ -282,7 +303,8 @@ class MetricEvaluators:
             within_ttl_window = bool(
                 record.last_change_at and (now - record.last_change_at).total_seconds() < ttl_seconds
             )
-            is_propagating = record.propagation_status == "propagating" or within_ttl_window
+            is_rotating = (record.propagation_status or "").lower() == "rotating"
+            is_propagating = record.propagation_status == "propagating" or within_ttl_window or is_rotating
 
             has_expected = bool(record.expected_values)
             if has_expected:
@@ -298,7 +320,7 @@ class MetricEvaluators:
                         metadata={"domain": record.domain, "record_type": record.record_type},
                     )
                     triggered = True
-                elif record.matches_expected is True:
+                elif record.matches_expected is True or is_rotating:
                     AlertService.auto_resolve_alert(
                         organization_id=rule.organization_id,
                         rule_id=rule.id,
@@ -308,8 +330,8 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"DNS record changed: {record.domain} {record.record_type}",
-                    message=f"DNS {record.record_type} record for {record.domain} has changed.",
+                    title=f"Cambio en registro DNS: {record.domain} {record.record_type}",
+                    message=f"El registro DNS {record.record_type} de {record.domain} cambió de valor.",
                     severity=rule.severity,
                     target_type="dns",
                     target_id=record.id,
@@ -367,14 +389,20 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Domain expiring: {domain.domain}",
-                    message=f"Domain {domain.domain} expires in {days_left} days.",
+                    title=f"Dominio por vencer: {domain.domain}",
+                    message=f"El dominio {domain.domain} vence en {days_left} días.",
                     severity=rule.severity,
                     target_type="domain",
                     target_id=domain.id,
                     metadata={"days_left": days_left, "domain": domain.domain},
                 )
                 triggered = True
+            elif exp_dt and exp_dt > threshold_date:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=domain.id,
+                )
         return triggered
 
     @staticmethod
@@ -392,7 +420,7 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Candado de Dominio Desactivado: {dom.domain}",
+                    title=f"Candado de dominio desactivado: {dom.domain}",
                     message=f"El dominio {dom.domain} no tiene candado de transferencia EPP activo (riesgo de Domain Hijacking).",
                     severity=rule.severity,
                     target_type="domain",
@@ -400,6 +428,12 @@ class MetricEvaluators:
                     metadata={"domain": dom.domain},
                 )
                 triggered = True
+            elif dom.is_locked is True:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=dom.id,
+                )
         return triggered
 
     @staticmethod
@@ -413,18 +447,27 @@ class MetricEvaluators:
 
         triggered = False
         for target in targets:
-            if target.last_score is not None and target.last_score < threshold:
+            # Skip connection/timeout failures (last_score is None or empty grade)
+            if target.last_score is None or not (target.last_grade or "").strip():
+                continue
+            if target.last_score < threshold:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Low security score: {target.name}",
-                    message=f"Security headers score for {target.name} is {target.last_score} (threshold: {threshold}).",
+                    title=f"Baja calificación de cabeceras: {target.name}",
+                    message=f"La puntuación de cabeceras de seguridad de {target.name} es {target.last_score}/100 (umbral: {threshold}).",
                     severity=rule.severity,
                     target_type="security_headers",
                     target_id=target.id,
                     metadata={"score": target.last_score, "threshold": threshold},
                 )
                 triggered = True
+            else:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=target.id,
+                )
         return triggered
 
     @staticmethod
@@ -443,14 +486,20 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Fuga de Servidor Detectada: {target.name}",
-                    message=f"El endpoint {target.name} está divulgando software/versión ({leak}) en cabeceras HTTP.",
+                    title=f"Fuga de servidor detectada: {target.name}",
+                    message=f"El sitio {target.name} divulga software/versión ({leak}) en cabeceras HTTP.",
                     severity=rule.severity,
                     target_type="security_headers",
                     target_id=target.id,
                     metadata={"leak": leak, "target_name": target.name},
                 )
                 triggered = True
+            elif target.last_checked_at is not None:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=target.id,
+                )
         return triggered
 
     @staticmethod

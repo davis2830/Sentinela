@@ -168,13 +168,72 @@ class SSLMonitorService:
                 reason = "Cadena de certificados incompleta."
             else:
                 reason = "El certificado no superó la validación TLS."
+
+            # Extract X.509 metadata via unverified fallback so expired/self-signed certs
+            # still report real issuer, expiration date, days_remaining, and SANs.
+            fallback_meta = {}
+            try:
+                unverified_ctx = ssl_mod.SSLContext(ssl_mod.PROTOCOL_TLS_CLIENT)
+                unverified_ctx.check_hostname = False
+                unverified_ctx.verify_mode = ssl_mod.CERT_NONE
+                with socket.create_connection((resolved_ips[0], port), timeout=10) as raw_sock:
+                    with unverified_ctx.wrap_socket(raw_sock, server_hostname=tls_hostname) as raw_ssock:
+                        raw_der = raw_ssock.getpeercert(binary_form=True)
+                        raw_tls_version = raw_ssock.version() or ""
+                if raw_der:
+                    from cryptography import x509
+                    from cryptography.hazmat.primitives.asymmetric import ec, rsa, ed25519, ed448
+
+                    parsed = x509.load_der_x509_certificate(raw_der)
+                    exp_dt = getattr(parsed, "not_valid_after_utc", None) or parsed.not_valid_after.replace(tzinfo=dt_tz.utc)
+                    iss_dt = getattr(parsed, "not_valid_before_utc", None) or parsed.not_valid_before.replace(tzinfo=dt_tz.utc)
+                    now_utc = datetime.now(dt_tz.utc)
+                    san_list = []
+                    try:
+                        san_ext = parsed.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+                        san_list = list(dict.fromkeys(san_ext.value.get_values_for_type(x509.DNSName)))
+                    except Exception:
+                        pass
+                    issuer_str = ", ".join(f"{attr.oid._name}={attr.value}" for attr in parsed.issuer)
+                    subject_str = ", ".join(f"{attr.oid._name}={attr.value}" for attr in parsed.subject)
+                    algo = "SHA-256"
+                    sig_hash = parsed.signature_hash_algorithm
+                    if sig_hash and getattr(sig_hash, "name", None):
+                        raw_h = sig_hash.name.upper()
+                        algo = raw_h.replace("SHA", "SHA-") if raw_h.startswith("SHA") and "-" not in raw_h else raw_h
+                    k_info = ""
+                    pub = parsed.public_key()
+                    if isinstance(pub, rsa.RSAPublicKey):
+                        k_info = f"RSA {pub.key_size}"
+                    elif isinstance(pub, ec.EllipticCurvePublicKey):
+                        k_info = f"ECDSA {getattr(pub.curve, 'name', '')}"
+                    elif isinstance(pub, ed25519.Ed25519PublicKey):
+                        k_info = "Ed25519"
+                    elif isinstance(pub, ed448.Ed448PublicKey):
+                        k_info = "Ed448"
+                    fallback_meta = {
+                        "issuer": issuer_str,
+                        "subject": subject_str,
+                        "issued_at": iss_dt,
+                        "expiration_date": exp_dt,
+                        "days_remaining": (exp_dt - now_utc).days,
+                        "algorithm": algo,
+                        "key_info": k_info,
+                        "fingerprint": hashlib.sha256(raw_der).hexdigest(),
+                        "san_domains": san_list,
+                        "tls_version": raw_tls_version,
+                    }
+            except Exception:
+                pass
+
             return {
                 "domain": clean_domain,
                 "port": port,
                 "is_valid": False,
-                "security_grade": "",
+                "security_grade": "F",
                 "error_code": "INVALID_CERTIFICATE",
                 "error_message": reason,
+                **fallback_meta,
             }
         except ssl_mod.SSLError as exc:
             logger.warning("SSL Error connecting to %s:%d: %s", clean_domain, port, exc)
@@ -253,11 +312,8 @@ class SSLMonitorService:
         cert, created = SSLCertificate.objects.get_or_create(
             organization_id=organization_id,
             domain=clean_domain,
-            defaults={"port": port},
+            port=port,
         )
-        if not created and cert.port != port:
-            cert.port = port
-            cert.save(update_fields=["port"])
 
         if not created:
             return cert
@@ -301,13 +357,42 @@ class SSLMonitorService:
         from common.execution_context import assert_current
 
         assert_current(cert)
+        now = timezone.now()
         cert.last_error_code = error_code
         if error_message:
+            cert.is_valid = False
             cert.error_message = error_message[:500]
-            cert.last_scanned_at = timezone.now()
-            cert.save(update_fields=["last_error_code", "error_message", "last_scanned_at", "updated_at"])
+            cert.last_scanned_at = now
+            update_fields = ["is_valid", "last_error_code", "error_message", "last_scanned_at", "updated_at"]
+            if issuer:
+                cert.issuer = issuer
+                update_fields.append("issuer")
+            if subject:
+                cert.subject = subject
+                update_fields.append("subject")
+            if expiration_date is not None:
+                cert.expiration_date = expiration_date
+                update_fields.append("expiration_date")
+            if days_remaining is not None:
+                cert.days_remaining = days_remaining
+                update_fields.append("days_remaining")
+            if issued_at is not None:
+                cert.issued_at = issued_at
+                update_fields.append("issued_at")
+            if fingerprint:
+                cert.fingerprint = fingerprint
+                update_fields.append("fingerprint")
+            if san_domains is not None:
+                cert.san_domains = san_domains
+                update_fields.append("san_domains")
+            if tls_version:
+                cert.tls_version = tls_version
+                update_fields.append("tls_version")
+            if security_grade:
+                cert.security_grade = security_grade
+                update_fields.append("security_grade")
+            cert.save(update_fields=update_fields)
             return cert
-        now = timezone.now()
         cert.last_successful_at = now
         cert.issuer = issuer
         cert.subject = subject

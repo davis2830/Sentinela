@@ -42,24 +42,9 @@ class DomainListView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Enforce quota limits
-        if getattr(request.user, "organization", None):
-            try:
-                from organizations.services import QuotaExceededException
-
-            except QuotaExceededException as qe:
-                return error_response(
-                    str(qe),
-                    errors={
-                        "code": "QUOTA_EXCEEDED",
-                        "resource": qe.resource_type,
-                        "limit": qe.limit,
-                        "plan": qe.plan_tier,
-                    },
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
-
         try:
+            from organizations.services import QuotaExceededException
+
             domain_info = DomainService.create_domain(
                 organization_id=org_id,
                 domain=serializer.validated_data["domain"],
@@ -71,6 +56,17 @@ class DomainListView(APIView):
             return success_response(
                 response_serializer.data,
                 status_code=status.HTTP_201_CREATED,
+            )
+        except QuotaExceededException as qe:
+            return error_response(
+                str(qe),
+                errors={
+                    "code": "QUOTA_EXCEEDED",
+                    "resource": qe.resource_type,
+                    "limit": qe.limit,
+                    "plan": qe.plan_tier,
+                },
+                status_code=status.HTTP_403_FORBIDDEN,
             )
         except (ValueError, ObjectDoesNotExist, APIException, DjangoValidationError) as exc:
             return error_response(exc, status_code=status.HTTP_400_BAD_REQUEST)

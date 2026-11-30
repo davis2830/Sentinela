@@ -253,8 +253,16 @@ class SecurityHeadersService:
     @staticmethod
     @transaction.atomic
     def delete_target(target_id, organization_id):
-        """Delete a security header target."""
+        """Delete a security header target and close any open incidents tied to it."""
         target = SecurityHeaderTarget.objects.get(id=target_id, organization_id=organization_id)
+        from incidents.services import IncidentService
+
+        IncidentService.close_incidents_for_resource(
+            organization_id=organization_id,
+            target_type="security_headers",
+            target_id=target.id,
+            reason="Recurso eliminado",
+        )
         target.delete()
 
     @staticmethod
@@ -315,8 +323,13 @@ class SecurityHeadersService:
         prev_grade = target.last_grade
         prev_leak = target.info_leak_detected
         target.last_checked_at = now
-        target.last_score = score
-        target.last_grade = grade
+        if error_message:
+            # Connection/timeout failure is distinct from a real HTTP grade F
+            target.last_score = None
+            target.last_grade = ""
+        else:
+            target.last_score = score
+            target.last_grade = grade
         target.last_response_time_ms = response_time_ms
         target.has_hsts = has_hsts
         target.has_csp = has_csp

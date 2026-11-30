@@ -149,6 +149,10 @@ class MonitoringService:
 
         for field, value in fields.items():
             if value is not None:
+                if field == "custom_headers":
+                    from api_checks.services import merge_redacted_headers
+
+                    value = merge_redacted_headers(value, target.custom_headers or {})
                 setattr(target, field, value)
         target.save()
         if not target.enabled:
@@ -898,6 +902,18 @@ class AgentProbeService:
                 reason="guardián conectado",
                 at=probe.last_heartbeat,
             )
+            # Auto-resolve any active/acknowledged offline alerts for this guardian on reconnect
+            try:
+                from alerts.models import Alert
+
+                Alert.objects.filter(
+                    organization_id=probe.organization_id,
+                    target_type="agent_probe",
+                    target_id=probe.id,
+                    status__in=[Alert.Status.ACTIVE, Alert.Status.ACKNOWLEDGED],
+                ).update(status=Alert.Status.RESOLVED, resolved_at=probe.last_heartbeat)
+            except Exception:
+                pass
         if hostname:
             probe.hostname = hostname
         if ip_address:

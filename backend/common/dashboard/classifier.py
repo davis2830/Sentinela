@@ -651,22 +651,35 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         _attach_alert_incident(item, "domain")
         resources.append(item)
 
-    # 6. SECURITY HEADERS (F grade is degraded, never down; only connection error is down)
-    for sec in SecurityHeaderTarget.objects.filter(organization_id=organization_id):
+    # 6. SECURITY HEADERS (F grade is degraded, never down; only connection/timeout error is down)
+    from security_headers.models import SecurityHeaderResult
+
+    latest_sec_err_sub = (
+        SecurityHeaderResult.objects.filter(target_id=OuterRef("pk"))
+        .order_by("-checked_at")
+        .values("error_message")[:1]
+    )
+    for sec in SecurityHeaderTarget.objects.filter(organization_id=organization_id).annotate(
+        latest_error=Subquery(latest_sec_err_sub)
+    ):
         rid = str(sec.id)
         cadence = 3600  # 1 h
         stale_threshold = 10800  # 3 h
         is_stale = False
         grade = (sec.last_grade or "").strip().upper()
+        latest_err = (getattr(sec, "latest_error", None) or "").strip()
         if not sec.enabled:
             state, reason = "paused", "pausado"
         elif _in_maintenance(global_maint, scoped_maint, "security_headers", rid):
             state, reason = "maintenance", "en mantenimiento"
-        elif sec.last_checked_at is None or sec.last_score is None:
+        elif sec.last_checked_at is None:
             state, reason = "no_data", "sin escaneo aún"
         elif (now - sec.last_checked_at).total_seconds() > stale_threshold:
             is_stale = True
             state, reason = "no_data", _format_stale_age((now - sec.last_checked_at).total_seconds())
+        elif latest_err or sec.last_score is None:
+            state = "down"
+            reason = "sin respuesta" if "timeout" in latest_err.lower() or "connection" in latest_err.lower() else (latest_err[:90] or "error de conexión")
         elif grade in ("A+", "A", "B") and not sec.info_leak_detected:
             state, reason = "healthy", f"grado {grade} ({sec.last_score}/100)"
         else:

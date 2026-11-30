@@ -10,6 +10,8 @@ TARGET_MODELS = {
     'api_check': 'api_checks.APICheckTarget',
     'api': 'api_checks.APICheckTarget',
     'security_headers': 'security_headers.SecurityHeaderTarget',
+    'agent_probe': 'monitoring.AgentProbe',
+    'guardian': 'monitoring.AgentProbe',
 }
 
 

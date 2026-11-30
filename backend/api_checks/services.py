@@ -221,7 +221,7 @@ class APICheckService:
                 method=method,
                 url=clean_url,
                 headers=req_headers,
-                json=body if (body and method in ["POST", "PUT", "PATCH"]) else None,
+                json=body if (body and method in ["POST", "PUT", "PATCH", "DELETE"]) else None,
                 timeout=12,
             )
             elapsed_ms = round((timezone.now() - start).total_seconds() * 1000, 2)

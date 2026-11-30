@@ -41,7 +41,7 @@ ACTIONS = {
 HANDLERS = {
     "monitoring": "DashboardView DashboardAcknowledgeView AgentProbeListView ProbeReadView ProbeInstallationView ProbeRevokeView AgentProbeDetailView AgentProbeRotateTokenView TestConnectionView MonitoringTargetListView MonitoringTargetDetailView MonitoringCheckListView MonitoringUptimeView MonitoringTimeseriesView MonitoringGlobalPerformanceView MonitoringTargetScanView GlobalSearchView MonitoringTargetBulkScanView MonitoringTargetExportView MaintenanceWindowListView MaintenanceWindowDetailView BulkActionView TargetCoverageView",
     "ssl_monitor": "SSLTestConnectionView SSLCertificateListView SSLCertificateDetailView SSLCertificateScanView SSLExpiringSoonView SSLExpiredView SSLStatsView SSLBulkScanView SSLBulkActionView",
-    "dns_monitor": "DNSTestResolutionView DNSRecordListView DNSRecordDetailView DNSRecordScanView DNSChangeHistoryView DNSDomainsView DNSStatsView DNSBulkScanView DNSBulkActionView",
+    "dns_monitor": "DNSTestResolutionView DNSRecordListView DNSRecordDetailView DNSRecordScanView DNSRecordAcceptReferenceView DNSChangeHistoryView DNSDomainsView DNSStatsView DNSBulkScanView DNSBulkActionView",
     "domain": "DomainTestWhoisView DomainListView DomainDetailView DomainScanView DomainExpiringSoonView DomainExpiredView DomainStatsView DomainBulkScanView DomainBulkActionView",
     "api_checks": "APICheckTestRequestView APICheckTargetListView APICheckTargetDetailView APICheckTargetScanView APICheckResultListView APICheckStatsView APICheckBulkScanView APICheckBulkActionView",
     "security_headers": "SecurityHeaderTestView SecurityHeaderTargetListView SecurityHeaderTargetDetailView SecurityHeaderTargetScanView SecurityHeaderResultListView SecurityHeaderStatsView SecurityHeaderBulkScanView SecurityHeaderBulkActionView",
@@ -63,6 +63,7 @@ SPECIAL = {
     "AlertRuleSnoozeView": "snooze",
     "AlertRuleEvaluateView": "evaluate",
     "AlertSnoozeView": "snooze",
+    "DNSRecordAcceptReferenceView": "update",
     "AlertBulkAcknowledgeView": "acknowledge",
     "AlertBulkResolveView": "resolve",
     "NotificationRetryView": "retry",

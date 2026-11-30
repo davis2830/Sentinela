@@ -205,9 +205,29 @@ class DNSMonitorService:
 
         start_time = time.perf_counter()
         try:
-            from common.security import resolve_safe_target_endpoint, validate_safe_target_endpoint
+            import re
+            from common.security import resolve_safe_target_endpoint
 
-            validate_safe_target_endpoint(f"http://{clean_domain}", allow_private=False)
+            # Validate DNS query name syntax & reject localhost/private literals WITHOUT
+            # calling local getaddrinfo(clean_domain), so TXT (_dmarc.*), SRV (_sip._tcp.*),
+            # PTR, and real NXDOMAIN queries work cleanly against 1.1.1.1 / 8.8.8.8.
+            clean_qname = clean_domain.rstrip(".").lower()
+            if not clean_qname or len(clean_qname) > 253:
+                raise ValueError("Nombre de dominio DNS inválido.")
+            if clean_qname in ("localhost", "localhost.localdomain") or clean_qname.endswith(
+                (".local", ".internal", ".localhost")
+            ):
+                raise ValueError("No se permiten consultas DNS a nombres locales o internos.")
+            try:
+                addr = ipaddress.ip_address(clean_qname)
+                if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved:
+                    raise ValueError("No se permiten direcciones IP privadas o locales.")
+            except ValueError as ip_exc:
+                if "privadas o locales" in str(ip_exc):
+                    raise
+                if not re.match(r"^[a-z0-9_*-]+(?:\.[a-z0-9_*-]+)*$", clean_qname):
+                    raise ValueError("Caracteres no válidos en el nombre DNS.")
+
             targets = list(DNSMonitorService.PUBLIC_RESOLVERS)
             if nameserver:
                 _, _, _, nameserver_ips = resolve_safe_target_endpoint(
@@ -549,10 +569,7 @@ class DNSMonitorService:
             record.response_time_ms = response_time_ms
         record.last_scanned_at = now
 
-        if value_changed and not (
-            is_cidr_rotation
-            and record.reference_mode in (DNSRecord.ReferenceMode.CIDR, DNSRecord.ReferenceMode.PROVIDER)
-        ):
+        if value_changed and not is_cidr_rotation:
             record.last_change_at = now
             DNSChangeHistory.objects.create(
                 record=record,

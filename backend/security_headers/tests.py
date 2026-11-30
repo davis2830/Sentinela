@@ -107,5 +107,5 @@ class SecurityHeaderSerializerContractTests(TestCase):
         self.assertEqual(item["header_statuses"]["content-security-policy"], "missing")
         self.assertEqual(item["linked_monitoring_target"]["id"], str(uptime_target.id))
         self.assertEqual(item["linked_monitoring_target"]["name"], "Portal Web")
-        self.assertEqual(item["check_interval_seconds"], 21600)
+        self.assertEqual(item["check_interval_seconds"], 3600)
         self.assertEqual(item["score_target"], 70)

@@ -62,7 +62,7 @@ class DNSMonitorServicesTest(TestCase):
     def test_real_ip_change_records_mutation_and_latest_change(self):
         updated = DNSMonitorService.update_record_scan(
             self.record.id,
-            new_value="104.21.91.196\n172.67.197.200",
+            new_value="104.21.91.196\n198.51.100.200",
             ttl=60,
             response_time_ms=13.2,
             resolver="1.1.1.1",
@@ -74,7 +74,7 @@ class DNSMonitorServicesTest(TestCase):
         data = DNSRecordSerializer(updated).data
         self.assertIsNotNone(data["latest_change"])
         self.assertIn("172.67.197.121", data["latest_change"]["old_value"])
-        self.assertIn("172.67.197.200", data["latest_change"]["new_value"])
+        self.assertIn("198.51.100.200", data["latest_change"]["new_value"])
 
     def test_accept_current_as_reference_adopts_values_and_silences_alert(self):
         self.record.expected_values = ["1.2.3.4"]

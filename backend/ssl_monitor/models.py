@@ -33,7 +33,7 @@ class SSLCertificate(OrganizationOwnedModel):
     class Meta:
         ordering = ["-created_at"]
         db_table = "ssl_monitor_certificate"
-        unique_together = ("organization", "domain")
+        unique_together = ("organization", "domain", "port")
 
     def __str__(self):
         return f"{self.domain}:{self.port} (expires: {self.expiration_date})"
