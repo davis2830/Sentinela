@@ -42,6 +42,40 @@ def normalize_security_state(grade: str | None, info_leak: bool = False, error_m
     return ResourceStateTransition.NormalizedState.DEGRADED
 
 
+def normalize_ssl_state(is_valid: bool | None, days_remaining: int | None, error_message: str = "", warn_days: int = 14) -> str:
+    if error_message or is_valid is False or (days_remaining is not None and days_remaining <= 0):
+        return ResourceStateTransition.NormalizedState.DOWN
+    if days_remaining is None:
+        return ResourceStateTransition.NormalizedState.NO_DATA
+    if days_remaining <= warn_days:
+        return ResourceStateTransition.NormalizedState.DEGRADED
+    return ResourceStateTransition.NormalizedState.HEALTHY
+
+
+def normalize_dns_state(attempt_status: str | None, matches_expected: bool | None, propagation_status: str | None, error_message: str = "") -> str:
+    att = (attempt_status or "").strip().lower()
+    prop = (propagation_status or "").strip().lower()
+    if att in ("error", "timeout", "nxdomain", "failed") or error_message:
+        return ResourceStateTransition.NormalizedState.DOWN
+    if not att or att == "unknown":
+        return ResourceStateTransition.NormalizedState.NO_DATA
+    if prop == "rotating":
+        return ResourceStateTransition.NormalizedState.HEALTHY
+    if matches_expected is False or prop == "propagating":
+        return ResourceStateTransition.NormalizedState.DEGRADED
+    return ResourceStateTransition.NormalizedState.HEALTHY
+
+
+def normalize_domain_state(days_remaining: int | None, has_unack_changes: bool = False, warn_days: int = 60) -> str:
+    if days_remaining is None:
+        return ResourceStateTransition.NormalizedState.NO_DATA
+    if days_remaining <= 0:
+        return ResourceStateTransition.NormalizedState.DOWN
+    if has_unack_changes or days_remaining <= warn_days:
+        return ResourceStateTransition.NormalizedState.DEGRADED
+    return ResourceStateTransition.NormalizedState.HEALTHY
+
+
 def record_state_transition(
     *,
     organization_id,

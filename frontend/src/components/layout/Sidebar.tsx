@@ -60,20 +60,20 @@ const navGroups: NavGroupConfig[] = [
     icon: Zap,
     items: [
       { to: "/monitoring", icon: Zap, label: "Uptime y latencia" },
+      { to: "/api-checks", icon: Plug, label: "Endpoints API" },
+      { to: "/ssl", icon: Lock, label: "Certificados SSL" },
+      { to: "/dns", icon: Globe, label: "Registros DNS" },
+      { to: "/domains", icon: FileText, label: "Dominios" },
+      { to: "/security-headers", icon: ShieldCheck, label: "Cabeceras de seguridad" },
       {
         to: "/senti9",
         icon: Server,
-        label: "Guardianes Senti9",
+        label: "Guardianes",
         planGate: (sub) =>
           sub.limits?.max_private_agents === 0
             ? "Disponible en el plan Pro"
             : undefined,
       },
-      { to: "/ssl", icon: Lock, label: "Certificados SSL" },
-      { to: "/dns", icon: Globe, label: "Registros DNS" },
-      { to: "/domains", icon: FileText, label: "Dominios WHOIS" },
-      { to: "/api-checks", icon: Plug, label: "Endpoints API" },
-      { to: "/security-headers", icon: ShieldCheck, label: "Cabeceras de seguridad" },
     ],
   },
   {

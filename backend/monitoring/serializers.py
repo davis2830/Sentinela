@@ -169,6 +169,15 @@ class AgentProbeSerializer(serializers.ModelSerializer):
             "source": "server_execution_ledger",
         }
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        from common.scan_serializers import resolve_unified_state
+
+        unified = resolve_unified_state(instance, self.context)
+        if unified is not None:
+            data["unified_state"] = unified
+        return data
+
 
 class AgentProbeCreateSerializer(serializers.Serializer):
     """Serializer for registering a new AgentProbe."""

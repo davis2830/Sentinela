@@ -4,24 +4,26 @@ export function formatExactDate(value: string | null | undefined): string {
   if (!value) return "Sin registro";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Sin registro";
-  return date.toLocaleString("es-ES", {
+  return `${date.toLocaleString("es-ES", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  });
+    timeZone: "UTC",
+  })} UTC`;
 }
 
 export function formatExactTime(value: string | null | undefined): string {
   if (!value) return "Sin registro";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Sin registro";
-  return date.toLocaleTimeString("es-ES", {
+  return `${date.toLocaleTimeString("es-ES", {
     hour: "2-digit",
     minute: "2-digit",
-  });
+    timeZone: "UTC",
+  })} UTC`;
 }
 
 export function formatRelativeAgo(

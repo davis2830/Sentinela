@@ -99,17 +99,21 @@ export const ALL_HTTP_METHODS: HTTPMethod[] = [
 
 /**
  * Returns true when an active, previously-measured endpoint has not run
- * for more than 3× its configured check cadence.
+ * for more than max(3 × check_interval, 120 s) — synced with backend classifier.
  */
 export function isAPICheckStale(
   target: APICheckTarget,
   nowMs: number = Date.now(),
 ): boolean {
+  const unified = (
+    target as APICheckTarget & { unified_state?: { is_stale?: boolean } }
+  ).unified_state;
+  if (typeof unified?.is_stale === "boolean") return unified.is_stale;
   if (!target.enabled || !hasMeasurement(target.last_checked_at)) return false;
   const checkedAt = Date.parse(target.last_checked_at as string);
   if (!Number.isFinite(checkedAt)) return false;
-  const cadenceSec = Math.max(target.check_interval || 60, 30);
-  return nowMs - checkedAt > cadenceSec * 3 * 1000;
+  const thresholdSec = Math.max((target.check_interval || 60) * 3, 120);
+  return nowMs - checkedAt > thresholdSec * 1000;
 }
 
 export function getAPICheckAgeMinutes(

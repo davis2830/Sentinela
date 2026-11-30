@@ -183,8 +183,8 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Target is down: {target.name}",
-                    message=f"Monitoring target {target.name} ({target.endpoint}) is currently down.",
+                    title=f"Recurso caído: {target.name}",
+                    message=f"El monitor {target.name} ({target.endpoint}) no responde tras {len(recent) or 1} fallos consecutivos.",
                     severity=rule.severity,
                     target_type="monitoring",
                     target_id=target.id,
@@ -228,8 +228,8 @@ class MetricEvaluators:
                 AlertService.create_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
-                    title=f"Slow response time: {target.name}",
-                    message=f"Target {target.name} has {target.last_latency:.0f}ms response time (threshold: {threshold}ms).",
+                    title=f"Respuesta lenta: {target.name}",
+                    message=f"El monitor {target.name} respondió en {target.last_latency:.0f} ms (umbral: {threshold} ms).",
                     severity=rule.severity,
                     target_type="monitoring",
                     target_id=target.id,
@@ -363,6 +363,12 @@ class MetricEvaluators:
                     metadata={"latency_ms": rec.response_time_ms, "domain": rec.domain},
                 )
                 triggered = True
+            elif rec.response_time_ms is not None and rec.response_time_ms <= threshold:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=rec.id,
+                )
         return triggered
 
     @staticmethod
@@ -529,8 +535,8 @@ class MetricEvaluators:
             AlertService.create_alert(
                 organization_id=rule.organization_id,
                 rule_id=rule.id,
-                title=f"API check failed: {target.name}",
-                message=f"API check for {target.name} ({target.url}) has failed {required} consecutive times.",
+                title=f"Fallo en endpoint API: {target.name}",
+                message=f"El endpoint API {target.name} ({target.url}) falló {required} veces consecutivas.",
                 severity=rule.severity,
                 target_type="api_check",
                 target_id=target.id,
@@ -566,6 +572,12 @@ class MetricEvaluators:
                     metadata={"latency_ms": target.last_response_time_ms, "threshold": threshold},
                 )
                 triggered = True
+            elif target.last_response_time_ms is not None and target.last_response_time_ms <= threshold:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=target.id,
+                )
         return triggered
 
 

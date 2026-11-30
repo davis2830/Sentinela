@@ -7,7 +7,7 @@ import { finite, formatMetric, measuredAt, securityTone } from './endpointPresen
 export interface ResourceMetric { label:string; value:string; unit?:string; caption:string; tone:UITone; icon:LucideIcon; textValue?:boolean }
 export const resourceValue = (v:unknown):string => v == null || v === '' ? '—' : typeof v === 'boolean' ? v ? 'Sí' : 'No' : Array.isArray(v) ? v.length ? v.map(resourceValue).join(' · ') : 'Sin valores registrados' : typeof v === 'object' ? Object.entries(v).map(([k,item])=>`${k}: ${resourceValue(item)}`).join('\n') || 'Sin valores registrados' : String(v);
 const dateKeys = new Set(['expiration_date','issued_at','creation_date','last_updated','last_change_at','changed_at','checked_at','last_scanned_at','last_checked_at']);
-export const resourceDate = (v:unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Intl.DateTimeFormat('es-GT',{dateStyle:'medium',timeStyle:'short'}).format(new Date(v)) : '—';
+export const resourceDate = (v:unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v)) ? `${new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))} UTC` : '—';
 export const resourceField = (key:string,v:unknown) => dateKeys.has(key) ? resourceDate(v) : resourceValue(v);
 export function issuerName(v:unknown) {
   if(typeof v!=='string')return resourceValue(v);

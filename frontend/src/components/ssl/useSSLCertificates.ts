@@ -81,12 +81,12 @@ const SPANISH_MONTHS_SHORT = [
   "dic",
 ];
 
-/** Unambiguous Spanish date format: "3 ene 2027", "26 dic 2026". */
+/** Unambiguous UTC Spanish date format: "3 ene 2027 UTC". */
 export function formatSSLDate(value: string | null | undefined): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return `${d.getDate()} ${SPANISH_MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+  return `${d.getUTCDate()} ${SPANISH_MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()} UTC`;
 }
 
 export function parseIssuerOrganization(issuerStr: string | null | undefined): string {

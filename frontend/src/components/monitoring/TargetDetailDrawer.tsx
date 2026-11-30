@@ -213,8 +213,7 @@ export default function TargetDetailDrawer({
   const statusCode: string | undefined =
     typeof checkDetails.status_code === "number" || typeof checkDetails.status_code === "string"
       ? String(checkDetails.status_code)
-      : latestCheck?.diagnostic?.match(/HTTP\s*(\d+)/i)?.[1] ||
-      (target.expected_status ? String(target.expected_status) : undefined);
+      : latestCheck?.diagnostic?.match(/HTTP\s*(\d+)/i)?.[1] || undefined;
   const expectedStatus =
     typeof checkDetails.expected_status === "number" || typeof checkDetails.expected_status === "string"
       ? String(checkDetails.expected_status)
@@ -837,7 +836,7 @@ export default function TargetDetailDrawer({
                   <p className="text-text-muted text-[11px]">
                     Causa:{" "}
                     <span className="text-rose-300 font-mono">
-                      {formatShortDiagnostic(diagnosticMsg) || "HTTP 404"}
+                      {formatShortDiagnostic(diagnosticMsg) || "Sin respuesta"}
                     </span>
                   </p>
                 </div>
@@ -868,12 +867,24 @@ export default function TargetDetailDrawer({
               ))}
 
               {!failedCurrent && previousIncidents.length === 0 && (
-                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                  <span>
-                    Sin incidentes en las últimas 24 horas · 100% operativo
-                  </span>
-                </div>
+                !target.enabled ? (
+                  <div className="rounded-xl border border-border-base bg-bg-dark/40 p-3 text-xs text-text-dim flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
+                    <span>Monitor en pausa · sin comprobaciones activas</span>
+                  </div>
+                ) : (target.checks_24h ?? 0) === 0 ? (
+                  <div className="rounded-xl border border-border-base bg-bg-dark/40 p-3 text-xs text-text-dim flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
+                    <span>Sin comprobaciones registradas en las últimas 24 h</span>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                    <span>
+                      Sin incidentes en las últimas 24 horas · {target.checks_24h} comprobaciones
+                    </span>
+                  </div>
+                )
               )}
             </div>
           </section>

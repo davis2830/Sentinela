@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -150,6 +150,27 @@ export default function Senti9Page() {
   );
 
   const probes = directory.data || [];
+
+  // Deep link support (?id=<probeId>) from Panel principal
+  const [searchParams] = useSearchParams();
+  const linkedProbeId =
+    searchParams.get("id") ||
+    searchParams.get("target") ||
+    searchParams.get("resource");
+  const openedLinkedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedProbeId) {
+      openedLinkedRef.current = null;
+      return;
+    }
+    if (openedLinkedRef.current !== linkedProbeId) {
+      const match = probes.find((p) => p.id === linkedProbeId);
+      if (match) {
+        openedLinkedRef.current = linkedProbeId;
+        setSelected({ id: match.id, section: "operation" });
+      }
+    }
+  }, [linkedProbeId, probes]);
 
   const { summary, availableVersions, sortedProbes, groupedProbes } =
     useGuardians({

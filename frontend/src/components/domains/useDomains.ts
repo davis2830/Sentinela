@@ -257,18 +257,19 @@ export function getDomainRelatedTargets(
   return merged;
 }
 
-/** Unambiguous Spanish date: "4 may 2027" (never "4/5/2027"). */
+/** Unambiguous UTC Spanish date: "4 may 2027 UTC" (avoids UTC-6 off-by-one shift). */
 export function formatDomainDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d
+  return `${d
     .toLocaleDateString("es-ES", {
       day: "numeric",
       month: "short",
       year: "numeric",
+      timeZone: "UTC",
     })
-    .replace(/\.$/, "");
+    .replace(/\.$/, "")} UTC`;
 }
 
 export function formatDomainExpiredAgo(days: number): string {

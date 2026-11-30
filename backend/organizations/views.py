@@ -835,9 +835,8 @@ class OrganizationNavSummaryView(APIView):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        from datetime import timedelta
-        from django.db.models import Q
         from common.authorization import effective_permissions
+        from common.dashboard.classifier import classify_organization_resources
 
         perms = set(effective_permissions(request.user))
 
@@ -846,100 +845,34 @@ class OrganizationNavSummaryView(APIView):
 
         items = {}
 
-        if can_read("monitoring"):
-            from monitoring.models import AgentProbe, MonitoringTarget
-
-            mon_crit = MonitoringTarget.objects.filter(
-                organization_id=org_id,
-                enabled=True,
-                last_status__in=["down", "error", "fail"],
-            ).count()
-            mon_warn = MonitoringTarget.objects.filter(
-                organization_id=org_id,
-                enabled=True,
-                last_status__in=["slow", "degraded"],
-            ).count()
-            if mon_crit or mon_warn:
-                items["/monitoring"] = {"critical": mon_crit, "warning": mon_warn}
-
-            offline_cutoff = timezone.now() - timedelta(seconds=45)
-            senti9_crit = AgentProbe.objects.filter(
-                organization_id=org_id,
-                enabled=True,
-                revoked_at__isnull=True,
-                last_heartbeat__isnull=False,
-                last_heartbeat__lt=offline_cutoff,
-            ).count()
-            if senti9_crit:
-                items["/senti9"] = {"critical": senti9_crit, "warning": 0}
-
-        if can_read("ssl_monitor"):
-            from ssl_monitor.models import SSLCertificate
-
-            ssl_crit = (
-                SSLCertificate.objects.filter(
-                    organization_id=org_id, last_scanned_at__isnull=False
-                )
-                .filter(Q(is_valid=False) | Q(days_remaining__lte=0))
-                .count()
-            )
-            ssl_warn = SSLCertificate.objects.filter(
-                organization_id=org_id,
-                last_scanned_at__isnull=False,
-                is_valid=True,
-                days_remaining__gt=0,
-                days_remaining__lte=30,
-            ).count()
-            if ssl_crit or ssl_warn:
-                items["/ssl"] = {"critical": ssl_crit, "warning": ssl_warn}
-
-        if can_read("dns_monitor"):
-            from dns_monitor.models import DNSRecord
-
-            dns_crit = DNSRecord.objects.filter(
-                organization_id=org_id, last_attempt_status="error"
-            ).count()
-            if dns_crit:
-                items["/dns"] = {"critical": dns_crit, "warning": 0}
-
-        if can_read("domain"):
-            from domain.models import DomainInfo
-
-            dom_crit = DomainInfo.objects.filter(
-                organization_id=org_id, days_until_expiration__lte=0
-            ).count()
-            dom_warn = DomainInfo.objects.filter(
-                organization_id=org_id,
-                days_until_expiration__gt=0,
-                days_until_expiration__lte=30,
-            ).count()
-            if dom_crit or dom_warn:
-                items["/domains"] = {"critical": dom_crit, "warning": dom_warn}
-
-        if can_read("api_checks"):
-            from api_checks.models import APICheckTarget
-
-            api_crit = APICheckTarget.objects.filter(
-                organization_id=org_id,
-                enabled=True,
-                last_status__in=["fail", "error"],
-            ).count()
-            api_warn = APICheckTarget.objects.filter(
-                organization_id=org_id,
-                enabled=True,
-                last_status__in=["slow", "rate_limited"],
-            ).count()
-            if api_crit or api_warn:
-                items["/api-checks"] = {"critical": api_crit, "warning": api_warn}
-
-        if can_read("security_headers"):
-            from security_headers.models import SecurityHeaderTarget
-
-            sec_warn = SecurityHeaderTarget.objects.filter(
-                organization_id=org_id, last_grade__in=["D", "F"]
-            ).count()
-            if sec_warn:
-                items["/security-headers"] = {"critical": 0, "warning": sec_warn}
+        # Single source of truth: derive all 7 connectivity nav badges from the unified classifier
+        module_route_perm = {
+            "uptime": ("/monitoring", "monitoring"),
+            "api": ("/api-checks", "api_checks"),
+            "ssl": ("/ssl", "ssl_monitor"),
+            "dns": ("/dns", "dns_monitor"),
+            "domain": ("/domains", "domain"),
+            "security": ("/security-headers", "security_headers"),
+            "guardian": ("/senti9", "monitoring"),
+        }
+        any_conn_perm = any(can_read(perm_mod) for _, perm_mod in module_route_perm.values())
+        if any_conn_perm:
+            classified = classify_organization_resources(org_id)
+            counts_by_route: dict[str, dict[str, int]] = {}
+            for r in classified["resources"]:
+                entry = module_route_perm.get(r.module)
+                if not entry:
+                    continue
+                route, perm_mod = entry
+                if not can_read(perm_mod):
+                    continue
+                if r.state == "down":
+                    counts_by_route.setdefault(route, {"critical": 0, "warning": 0})["critical"] += 1
+                elif r.state == "degraded":
+                    counts_by_route.setdefault(route, {"critical": 0, "warning": 0})["warning"] += 1
+            for route, cnt in counts_by_route.items():
+                if cnt["critical"] or cnt["warning"]:
+                    items[route] = cnt
 
         if can_read("alerts"):
             from alerts.models import Alert

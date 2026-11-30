@@ -214,7 +214,7 @@ export function getNormalizedSiteIdentity(target: SecurityHeaderTarget): {
 }
 
 export function formatSecurityCadence(seconds?: number | null): string {
-  const sec = seconds || 21600;
+  const sec = seconds || 3600;
   if (sec >= 3600 && sec % 3600 === 0) return `cada ${sec / 3600} h`;
   if (sec >= 60 && sec % 60 === 0) return `cada ${sec / 60} min`;
   return `cada ${sec} s`;
@@ -224,11 +224,19 @@ export function getSecurityHeaderHealthState(
   target: SecurityHeaderTarget,
 ): SecurityHeaderHealthState {
   if (!target.enabled) return "paused";
-  if (!target.last_checked_at || target.last_score === null) {
+  const unified = (
+    target as SecurityHeaderTarget & {
+      unified_state?: { state?: string; is_stale?: boolean };
+    }
+  ).unified_state;
+  if (unified?.state === "no_data") return "unmeasured";
+  if (unified?.state === "down") return "critical";
+  if (!target.last_checked_at) {
     return "unmeasured";
   }
+  // Connection/timeout failure -> critical (down); grade F (<50) -> warning (degraded, amber)
+  if (target.last_error_message || target.last_score === null) return "critical";
   const threshold = target.score_target ?? 70;
-  if (target.last_error_message || target.last_score < 50) return "critical";
   if (target.last_score < threshold || target.info_leak_detected) {
     return "warning";
   }

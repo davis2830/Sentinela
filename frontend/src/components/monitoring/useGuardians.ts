@@ -41,15 +41,22 @@ export function getGuardianHeartbeatAgeSec(probe: AgentProbe): number | null {
 }
 
 /**
- * 3-tier heartbeat state aligned with backend AgentProbe.is_online (poll_interval = 10 s, online <= 45 s):
+ * Heartbeat state aligned with backend AgentProbe.is_online (poll_interval = 10 s, online <= 45 s):
  * - backend is_online or age <= 45 s: connected (emerald)
- * - 46 s to 120 s since last_heartbeat: stale_signal ("Sin señal reciente", amber early warning)
- * - > 120 s since last_heartbeat: disconnected (rose)
+ * - > 45 s since last_heartbeat: disconnected (matches backend classifier 45 s threshold)
  */
 export function getGuardianHealthState(probe: AgentProbe): GuardianHealthState {
   if (probe.revoked_at) return "revoked";
   if (probe.enabled === false) return "paused";
   if (!probe.last_heartbeat) return "pending";
+
+  const unified = (
+    probe as AgentProbe & { unified_state?: { state?: string } }
+  ).unified_state;
+  if (unified?.state === "healthy") return "connected";
+  if (unified?.state === "down" || unified?.state === "no_data") {
+    return "disconnected";
+  }
 
   const ageSec = getGuardianHeartbeatAgeSec(probe);
   if (probe.is_online) return "connected";
@@ -57,9 +64,6 @@ export function getGuardianHealthState(probe: AgentProbe): GuardianHealthState {
 
   if (ageSec <= GUARDIAN_ONLINE_THRESHOLD_SEC) {
     return "connected";
-  }
-  if (ageSec <= GUARDIAN_STALE_THRESHOLD_SEC) {
-    return "stale_signal";
   }
   return "disconnected";
 }

@@ -433,6 +433,17 @@ class DomainService:
 
         assert_current(domain_info)
         now = timezone.now()
+        from common.state_transitions import normalize_domain_state, record_state_transition
+
+        prev_unack = bool(
+            domain_info.last_change_at
+            and (domain_info.changes_acknowledged_at is None or domain_info.last_change_at > domain_info.changes_acknowledged_at)
+        )
+        prev_state = (
+            normalize_domain_state(domain_info.days_until_expiration, prev_unack)
+            if domain_info.last_scanned_at is not None
+            else "no_data"
+        )
 
         if error_message:
             domain_info.error_message = error_message[:500]
@@ -514,6 +525,34 @@ class DomainService:
                 )
 
         domain_info.save()
+        next_unack = bool(
+            domain_info.last_change_at
+            and (domain_info.changes_acknowledged_at is None or domain_info.last_change_at > domain_info.changes_acknowledged_at)
+        )
+        next_state = normalize_domain_state(domain_info.days_until_expiration, next_unack)
+        reason_str = (
+            "cambios sin confirmar"
+            if next_unack
+            else (
+                f"vence en {domain_info.days_until_expiration} d"
+                if domain_info.days_until_expiration is not None and domain_info.days_until_expiration > 0
+                else (
+                    f"vencido hace {abs(domain_info.days_until_expiration)} d"
+                    if domain_info.days_until_expiration is not None
+                    else "sin fecha"
+                )
+            )
+        )
+        record_state_transition(
+            organization_id=domain_info.organization_id,
+            module="domain",
+            resource_id=domain_info.id,
+            resource_name=domain_info.domain,
+            from_state=prev_state,
+            to_state=next_state,
+            reason=reason_str,
+            at=now,
+        )
         return domain_info
 
     @staticmethod

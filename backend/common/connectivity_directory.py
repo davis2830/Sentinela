@@ -79,15 +79,24 @@ def _filter_api_checks(rows, params):
     if state != "all":
         if state in ("disabled", "paused"):
             rows = rows.filter(enabled=False)
-        elif state == "pending":
+        elif state in ("pending", "no_data"):
             rows = rows.filter(enabled=True, last_checked_at__isnull=True)
+        elif state == "stale":
+            # Match unified rule: now - last_checked_at > max(3 * check_interval, 120s)
+            now = timezone.now()
+            stale_ids = [
+                t.pk
+                for t in rows.filter(enabled=True, last_checked_at__isnull=False).only("pk", "check_interval", "last_checked_at")
+                if (now - t.last_checked_at).total_seconds() > max(3 * int(t.check_interval or 60), 120)
+            ]
+            rows = rows.filter(pk__in=stale_ids)
         else:
             rows = rows.filter(
                 enabled=True,
                 last_status__in=["fail", "error"]
-                if state == "fail"
-                else ["down", "error"]
-                if state == "down"
+                if state in ("fail", "down")
+                else ["slow", "rate_limited"]
+                if state == "degraded"
                 else [state],
             )
     return rows
@@ -126,7 +135,20 @@ def _filter_dns_monitor(rows, params):
         rows = rows.filter(record_type=params["type"].upper())
     state = params.get("status", "all")
     if state != "all":
-        rows = rows.filter(last_attempt_status=state)
+        if state == "mismatch":
+            rows = rows.filter(matches_expected=False).exclude(propagation_status="rotating")
+        elif state == "rotating":
+            rows = rows.filter(propagation_status="rotating")
+        elif state == "propagating":
+            rows = rows.filter(propagation_status="propagating")
+        elif state in ("degraded", "warning"):
+            rows = rows.filter(Q(matches_expected=False) | Q(propagation_status="propagating")).exclude(
+                propagation_status="rotating"
+            )
+        elif state in ("down", "error"):
+            rows = rows.filter(Q(last_attempt_status="error") | ~Q(last_error_message=""))
+        else:
+            rows = rows.filter(last_attempt_status=state)
     return rows
 
 
@@ -136,12 +158,14 @@ def _filter_security_headers(rows, params):
         return rows.filter(enabled=False)
     if grade == "healthy":
         return rows.filter(enabled=True, last_score__gte=70, info_leak_detected=False, last_checked_at__isnull=False)
-    if grade == "warning":
-        return rows.filter(enabled=True, last_checked_at__isnull=False).filter(
-            Q(last_score__gte=50, last_score__lt=70) | Q(last_score__gte=70, info_leak_detected=True)
+    if grade in ("warning", "degraded"):
+        return rows.filter(enabled=True, last_checked_at__isnull=False, last_score__isnull=False).filter(
+            Q(last_score__lt=70) | Q(last_score__gte=70, info_leak_detected=True)
         )
-    if grade == "critical":
-        return rows.filter(enabled=True, last_score__lt=50, last_checked_at__isnull=False)
+    if grade in ("critical", "down"):
+        return rows.filter(enabled=True, last_checked_at__isnull=False).filter(
+            Q(last_score__isnull=True) | Q(last_score__lt=50)
+        )
     if grade == "unmeasured":
         return rows.filter(enabled=True, last_checked_at__isnull=True)
     if grade == "grade_a":
@@ -160,12 +184,14 @@ def _filter_probe(rows, params):
     elif lifecycle != "all":
         rows = rows.filter(revoked_at__isnull=True)
     cutoff = timezone.now() - timedelta(seconds=45)
-    if lifecycle == "connected":
-        rows = rows.filter(last_heartbeat__gte=cutoff)
+    if lifecycle == "paused":
+        rows = rows.filter(enabled=False)
+    elif lifecycle == "connected":
+        rows = rows.filter(enabled=True, last_heartbeat__gte=cutoff)
     elif lifecycle == "disconnected":
-        rows = rows.filter(last_heartbeat__lt=cutoff)
+        rows = rows.filter(enabled=True, last_heartbeat__lt=cutoff)
     elif lifecycle == "pending_connection":
-        rows = rows.filter(last_heartbeat__isnull=True)
+        rows = rows.filter(enabled=True, last_heartbeat__isnull=True)
     return rows
 
 

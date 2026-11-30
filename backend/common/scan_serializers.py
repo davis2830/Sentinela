@@ -124,11 +124,72 @@ class AvailabilityListSerializer(serializers.ListSerializer):
             )
         }
         self.context["scan_snapshot_at"] = timezone.now()
+        # Single source of truth: pre-compute unified dashboard classifier states once per org (O(1), zero N+1)
+        org_ids = {getattr(resource, "organization_id", None) for resource in resources}
+        org_ids.discard(None)
+        if org_ids:
+            from common.dashboard.classifier import classify_organization_resources
+
+            unified_map = {}
+            for oid in org_ids:
+                classified = classify_organization_resources(oid, now=self.context["scan_snapshot_at"])
+                for r in classified["resources"]:
+                    unified_map[(r.module, str(r.id))] = {
+                        "state": r.state,
+                        "state_reason": r.state_reason,
+                        "state_since": r.state_since,
+                        "is_stale": r.is_stale,
+                    }
+            self.context["unified_states"] = unified_map
         return super().to_representation(resources)
+
+
+MODEL_TO_DASHBOARD_MODULE = {
+    "monitoring.monitoringtarget": "uptime",
+    "api_checks.apichecktarget": "api",
+    "ssl_monitor.sslcertificate": "ssl",
+    "dns_monitor.dnsrecord": "dns",
+    "domain.domaininfo": "domain",
+    "security_headers.securityheadertarget": "security",
+    "monitoring.agentprobe": "guardian",
+}
+
+
+def resolve_unified_state(instance, context: dict) -> dict | None:
+    """Return canonical {state, state_reason, state_since, is_stale} from the single classifier."""
+    mod = MODEL_TO_DASHBOARD_MODULE.get(instance._meta.label_lower)
+    if not mod:
+        return None
+    unified_map = context.get("unified_states")
+    if unified_map is None:
+        org_id = getattr(instance, "organization_id", None)
+        if not org_id:
+            return None
+        from common.dashboard.classifier import classify_organization_resources
+
+        classified = classify_organization_resources(org_id, now=context.get("scan_snapshot_at"))
+        unified_map = {
+            (r.module, str(r.id)): {
+                "state": r.state,
+                "state_reason": r.state_reason,
+                "state_since": r.state_since,
+                "is_stale": r.is_stale,
+            }
+            for r in classified["resources"]
+        }
+        context["unified_states"] = unified_map
+    return unified_map.get((mod, str(instance.pk)))
 
 
 class ScanAvailabilitySerializer(serializers.ModelSerializer):
     scan_availability = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        unified = resolve_unified_state(instance, self.context)
+        if unified is not None:
+            data["unified_state"] = unified
+        return data
 
     def get_scan_availability(self, obj):
         leases = self.context.get("scan_leases")
@@ -188,7 +249,7 @@ class ScanAvailabilitySerializer(serializers.ModelSerializer):
         )
         cadence = max(
             interval_for(obj),
-            {"ssl_monitor": 300, "dns_monitor": 300, "domain": 3600, "security_headers": 3600}.get(
+            {"ssl_monitor": 300, "dns_monitor": 300, "domain": 43200, "security_headers": 3600}.get(
                 obj._meta.app_label, 0
             ),
         )

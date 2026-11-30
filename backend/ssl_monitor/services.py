@@ -358,6 +358,13 @@ class SSLMonitorService:
 
         assert_current(cert)
         now = timezone.now()
+        from common.state_transitions import normalize_ssl_state, record_state_transition
+
+        prev_state = (
+            normalize_ssl_state(cert.is_valid, cert.days_remaining, cert.error_message)
+            if cert.last_scanned_at is not None
+            else "no_data"
+        )
         cert.last_error_code = error_code
         if error_message:
             cert.is_valid = False
@@ -392,6 +399,16 @@ class SSLMonitorService:
                 cert.security_grade = security_grade
                 update_fields.append("security_grade")
             cert.save(update_fields=update_fields)
+            record_state_transition(
+                organization_id=cert.organization_id,
+                module="ssl",
+                resource_id=cert.id,
+                resource_name=f"{cert.domain}:{cert.port}" if cert.port and cert.port != 443 else cert.domain,
+                from_state=prev_state,
+                to_state="down",
+                reason=cert.error_message[:120],
+                at=now,
+            )
             return cert
         cert.last_successful_at = now
         cert.issuer = issuer
@@ -431,6 +448,22 @@ class SSLMonitorService:
                 cert.issuance_history = history
 
         cert.save()
+        next_state = normalize_ssl_state(cert.is_valid, cert.days_remaining, cert.error_message)
+        reason_str = (
+            f"vence en {cert.days_remaining} d"
+            if cert.days_remaining is not None and cert.days_remaining > 0
+            else (f"vencido hace {abs(cert.days_remaining)} d" if cert.days_remaining is not None else "válido")
+        )
+        record_state_transition(
+            organization_id=cert.organization_id,
+            module="ssl",
+            resource_id=cert.id,
+            resource_name=f"{cert.domain}:{cert.port}" if cert.port and cert.port != 443 else cert.domain,
+            from_state=prev_state,
+            to_state=next_state,
+            reason=reason_str,
+            at=now,
+        )
         return cert
 
     @staticmethod

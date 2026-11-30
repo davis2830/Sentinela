@@ -40,7 +40,7 @@ MODULE_ORDER = (
     ("dns", "Registros DNS", "/dns"),
     ("domain", "Dominios", "/domains"),
     ("security", "Cabeceras de seguridad", "/security-headers"),
-    ("guardian", "Guardianes", "/monitoring/senti9"),
+    ("guardian", "Guardianes", "/senti9"),
 )
 
 SEVERITY_RANK = {
@@ -745,7 +745,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             last_check_at=_epoch_ms(probe.last_heartbeat),
             cadence_seconds=cadence,
             impact=max(1, affected),
-            link=f"/monitoring/senti9?id={rid}",
+            link=f"/senti9?id={rid}",
             can_scan=False,
             group_key=f"guardian:{rid}",
             meta={

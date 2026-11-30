@@ -39,6 +39,7 @@ export interface DNSLatestChange {
 export type DNSPropagationStatus =
   | "consistent"
   | "propagating"
+  | "rotating"
   | "error"
   | "";
 

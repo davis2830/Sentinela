@@ -37,12 +37,14 @@ class OrganizationNavSummaryTests(TestCase):
         self.client = APIClient()
 
     def test_nav_summary_aggregates_real_critical_and_warning_counts(self):
+        now = timezone.now()
         MonitoringTarget.objects.create(
             organization=self.org,
             name="Web Down",
             endpoint="https://down.example.test",
             enabled=True,
             last_status="down",
+            last_checked_at=now - timedelta(seconds=15),
         )
         MonitoringTarget.objects.create(
             organization=self.org,
@@ -50,18 +52,22 @@ class OrganizationNavSummaryTests(TestCase):
             endpoint="https://slow.example.test",
             enabled=True,
             last_status="slow",
+            last_checked_at=now - timedelta(seconds=15),
         )
         SSLCertificate.objects.create(
             organization=self.org,
             domain="expiring.example.test",
             is_valid=True,
             days_remaining=12,
-            last_scanned_at=timezone.now(),
+            expiration_date=now + timedelta(days=12),
+            last_scanned_at=now,
         )
         DomainInfo.objects.create(
             organization=self.org,
             domain="expired.example.test",
-            days_until_expiration=0,
+            expiration_date=now - timedelta(days=1),
+            days_until_expiration=-1,
+            last_scanned_at=now,
         )
         APICheckTarget.objects.create(
             organization=self.org,
@@ -69,14 +75,27 @@ class OrganizationNavSummaryTests(TestCase):
             url="https://api.example.test/health",
             enabled=True,
             last_status="fail",
+            last_checked_at=now - timedelta(seconds=15),
         )
         _, token_hash = AgentProbe.generate_token()
-        AgentProbe.objects.create(
+        offline_probe = AgentProbe.objects.create(
             organization=self.org,
             name="Offline Probe",
             token_hash=token_hash,
             enabled=True,
-            last_heartbeat=timezone.now() - timedelta(minutes=5),
+            last_heartbeat=now - timedelta(minutes=5),
+        )
+        # Offline guardian with >= 1 active monitor is down (critical); its target becomes no_data (not down)
+        MonitoringTarget.objects.create(
+            organization=self.org,
+            name="LAN Service",
+            endpoint="10.0.0.5:8080",
+            target_type="tcp",
+            runner_type="agent",
+            agent_probe=offline_probe,
+            enabled=True,
+            last_status="up",
+            last_checked_at=now - timedelta(seconds=20),
         )
         Incident.objects.create(
             organization=self.org,

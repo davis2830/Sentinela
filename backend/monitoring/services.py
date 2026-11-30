@@ -278,14 +278,14 @@ class MonitoringService:
 
         total = checks.count()
         up = checks.filter(status__in=("up", "slow")).count()
-        percentage = (up / total * 100) if total > 0 else 0.0
+        percentage = round((up / total) * 100, 2) if total > 0 else None
 
         return {
             "target_id": str(target_id),
             "hours": hours,
             "total_checks": total,
             "up_checks": up,
-            "uptime_percentage": round(percentage, 2),
+            "uptime_percentage": percentage,
         }
 
     @staticmethod

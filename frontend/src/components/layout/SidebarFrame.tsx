@@ -77,10 +77,12 @@ function AttentionDot({
   if (!isCritical && !isWarning) return null;
 
   const tooltip = isCritical
-    ? `${attention.critical} ${attention.critical === 1 ? "problema crítico" : "problemas críticos"}${
-        attention.warning > 0 ? ` · ${attention.warning} advertencias` : ""
+    ? `${attention.critical} ${attention.critical === 1 ? "caído" : "caídos"}${
+        attention.warning > 0
+          ? ` · ${attention.warning} ${attention.warning === 1 ? "degradado" : "degradados"}`
+          : ""
       }`
-    : `${attention.warning} ${attention.warning === 1 ? "advertencia" : "advertencias"}`;
+    : `${attention.warning} ${attention.warning === 1 ? "degradado" : "degradados"}`;
 
   if (compact) {
     return (

@@ -52,12 +52,12 @@ export const DNS_STATE_META: Record<DNSHealthState, DNSStateMeta> = {
   },
   mismatch: {
     label: "Fuera de referencia",
-    tone: "danger",
+    tone: "warning",
     shape: "alert",
     severityRank: 1,
-    textClass: "text-rose-400",
-    borderClass: "border-rose-500/45",
-    badgeClass: "bg-rose-500/10 text-rose-400 border-rose-500/35",
+    textClass: "text-amber-400",
+    borderClass: "border-amber-500/45",
+    badgeClass: "bg-amber-500/10 text-amber-300 border-amber-500/35",
   },
   propagating: {
     label: "Propagando",
@@ -234,6 +234,10 @@ export function getDNSHealthState(record: DNSRecord): DNSHealthState {
     return "error";
   }
 
+  if (record.propagation_status === "rotating") {
+    return "rotating";
+  }
+
   // If reference matches (including CIDR / provider mode), record is cleanly resolved
   if (record.matches_expected === true) {
     return "resolved";
@@ -405,10 +409,11 @@ export function formatDNSDateShort(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("es-ES", {
+  return `${d.toLocaleDateString("es-ES", {
     day: "numeric",
     month: "short",
-  });
+    timeZone: "UTC",
+  })} UTC`;
 }
 
 export function extractDNSZone(domain: string): string {

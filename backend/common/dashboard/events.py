@@ -63,14 +63,14 @@ def _parse_system_title(raw_title: str, fallback_resource: str = "") -> tuple[st
     reason = ""
 
     patterns = [
-        (r"^Target is down:\s*(.+)$", "sin respuesta"),
-        (r"^API check failed:\s*(.+)$", "fallo de API"),
-        (r"^Slow response time:\s*(.+)$", "respuesta lenta"),
-        (r"^High latency:\s*(.+)$", "latencia alta"),
-        (r"^SSL certificate expiring:\s*(.+)$", "certificado por vencer"),
-        (r"^SSL certificate expired:\s*(.+)$", "certificado vencido"),
-        (r"^Domain expiring:\s*(.+)$", "dominio por vencer"),
-        (r"^DNS record changed:\s*(.+)$", "cambio DNS"),
+        (r"^(?:Target is down|Recurso caído):\s*(.+)$", "sin respuesta"),
+        (r"^(?:API check failed|Fallo en endpoint API):\s*(.+)$", "fallo de API"),
+        (r"^(?:Slow response time|Respuesta lenta):\s*(.+)$", "respuesta lenta"),
+        (r"^(?:High latency|Alta latencia(?:\s+API|\s+DNS)?):\s*(.+)$", "latencia alta"),
+        (r"^(?:SSL certificate expiring|Certificado SSL por vencer):\s*(.+)$", "certificado por vencer"),
+        (r"^(?:SSL certificate expired|Certificado SSL vencido|Certificado SSL inválido):\s*(.+)$", "certificado inválido"),
+        (r"^(?:Domain expiring|Dominio por vencer):\s*(.+)$", "dominio por vencer"),
+        (r"^(?:DNS record changed|Cambio en registro DNS|DNS fuera de referencia):\s*(.+)$", "cambio DNS"),
     ]
     for pat, es_reason in patterns:
         m = re.match(pat, cleaned, flags=re.IGNORECASE)
@@ -199,7 +199,7 @@ def build_recent_changes(
             "uptime": f"/monitoring?target={tr.resource_id}",
             "api": f"/api-checks?id={tr.resource_id}",
             "security": f"/security-headers?id={tr.resource_id}",
-            "guardian": f"/monitoring/senti9?id={tr.resource_id}",
+            "guardian": f"/senti9?id={tr.resource_id}",
         }
         events.append(
             {
@@ -322,7 +322,7 @@ def build_recent_changes(
             if len(hist) <= 1:
                 continue
             latest = hist[0] if isinstance(hist[0], dict) else None
-            ts_str = latest.get("seen_at") or latest.get("issued_at") if latest else None
+            ts_str = (latest.get("detected_at") or latest.get("seen_at") or latest.get("issued_at")) if latest else None
             if ts_str:
                 try:
                     dt_val = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))

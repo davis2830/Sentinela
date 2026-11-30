@@ -224,7 +224,7 @@ class SecurityHeadersService:
         info_leaks_count = targets.filter(info_leak_detected=True).count()
 
         scores = [t.last_score for t in targets if t.last_score is not None]
-        avg_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+        avg_score = round(sum(scores) / len(scores), 1) if scores else None
 
         # Operational score bands exclude paused targets so chips partition total cleanly.
         active = targets.filter(enabled=True)

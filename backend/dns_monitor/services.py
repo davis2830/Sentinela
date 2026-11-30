@@ -502,6 +502,18 @@ class DNSMonitorService:
         from common.execution_context import assert_current
 
         assert_current(record)
+        from common.state_transitions import normalize_dns_state, record_state_transition
+
+        prev_state = (
+            normalize_dns_state(
+                record.last_attempt_status,
+                record.matches_expected,
+                record.propagation_status,
+                record.last_error_message,
+            )
+            if record.last_scanned_at is not None
+            else "no_data"
+        )
         old_value = record.value
         now = timezone.now()
 
@@ -519,6 +531,16 @@ class DNSMonitorService:
         if error_code:
             record.matches_expected = None
             record.save()
+            record_state_transition(
+                organization_id=record.organization_id,
+                module="dns",
+                resource_id=record.id,
+                resource_name=f"{record.domain} ({record.record_type})",
+                from_state=prev_state,
+                to_state="down",
+                reason=(error_message or error_code)[:120],
+                at=now,
+            )
             return record
 
         record.last_successful_at = now
@@ -578,6 +600,27 @@ class DNSMonitorService:
             )
 
         record.save()
+        next_state = normalize_dns_state(
+            record.last_attempt_status,
+            record.matches_expected,
+            record.propagation_status,
+            record.last_error_message,
+        )
+        reason_str = (
+            "fuera de referencia"
+            if next_state == "degraded" and record.matches_expected is False
+            else ("propagando entre resolvers" if next_state == "degraded" else "resuelto")
+        )
+        record_state_transition(
+            organization_id=record.organization_id,
+            module="dns",
+            resource_id=record.id,
+            resource_name=f"{record.domain} ({record.record_type})",
+            from_state=prev_state,
+            to_state=next_state,
+            reason=reason_str,
+            at=now,
+        )
         return record
 
     @staticmethod

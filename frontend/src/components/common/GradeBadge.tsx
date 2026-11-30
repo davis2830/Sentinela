@@ -34,7 +34,8 @@ export default function GradeBadge({
       styles = healthPalette.warning.badge;
       break;
     case "F":
-      styles = healthPalette.danger.badge;
+      // Closed rule: Security Headers grade F is degraded (amber); red is reserved for connection errors
+      styles = healthPalette.warning.badge;
       break;
   }
 
