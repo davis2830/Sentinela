@@ -108,15 +108,19 @@ export default function EndpointHeader({
           <div className="flex items-center gap-2.5 flex-wrap">
             <Link
               to={backTo}
-              className="inline-flex items-center gap-1 rounded-md border border-border-base bg-bg-card px-2 py-1 text-xs font-medium text-text-muted hover:text-text-main hover:border-border-subtle transition-colors"
+              className="inline-flex items-center gap-1 pr-1 text-xs font-medium text-text-muted hover:text-text-main transition-colors"
             >
               <ArrowLeft size={13} />
-              <span>Listado</span>
+              <span>Sitios</span>
             </Link>
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-text-main truncate">
               {endpoint.name}
             </h1>
-            <StatusPill state={state.value} since={state.since} />
+            <StatusPill
+              state={state.value}
+              since={state.since}
+              sincePrefix={state.since_prefix}
+            />
           </div>
 
           <p className="text-xs text-text-muted break-all">
@@ -156,10 +160,10 @@ export default function EndpointHeader({
                   type="button"
                   onClick={() => onRangeChange(item.key)}
                   aria-pressed={active}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
+                  className={`rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer !min-h-0 ${
                     active
-                      ? "bg-bg-dark text-text-main shadow-sm"
-                      : "text-text-muted hover:text-text-main"
+                      ? "border-emerald-500/45 bg-emerald-500/18 text-emerald-200 font-semibold"
+                      : "border-transparent text-text-muted font-medium hover:text-text-main"
                   }`}
                 >
                   {item.label}

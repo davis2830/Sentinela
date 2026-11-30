@@ -64,9 +64,12 @@ export default function RelativeTime({
   const relative = formatRelativeAgo(value, emptyLabel);
   const exact = value ? formatExactDate(value) : emptyLabel;
 
+  const usesCustomSans = className.includes("font-sans");
+  const baseFontClass = usesCustomSans ? "" : "font-mono ";
+
   if (!value) {
     return (
-      <span className={`font-mono ${className}`} title={emptyLabel}>
+      <span className={`${baseFontClass}${className}`.trim()} title={emptyLabel}>
         {emptyLabel}
       </span>
     );
@@ -76,7 +79,7 @@ export default function RelativeTime({
     <time
       dateTime={value}
       title={exact}
-      className={`font-mono ${className}`}
+      className={`${baseFontClass}${className}`.trim()}
     >
       {prefix ? `${prefix} ${relative}` : relative}
     </time>

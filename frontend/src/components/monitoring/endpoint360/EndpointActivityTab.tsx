@@ -88,14 +88,9 @@ export default function EndpointActivityTab({
                         <span className="rounded border border-border-base bg-bg-dark/60 px-1.5 py-0.5 text-[10px] font-medium text-text-muted shrink-0">
                           {item.module_label}
                         </span>
-                        {item.badge && (
-                          <span className="rounded border border-amber-500/30 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 shrink-0">
-                            {item.badge}
-                          </span>
-                        )}
                       </div>
                       <span className="text-[11px] text-text-dim shrink-0">
-                        <RelativeTime value={atIso} />
+                        <RelativeTime value={atIso} className="font-sans tabular-nums" />
                       </span>
                       {hasExtra &&
                         (isOpen ? (

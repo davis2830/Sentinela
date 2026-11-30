@@ -80,12 +80,14 @@ export default function StatusPill({
   state,
   label,
   since,
+  sincePrefix = "desde",
   compact = false,
   className = "",
 }: {
   state: PillState;
   label?: string;
   since?: number | string | null;
+  sincePrefix?: string;
   compact?: boolean;
   className?: string;
 }) {
@@ -103,7 +105,8 @@ export default function StatusPill({
       <span>{label || meta.label}</span>
       {sinceIso ? (
         <span className="opacity-85 font-normal">
-          desde <RelativeTime value={sinceIso} className="font-sans" />
+          {sincePrefix === "datos desde" ? "· datos desde " : `${sincePrefix} `}
+          <RelativeTime value={sinceIso} className="font-sans tabular-nums" />
         </span>
       ) : null}
     </span>

@@ -102,7 +102,7 @@ export default function EndpointDetailPage() {
           setError("No se pudo interpretar la respuesta del servidor.");
         }
       } catch {
-        setError("No se pudo cargar la vista del endpoint.");
+        setError("No se pudo cargar la vista del sitio.");
       } finally {
         setLoading(false);
       }
@@ -346,10 +346,11 @@ export default function EndpointDetailPage() {
                 range={range}
                 bucketSeconds={data.series.bucket_seconds}
                 latencyLimitMs={data.series.latency_limit_ms}
+                coverageSummary={data.kpis.availability.coverage_summary}
               />
             </div>
 
-            <div>
+            <div className="space-y-4">
               <EndpointCoverageCard
                 coverage={data.coverage}
                 expandedModule={expandedModule}
@@ -360,6 +361,56 @@ export default function EndpointDetailPage() {
                   updateParams({ tab: "config" });
                 }}
               />
+
+              {/* Compact recent changes card balancing right column with the chart */}
+              <section
+                aria-label="Cambios recientes"
+                className="rounded-xl border border-border-base bg-bg-card overflow-hidden"
+              >
+                <div className="px-4 py-3 border-b border-border-base/80 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-text-main">Cambios recientes</h2>
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ tab: "activity" })}
+                    className="text-[11px] font-medium text-text-muted hover:text-text-main cursor-pointer !min-h-0"
+                  >
+                    Ver historial →
+                  </button>
+                </div>
+
+                {data.activity.timeline.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-text-dim">
+                    Sin cambios registrados en este rango.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border-base/60">
+                    {data.activity.timeline.slice(0, 6).map((item) => {
+                      const dotCls =
+                        item.to === "down"
+                          ? "bg-rose-400"
+                          : item.to === "degraded"
+                            ? "bg-amber-400"
+                            : item.to === "healthy"
+                              ? "bg-emerald-400"
+                              : "bg-slate-400";
+                      return (
+                        <li key={item.id} className="px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`h-2 w-2 rounded-full shrink-0 ${dotCls}`} />
+                            <span className="text-text-main truncate">{item.title}</span>
+                          </div>
+                          <span className="text-[11px] text-text-dim shrink-0">
+                            <RelativeTime
+                              value={new Date(item.at).toISOString()}
+                              className="font-sans tabular-nums"
+                            />
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             </div>
           </div>
         </div>
@@ -370,6 +421,7 @@ export default function EndpointDetailPage() {
           targetId={data.endpoint.id}
           range={range}
           series={data.series}
+          coverageSummary={data.kpis.availability.coverage_summary}
           daily30d={data.daily_30d}
           refreshToken={availabilityRefreshToken}
         />
@@ -382,7 +434,6 @@ export default function EndpointDetailPage() {
           endpoint={data.endpoint}
           coverage={data.coverage}
           destinations={data.destinations}
-          minIntervalSeconds={refresh.subscription?.limits?.min_check_interval_seconds}
           focusSection={configFocus}
           onSaved={async () => {
             await loadOverview(true, false);
@@ -394,10 +445,22 @@ export default function EndpointDetailPage() {
         />
       )}
 
-      <footer className="pt-2 border-t border-border-base/60 flex items-center justify-between gap-3 flex-wrap text-[11px] text-text-dim">
-        <span>
-          Último chequeo {lastCheckIso ? <RelativeTime value={lastCheckIso} /> : "sin registros"} ·
-          origen {originFooterLabel}
+      <footer className="pt-2 border-t border-border-base/60 flex items-center justify-between gap-3 flex-wrap text-[11px] text-text-dim font-sans tabular-nums">
+        <span className="inline-flex items-center gap-2 flex-wrap">
+          <span>
+            Último chequeo{" "}
+            {lastCheckIso ? (
+              <RelativeTime value={lastCheckIso} className="font-sans tabular-nums text-text-muted" />
+            ) : (
+              "sin registros"
+            )}{" "}
+            · origen {originFooterLabel}
+          </span>
+          {data.state.is_stale && (
+            <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+              Sin actualizar
+            </span>
+          )}
         </span>
         <span>Horas expresadas en UTC</span>
       </footer>
@@ -418,14 +481,18 @@ export default function EndpointDetailPage() {
                 Eliminar {data.endpoint.name}
               </h2>
               <p className="text-xs text-text-muted">
-                Esta acción eliminará el monitor de disponibilidad, su historial de comprobaciones y cerrará los incidentes abiertos asociados.
+                Se eliminarán{" "}
+                <span className="font-semibold text-text-main tabular-nums">
+                  {data.endpoint.total_checks_count ?? data.kpis.availability.total_checks}
+                </span>{" "}
+                comprobaciones históricas y se cerrarán los incidentes abiertos de este sitio.
               </p>
             </div>
 
             {linkedDependencies.length > 0 && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/8 p-3 space-y-1.5 text-xs">
                 <p className="font-medium text-amber-200">
-                  Módulos vinculados ({linkedDependencies.length}):
+                  Se desvincularán {linkedDependencies.length} módulos asociados:
                 </p>
                 <ul className="list-disc pl-4 space-y-0.5 text-text-muted">
                   {linkedDependencies.map((dep) => (
@@ -435,7 +502,7 @@ export default function EndpointDetailPage() {
                   ))}
                 </ul>
                 <p className="text-[11px] text-text-dim">
-                  Quedarán desvinculados de este sitio pero seguirán monitoreándose en sus propios módulos.
+                  Los recursos seguirán existiendo de forma independiente en sus respectivos módulos.
                 </p>
               </div>
             )}

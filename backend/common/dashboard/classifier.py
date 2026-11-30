@@ -680,7 +680,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
         elif latest_err or sec.last_score is None:
             state = "down"
             reason = "sin respuesta" if "timeout" in latest_err.lower() or "connection" in latest_err.lower() else (latest_err[:90] or "error de conexión")
-        elif grade in ("A+", "A", "B") and not sec.info_leak_detected:
+        elif grade in ("A+", "A", "B") and not sec.info_leak_detected and sec.has_csp:
             state, reason = "healthy", f"grado {grade} ({sec.last_score}/100)"
         else:
             state = "degraded"
@@ -688,6 +688,8 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
                 reason = f"grado F ({sec.last_score}/100)"
             elif sec.info_leak_detected:
                 reason = f"fuga de información · grado {grade or '?'}"
+            elif grade in ("A+", "A", "B") and not sec.has_csp:
+                reason = f"falta CSP · grado {grade} ({sec.last_score}/100)"
             else:
                 reason = f"grado {grade or '?'} ({sec.last_score}/100)"
 

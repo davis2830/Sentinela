@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from alerts.models import Alert
+from audit.models import AuditLog
 from dns_monitor.models import DNSChangeHistory, DNSRecord
 from incidents.models import Incident, IncidentAlert, IncidentTimelineEvent
 from organizations.models import Organization, OrganizationPlanTier
@@ -294,3 +295,81 @@ class EndpointOverviewTests(TestCase):
         self.assertEqual(denied.status_code, 404)
         denied_checks = other_client.get(f"/api/v1/endpoints/{self.target.pk}/checks/")
         self.assertEqual(denied_checks.status_code, 404)
+
+    def test_backend_source_of_truth_csp_degraded_intervals_gaps_and_audit(self):
+        now = timezone.now()
+        # 4 checks inside 24h -> insufficient coverage (<50%), with gap before last checks
+        for m in (10, 8, 5, 1):
+            self._create_check("up", 115, minutes_ago=m)
+        MonitoringTarget.objects.filter(pk=self.target.pk).update(
+            last_status="up", last_checked_at=now
+        )
+        self.target.refresh_from_db()
+
+        # Security headers grade B WITHOUT CSP -> MUST be degraded in both coverage & verdict (Decision B)
+        sec_b = SecurityHeaderTarget.objects.create(
+            organization=self.org,
+            name="servixcloud-b",
+            url="https://servixcloud.example.com/",
+            last_checked_at=now,
+            last_grade="B",
+            last_score=80,
+            has_csp=False,
+        )
+        SecurityHeaderResult.objects.create(
+            target=sec_b,
+            grade="B",
+            score=80,
+            headers_missing=["content-security-policy"],
+            checked_at=now,
+        )
+        TargetCoverage.objects.create(target=self.target, security=sec_b)
+
+        # Legacy coverage audit entry with generic text should resolve cleanly to linked target name
+        AuditLog.objects.create(
+            organization_id=self.org.pk,
+            user_id=self.admin.pk,
+            user_email=self.admin.email,
+            action="update",
+            module="monitoring",
+            description="Cobertura del endpoint actualizada.",
+            metadata={"target_id": str(self.target.pk), "coverage": {"security": [str(sec_b.pk)]}},
+        )
+
+        res = self.client.get(f"/api/v1/endpoints/{self.target.pk}/overview/?range=24h")
+        self.assertEqual(res.status_code, 200)
+        payload = res.data["data"]
+
+        # 1. Coverage < 50% marks uptime coverage row cleanly as Sin datos suficientes & state.since_prefix='datos desde'
+        uptime_row = next(r for r in payload["coverage"] if r["module"] == "uptime")
+        self.assertEqual(uptime_row["state"], "no_data")
+        self.assertEqual(uptime_row["state_label"], "Sin datos suficientes")
+        self.assertEqual(payload["state"]["since_prefix"], "datos desde")
+        self.assertTrue(payload["kpis"]["latency_sample_warning"])
+        self.assertIn("Cobertura", payload["kpis"]["availability"]["coverage_summary"])
+
+        # 2. Grade B missing CSP -> degraded in both coverage AND verdict, with 1 concise action
+        sec_row = next(r for r in payload["coverage"] if r["module"] == "security")
+        self.assertEqual(sec_row["state"], "degraded")
+        self.assertEqual(sec_row["key_value"], "B · 80")
+        self.assertEqual(payload["verdict"]["level"], "warning")
+        sec_causes = [c for c in payload["verdict"]["causes"] if c["module"] == "security"]
+        self.assertEqual(len(sec_causes), 1)
+        self.assertEqual(len(sec_causes[0]["actions"]), 1)
+        self.assertEqual(sec_causes[0]["actions"][0]["label"], "Qué hacer")
+
+        # 3. Canonical intervals grounded in Pro plan (30s locked, 1m & 5m unlocked)
+        intervals = {opt["seconds"]: opt for opt in payload["endpoint"]["allowed_intervals"]}
+        self.assertEqual(set(intervals.keys()), {30, 60, 300})
+        self.assertFalse(intervals[30]["allowed"])
+        self.assertTrue(intervals[60]["allowed"])
+        self.assertTrue(intervals[300]["allowed"])
+        self.assertEqual(payload["endpoint"]["total_checks_count"], 4)
+
+        # 4. Resolved legacy AuditLog coverage change & daily_30d enriched metadata
+        self.assertEqual(len(payload["activity"]["config_changes"]), 1)
+        self.assertIn("Se vinculó Cabeceras de seguridad", payload["activity"]["config_changes"][0]["description"])
+        today_item = [d for d in payload["daily_30d"]["days"] if d["status"] != "no_data"][0]
+        self.assertIn("coverage_pct", today_item)
+        self.assertIn("downtime_min", today_item)
+        self.assertIn("slow_checks", today_item)

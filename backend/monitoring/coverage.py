@@ -174,6 +174,38 @@ def snapshot(target, request):
     }}
 
 
+def _format_audit_item_label(module: str, obj) -> str:
+    if module == "ssl":
+        return f"{obj.domain}:{obj.port}"
+    if module == "dns":
+        return f"{obj.domain} ({obj.record_type})"
+    if module == "security":
+        return str(obj.url)
+    return str(getattr(obj, "domain", obj))
+
+
+def format_coverage_audit_description(resolved_by_module: dict[str, list]) -> str:
+    """Human-readable Spanish summary of linked/unlinked coverage modules for a site."""
+    module_titles = {
+        "ssl": "SSL",
+        "dns": "DNS",
+        "domain": "Dominio",
+        "security": "Cabeceras de seguridad",
+    }
+    parts: list[str] = []
+    for mod, resources in resolved_by_module.items():
+        title = module_titles.get(mod, mod.upper())
+        if not resources:
+            parts.append(f"Se desvinculó {title}")
+        elif len(resources) == 1:
+            parts.append(f"Se vinculó {title} · {_format_audit_item_label(mod, resources[0])}")
+        else:
+            labels = ", ".join(_format_audit_item_label(mod, r) for r in resources[:2])
+            suffix = f" (+{len(resources) - 2})" if len(resources) > 2 else ""
+            parts.append(f"Se vinculó {title} · {labels}{suffix}")
+    return " · ".join(parts) if parts else "Cobertura del sitio actualizada."
+
+
 @transaction.atomic
 def set_links(target_id, organization_id, selections, request):
     target = MonitoringTarget.objects.select_for_update().get(pk=target_id, organization_id=organization_id)
@@ -189,9 +221,9 @@ def set_links(target_id, organization_id, selections, request):
         except (ValueError, TypeError, DjangoValidationError) as exc:
             raise ValidationError({module: "Selección inválida."}) from exc
         if len(resources) != len(ids) or any(not matches(target, module, r) for r in resources):
-            raise ValidationError({module: "El recurso no corresponde a este endpoint o no está disponible."})
+            raise ValidationError({module: "El recurso no corresponde a este sitio o no está disponible."})
         if ids and not applicable(target, module):
-            raise ValidationError({module: "No aplica a este tipo de endpoint."})
+            raise ValidationError({module: "No aplica a este tipo de sitio."})
         resolved[module] = resources
     links, _ = TargetCoverage.objects.get_or_create(target=target)
     for module, resources in resolved.items():
@@ -204,7 +236,14 @@ def set_links(target_id, organization_id, selections, request):
 
     invalidate_endpoint_overview_cache(organization_id, target.pk)
     from audit.services import AuditService
-    AuditService.log_from_request(request, "update", "monitoring", "Cobertura del endpoint actualizada.", {"target_id": str(target.pk), "coverage": selections})
+
+    AuditService.log_from_request(
+        request,
+        "update",
+        "monitoring",
+        format_coverage_audit_description(resolved),
+        {"target_id": str(target.pk), "coverage": selections},
+    )
     return links
 
 

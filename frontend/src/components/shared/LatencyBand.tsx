@@ -96,6 +96,20 @@ function niceYScale(targetMax: number): { yMax: number; ticks: number[] } {
   return { yMax, ticks };
 }
 
+const RANGE_TITLES: Record<EndpointRange, string> = {
+  "1h": "1 h",
+  "6h": "6 h",
+  "24h": "24 h",
+  "7d": "7 d",
+};
+
+interface EventCluster {
+  id: string;
+  x: number;
+  events: EndpointChartEvent[];
+  primary: EndpointChartEvent;
+}
+
 export default function LatencyBand({
   buckets,
   gaps,
@@ -103,6 +117,7 @@ export default function LatencyBand({
   range,
   bucketSeconds,
   latencyLimitMs,
+  coverageSummary,
 }: {
   buckets: EndpointSeriesBucket[];
   gaps: EndpointGap[];
@@ -110,12 +125,13 @@ export default function LatencyBand({
   range: EndpointRange;
   bucketSeconds: number;
   latencyLimitMs: number | null;
+  coverageSummary?: string;
 }) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [chartWidth, setChartWidth] = useState<number>(820);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [hoverEvent, setHoverEvent] = useState<EndpointChartEvent | null>(null);
+  const [hoverCluster, setHoverCluster] = useState<EventCluster | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -136,8 +152,9 @@ export default function LatencyBand({
   const W = chartWidth;
   const PLOT_W = Math.max(100, W - PAD_L - PAD_R);
 
-  const LAT_H = 210;
-  const LAT_TOP = 24;
+  const EVENT_LANE_H = 24;
+  const LAT_TOP = EVENT_LANE_H + 8;
+  const LAT_H = 224;
   const LAT_BOT = 28;
   const LAT_PLOT_H = LAT_H - LAT_TOP - LAT_BOT;
 
@@ -186,10 +203,29 @@ export default function LatencyBand({
       });
   }, [events, firstTs, lastEndTs, bucketMs, buckets.length, PLOT_W]);
 
-  const eventBucketSet = useMemo(
-    () => new Set(chartEvents.map((ce) => ce.bucketIdx)),
-    [chartEvents],
-  );
+  const eventClusters = useMemo<EventCluster[]>(() => {
+    if (!chartEvents.length) return [];
+    const sorted = [...chartEvents].sort((a, b) => a.x - b.x);
+    const groups: Array<{ items: typeof chartEvents }> = [];
+    for (const ce of sorted) {
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && ce.x - lastGroup.items[lastGroup.items.length - 1].x < 60) {
+        lastGroup.items.push(ce);
+      } else {
+        groups.push({ items: [ce] });
+      }
+    }
+    return groups.map((g) => {
+      const avgX = g.items.reduce((acc, it) => acc + it.x, 0) / g.items.length;
+      return {
+        id: g.items.map((it) => it.event.id).join("|"),
+        x: avgX,
+        events: g.items.map((it) => it.event),
+        primary: g.items[0].event,
+      };
+    });
+  }, [chartEvents]);
+
   const eventByBucket = useMemo(() => {
     const m = new Map<number, EndpointChartEvent>();
     for (const ce of chartEvents) {
@@ -238,8 +274,12 @@ export default function LatencyBand({
   const hasAnyLatency = useMemo(() => buckets.some((b) => b.p50 !== null), [buckets]);
   const hovered = hoverIdx !== null ? buckets[hoverIdx] ?? null : null;
   const hoveredSpike = hoverIdx !== null ? clippedByIdx.get(hoverIdx) ?? null : null;
-  const activeEvent =
-    hoverEvent ?? (hoverIdx !== null ? eventByBucket.get(hoverIdx) ?? null : null);
+  const activeEvents: EndpointChartEvent[] = hoverCluster
+    ? hoverCluster.events
+    : hoverIdx !== null && eventByBucket.has(hoverIdx)
+      ? [eventByBucket.get(hoverIdx)!]
+      : [];
+  const activeEvent = activeEvents[0] ?? null;
 
   const eventColor = (to: string) => {
     if (to === "down") return "#fb7185";
@@ -266,35 +306,49 @@ export default function LatencyBand({
       className="rounded-2xl border border-border-base bg-bg-card overflow-hidden"
     >
       {/* Chart header with synchronized UTC readout & threshold pill */}
-      <div className="px-4 py-2.5 border-b border-border-base/70 flex items-center justify-between gap-3 flex-wrap min-h-[40px]">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h2 className="text-xs font-semibold text-text-main">Latencia (p50 / p95)</h2>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
-            <span className="inline-block h-0.5 w-3 rounded bg-emerald-400" />
-            <span className="font-mono">p50</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
-            <span className="inline-block h-2.5 w-3 rounded-sm bg-emerald-400/20 border-t border-dashed border-emerald-400/70" />
-            <span className="font-mono">p95</span>
-          </span>
-          {thresholdOffScale && latencyLimitMs ? (
-            <span className="inline-flex items-center px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-[11px] font-mono text-amber-300">
-              Umbral {latencyLimitMs.toLocaleString("en-US")} ms ↑
+      <div className="px-4 py-2.5 border-b border-border-base/70 flex items-center justify-between gap-3 flex-wrap min-h-[44px]">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xs font-semibold text-text-main">
+              Latencia (p50 / p95) · {RANGE_TITLES[range]}
+            </h2>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
+              <span className="inline-block h-0.5 w-3 rounded bg-emerald-400" />
+              <span className="font-mono">p50</span>
             </span>
-          ) : null}
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
+              <span className="inline-block h-2.5 w-3 rounded-sm bg-emerald-400/20 border-t border-dashed border-emerald-400/70" />
+              <span className="font-mono">p95</span>
+            </span>
+            {latencyLimitMs ? (
+              <span className="inline-flex items-center px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-[11px] font-mono text-amber-300">
+                Umbral {latencyLimitMs.toLocaleString("en-US")} ms
+                {thresholdOffScale ? " ↑" : ""}
+              </span>
+            ) : null}
+          </div>
+          {coverageSummary && (
+            <p className="text-[11px] text-text-dim truncate">{coverageSummary}</p>
+          )}
         </div>
 
         <div className="text-xs font-mono text-text-muted tabular-nums flex items-center gap-2 flex-wrap">
-          {activeEvent && !hovered ? (
+          {hoverCluster && !hovered ? (
             <span className="inline-flex items-center gap-2 font-sans">
               <span
                 className="h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: eventColor(activeEvent.to) }}
+                style={{ backgroundColor: eventColor(hoverCluster.primary.to) }}
               />
-              <span className="font-medium text-text-main">{activeEvent.title}</span>
-              <span className="font-mono text-[11px] text-text-dim">
-                {formatUtcHhMm(activeEvent.at)} UTC
+              <span className="font-medium text-text-main">
+                {hoverCluster.events.length > 1
+                  ? `${hoverCluster.events.length} eventos: ${hoverCluster.events.map((e) => `${e.label} (${formatUtcHhMm(e.at)})`).join(" · ")}`
+                  : hoverCluster.primary.title}
               </span>
+              {hoverCluster.events.length === 1 && (
+                <span className="font-mono text-[11px] text-text-dim">
+                  {formatUtcHhMm(hoverCluster.primary.at)} UTC
+                </span>
+              )}
             </span>
           ) : hovered ? (
             <>
@@ -358,7 +412,7 @@ export default function LatencyBand({
             onMouseMove={handlePointerMove}
             onMouseLeave={() => {
               setHoverIdx(null);
-              setHoverEvent(null);
+              setHoverCluster(null);
             }}
             role="img"
             aria-label={`Gráfica de latencia p50 y p95 en ${range}`}
@@ -429,101 +483,104 @@ export default function LatencyBand({
               );
             })}
 
-            {/* Threshold line when inside Y scale */}
+            {/* Threshold line when inside Y scale (label lives solely in header chip) */}
             {!thresholdOffScale && latencyLimitMs && latencyLimitMs > 0 && (
-              <g>
-                <line
-                  x1={PAD_L}
-                  y1={yForMsClamped(latencyLimitMs)}
-                  x2={W - PAD_R}
-                  y2={yForMsClamped(latencyLimitMs)}
-                  stroke="rgba(251,191,36,0.8)"
-                  strokeWidth="1"
-                  strokeDasharray="4 4"
-                />
-                <text
-                  x={W - PAD_R - 4}
-                  y={Math.max(LAT_TOP + 12, yForMsClamped(latencyLimitMs) - 5)}
-                  textAnchor="end"
-                  fill="rgba(251,191,36,0.95)"
-                  fontSize="11"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                >
-                  Umbral {latencyLimitMs.toLocaleString("en-US")} ms
-                </text>
-              </g>
+              <line
+                x1={PAD_L}
+                y1={yForMsClamped(latencyLimitMs)}
+                x2={W - PAD_R}
+                y2={yForMsClamped(latencyLimitMs)}
+                stroke="rgba(251,191,36,0.75)"
+                strokeWidth="1"
+                strokeDasharray="4 4"
+              />
             )}
 
-            {/* Top-pinned indicator when threshold > yMax */}
-            {thresholdOffScale && latencyLimitMs ? (
-              <g>
-                <line
-                  x1={PAD_L}
-                  y1={LAT_TOP}
-                  x2={W - PAD_R}
-                  y2={LAT_TOP}
-                  stroke="rgba(251,191,36,0.35)"
-                  strokeWidth="1"
-                  strokeDasharray="3 3"
-                />
-                <text
-                  x={W - PAD_R - 2}
-                  y={LAT_TOP - 6}
-                  textAnchor="end"
-                  fill="rgba(251,191,36,0.95)"
-                  fontSize="11"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                >
-                  Umbral {latencyLimitMs.toLocaleString("en-US")} ms ↑
-                </text>
-              </g>
-            ) : null}
+            {/* Top boundary line separating 24 px event lane from plot */}
+            <line
+              x1={PAD_L}
+              y1={LAT_TOP}
+              x2={W - PAD_R}
+              y2={LAT_TOP}
+              stroke={thresholdOffScale && latencyLimitMs ? "rgba(251,191,36,0.3)" : "rgba(148,163,184,0.14)"}
+              strokeWidth="1"
+              strokeDasharray={thresholdOffScale && latencyLimitMs ? "3 3" : undefined}
+            />
 
-            {/* Named vertical event markers (zero unnamed lines) */}
+            {/* Vertical dashed lines for individual events; zero inline overlapping text */}
             {chartEvents.map((ce) => {
               const col = eventColor(ce.event.to);
               return (
+                <line
+                  key={`line-${ce.event.id}`}
+                  x1={ce.x}
+                  y1={LAT_TOP}
+                  x2={ce.x}
+                  y2={LAT_H - LAT_BOT}
+                  stroke={col}
+                  strokeOpacity="0.45"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 3"
+                />
+              );
+            })}
+
+            {/* Dedicated 24 px top lane pills clustered within 60 px */}
+            {eventClusters.map((cl) => {
+              const col = eventColor(cl.primary.to);
+              const isMulti = cl.events.length > 1;
+              const pillLabel = isMulti ? `${cl.events.length} eventos` : cl.primary.label;
+              const pillW = Math.min(96, Math.max(46, pillLabel.length * 6.4 + 14));
+              const cx = Math.min(
+                W - PAD_R - pillW / 2 - 2,
+                Math.max(PAD_L + pillW / 2 + 2, cl.x),
+              );
+              const tooltipTxt = cl.events
+                .map((ev) => `${ev.title} (${formatUtcHhMm(ev.at)} UTC)`)
+                .join("\n");
+
+              return (
                 <g
-                  key={ce.event.id}
-                  className={ce.event.href ? "cursor-pointer" : undefined}
-                  onMouseEnter={() => setHoverEvent(ce.event)}
-                  onMouseLeave={() => setHoverEvent(null)}
+                  key={cl.id}
+                  className={cl.primary.href ? "cursor-pointer" : undefined}
+                  onMouseEnter={() => setHoverCluster(cl)}
+                  onMouseLeave={() => setHoverCluster(null)}
                   onClick={(e) => {
-                    if (!ce.event.href) return;
+                    if (!cl.primary.href) return;
                     e.stopPropagation();
-                    navigate(ce.event.href);
+                    navigate(cl.primary.href);
                   }}
                 >
-                  <line
-                    x1={ce.x}
-                    y1={LAT_TOP}
-                    x2={ce.x}
-                    y2={LAT_H - LAT_BOT}
+                  <title>{tooltipTxt}</title>
+                  <rect
+                    x={cx - pillW / 2}
+                    y={4}
+                    width={pillW}
+                    height={18}
+                    rx={9}
+                    fill="rgba(15,23,42,0.92)"
                     stroke={col}
-                    strokeOpacity="0.45"
-                    strokeWidth="1.2"
-                    strokeDasharray="3 3"
+                    strokeOpacity="0.65"
+                    strokeWidth="1"
                   />
                   <text
-                    x={Math.min(W - PAD_R - 4, Math.max(PAD_L + 4, ce.x))}
-                    y={LAT_TOP - 6}
+                    x={cx}
+                    y={16}
                     textAnchor="middle"
                     fill={col}
                     fontSize="10"
                     fontWeight="600"
                   >
-                    {ce.event.label}
+                    {pillLabel}
                   </text>
                   <circle
-                    cx={ce.x}
+                    cx={cl.x}
                     cy={LAT_H - LAT_BOT}
                     r="4"
                     fill={col}
                     stroke="#090d14"
                     strokeWidth="1.2"
-                  >
-                    <title>{`${ce.event.title} (${formatUtcHhMm(ce.event.at)} UTC)`}</title>
-                  </circle>
+                  />
                 </g>
               );
             })}
@@ -668,11 +725,11 @@ export default function LatencyBand({
         <StatusBar
           buckets={buckets}
           width={W}
+          bucketSeconds={bucketSeconds}
           padLeft={PAD_L}
           padRight={PAD_R}
           hoverIdx={hoverIdx}
           onHoverIdx={setHoverIdx}
-          eventBuckets={eventBucketSet}
           ariaLabel={`Barra de estado proporcional en ${range}`}
         />
       </div>

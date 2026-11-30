@@ -30,7 +30,7 @@ export default function EndpointKpiStrip({
   onSelectHeadersCard?: () => void;
   onSelectExpiryCard?: () => void;
 }) {
-  const { availability, latency_p95_ms, latency_p50_ms, latency_delta_pct, latency_n, latency_limit_ms, next_expiry, headers } = kpis;
+  const { availability, latency_p95_ms, latency_p50_ms, latency_delta_pct, latency_n, latency_sample_warning, latency_limit_ms, next_expiry, headers } = kpis;
 
   const availInsufficient = availability.status === "insufficient" || availability.pct === null;
   const availTone =
@@ -44,7 +44,7 @@ export default function EndpointKpiStrip({
     latency_p95_ms !== null && latency_limit_ms !== null && latency_p95_ms > latency_limit_ms;
   const latencyTone = latencyProblem
     ? "text-amber-300"
-    : latency_n > 0 && latency_n < 30
+    : latency_sample_warning
       ? "text-text-muted"
       : "text-text-main";
 
@@ -99,6 +99,7 @@ export default function EndpointKpiStrip({
                   : null,
                 latency_p50_ms !== null ? `p50 ${Math.round(latency_p50_ms)} ms` : null,
                 `n = ${latency_n}`,
+                latency_sample_warning ? "muestra pequeña" : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}

@@ -62,6 +62,15 @@ export interface EndpointGap {
   from: number;
   to: number;
   type: "no_data" | "stopped";
+  label?: string;
+}
+
+export interface AllowedIntervalOption {
+  seconds: number;
+  label: string;
+  short_label: string;
+  plan_label: string;
+  allowed: boolean;
 }
 
 export interface EndpointChartEvent {
@@ -78,8 +87,11 @@ export interface Daily30dItem {
   label: string;
   status: "healthy" | "degraded" | "down" | "no_data";
   uptime_pct: number | null;
+  coverage_pct?: number;
   total_checks: number;
   down_checks: number;
+  slow_checks?: number;
+  downtime_min?: number;
   avg_latency: number | null;
 }
 
@@ -96,6 +108,7 @@ export interface CoverageRow {
   restricted: boolean;
   needs_review: boolean;
   state: ResourceStateValue | "unlinked" | "not_applicable";
+  state_label?: string | null;
   key_value: string;
   module_href: string;
   linked_ids: string[];
@@ -141,6 +154,8 @@ export interface EndpointOverviewPayload {
     method: string;
     expected_status: number;
     interval_s: number;
+    allowed_intervals?: AllowedIntervalOption[];
+    total_checks_count?: number;
     max_latency_ms: number;
     timeout_s: number;
     alert_after_failures: number;
@@ -157,6 +172,7 @@ export interface EndpointOverviewPayload {
   state: {
     value: ResourceStateValue;
     since: number | null;
+    since_prefix?: string;
     reason: string;
     is_stale: boolean;
   };
@@ -170,6 +186,8 @@ export interface EndpointOverviewPayload {
       pct: number | null;
       raw_pct: number | null;
       coverage_pct: number;
+      expected_checks?: number;
+      coverage_summary?: string;
       status: "complete" | "partial" | "insufficient";
       reason: string;
       total_checks: number;
@@ -179,6 +197,7 @@ export interface EndpointOverviewPayload {
     latency_p50_ms: number | null;
     latency_delta_pct: number | null;
     latency_n: number;
+    latency_sample_warning?: boolean;
     latency_limit_ms: number | null;
     next_expiry: {
       module: "ssl" | "domain";

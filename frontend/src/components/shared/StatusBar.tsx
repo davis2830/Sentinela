@@ -1,32 +1,104 @@
+import { useMemo } from "react";
 import type { EndpointSeriesBucket } from "../../types/endpointOverview";
 
 interface StatusBarProps {
   buckets: EndpointSeriesBucket[];
   width: number;
+  bucketSeconds?: number;
   padLeft?: number;
   padRight?: number;
   hoverIdx: number | null;
   onHoverIdx: (idx: number | null) => void;
-  eventBuckets?: Set<number>;
   ariaLabel?: string;
 }
 
+function formatUtcHhMm(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+function formatUtcSpan(fromMs: number, toMs: number): string {
+  const f = new Date(fromMs);
+  const t = new Date(toMs);
+  const sameDay =
+    f.getUTCFullYear() === t.getUTCFullYear() &&
+    f.getUTCMonth() === t.getUTCMonth() &&
+    f.getUTCDate() === t.getUTCDate();
+  const fStr = sameDay
+    ? formatUtcHhMm(fromMs)
+    : `${String(f.getUTCDate()).padStart(2, "0")}/${String(f.getUTCMonth() + 1).padStart(2, "0")} ${formatUtcHhMm(fromMs)}`;
+  const endsNearNow = Date.now() - toMs <= 180_000;
+  const tStr = endsNearNow
+    ? "hoy"
+    : sameDay
+      ? formatUtcHhMm(toMs)
+      : `${String(t.getUTCDate()).padStart(2, "0")}/${String(t.getUTCMonth() + 1).padStart(2, "0")} ${formatUtcHhMm(toMs)}`;
+  return `${fStr} – ${tStr} UTC`;
+}
+
+/** Proportional state bar collapsing contiguous gaps cleanly with UTC captions and tooltips. */
 export default function StatusBar({
   buckets,
   width,
+  bucketSeconds = 300,
   padLeft = 56,
   padRight = 16,
   hoverIdx,
   onHoverIdx,
-  eventBuckets,
   ariaLabel = "Barra de estado proporcional",
 }: StatusBarProps) {
   const count = Math.max(1, buckets.length);
   const plotW = Math.max(100, width - padLeft - padRight);
   const segW = plotW / count;
-  const H = 40;
+  const bucketMs = bucketSeconds * 1000;
+  const H = 42;
   const top = 3;
   const barH = 34;
+
+  const segments = useMemo(() => {
+    const out: Array<
+      | {
+          kind: "gap";
+          startIdx: number;
+          endIdx: number;
+          gapType: "stopped" | "no_data";
+          fromMs: number;
+          toMs: number;
+        }
+      | { kind: "bar"; idx: number; bucket: EndpointSeriesBucket }
+    > = [];
+
+    let i = 0;
+    while (i < buckets.length) {
+      const b = buckets[i];
+      if (b.n === 0) {
+        const gType = b.gap_type === "stopped" ? "stopped" : "no_data";
+        const startIdx = i;
+        while (
+          i + 1 < buckets.length &&
+          buckets[i + 1].n === 0 &&
+          (buckets[i + 1].gap_type === "stopped" ? "stopped" : "no_data") === gType
+        ) {
+          i += 1;
+        }
+        const firstB = buckets[startIdx];
+        const lastB = buckets[i];
+        out.push({
+          kind: "gap",
+          startIdx,
+          endIdx: i,
+          gapType: gType,
+          fromMs: firstB.gap_from_ts ?? firstB.ts,
+          toMs: lastB.gap_to_ts ?? lastB.ts + bucketMs,
+        });
+        i += 1;
+        continue;
+      }
+      out.push({ kind: "bar", idx: i, bucket: b });
+      i += 1;
+    }
+    return out;
+  }, [buckets, bucketMs]);
 
   const handleMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!buckets.length) return;
@@ -120,33 +192,71 @@ export default function StatusBar({
           </pattern>
         </defs>
 
-        {buckets.map((b, i) => {
+        {segments.map((seg) => {
+          if (seg.kind === "gap") {
+            const x = padLeft + seg.startIdx * segW;
+            const spanCount = seg.endIdx - seg.startIdx + 1;
+            const gapBetween = segW > 10 ? 2 : segW > 5 ? 1 : 0.5;
+            const totalW = Math.max(2, spanCount * segW - gapBetween);
+            const spanTxt = `${seg.gapType === "stopped" ? "Monitoreo detenido" : "Sin datos"} · ${formatUtcSpan(seg.fromMs, seg.toMs)}`;
+            const hoveredInGap =
+              hoverIdx !== null && hoverIdx >= seg.startIdx && hoverIdx <= seg.endIdx;
+            const opacity = hoverIdx === null || hoveredInGap ? 1 : 0.6;
+            const pillW = Math.min(totalW - 16, Math.max(150, spanTxt.length * 6.2 + 20));
+            const showLabel = totalW >= 210;
+
+            return (
+              <g key={`gap-${seg.startIdx}-${seg.endIdx}`} opacity={opacity}>
+                <rect
+                  x={x}
+                  y={top}
+                  width={totalW}
+                  height={barH}
+                  rx={3}
+                  fill={
+                    seg.gapType === "stopped"
+                      ? "url(#shared-sb-stopped)"
+                      : "rgba(100,116,139,0.16)"
+                  }
+                  stroke="rgba(100,116,139,0.28)"
+                  strokeWidth="0.75"
+                >
+                  <title>{spanTxt}</title>
+                </rect>
+                {showLabel && (
+                  <g pointerEvents="none">
+                    <rect
+                      x={x + (totalW - pillW) / 2}
+                      y={top + 8}
+                      width={pillW}
+                      height={18}
+                      rx={9}
+                      fill="rgba(11,16,24,0.88)"
+                      stroke="rgba(100,116,139,0.35)"
+                      strokeWidth="0.75"
+                    />
+                    <text
+                      x={x + totalW / 2}
+                      y={top + 20.5}
+                      textAnchor="middle"
+                      fill="rgba(203,213,225,0.9)"
+                      fontSize="10.5"
+                      fontFamily="ui-sans-serif, system-ui, sans-serif"
+                    >
+                      {spanTxt}
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          }
+
+          const b = seg.bucket;
+          const i = seg.idx;
           const gap = segW > 10 ? 2 : segW > 5 ? 1 : 0.5;
           const x = padLeft + i * segW;
           const w = Math.max(1.5, segW - gap);
           const opacity = hoverIdx === null || hoverIdx === i ? 1 : 0.55;
-          const hasEv = eventBuckets?.has(i) ?? false;
-
-          if (b.n === 0) {
-            return (
-              <rect
-                key={b.ts}
-                x={x}
-                y={top}
-                width={w}
-                height={barH}
-                rx={2}
-                fill={
-                  b.gap_type === "stopped"
-                    ? "url(#shared-sb-stopped)"
-                    : "rgba(100,116,139,0.16)"
-                }
-                stroke={hasEv ? "rgba(226,232,240,0.65)" : "none"}
-                strokeWidth={hasEv ? 1 : 0}
-                opacity={opacity}
-              />
-            );
-          }
 
           const okSec = b.ok_sec ?? b.ok;
           const degSec = b.degraded_sec ?? b.degraded;
@@ -181,8 +291,19 @@ export default function StatusBar({
             });
           }
 
+          const stateParts = [
+            b.ok > 0 ? `ok ${b.ok}` : null,
+            b.degraded > 0 ? `lento ${b.degraded}` : null,
+            b.fail > 0 ? `caído ${b.fail}` : null,
+            b.maintenance > 0 ? `mant. ${b.maintenance}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const barTitle = `${formatUtcHhMm(b.ts)}–${formatUtcHhMm(b.ts + bucketMs)} UTC · ${stateParts || "sin mediciones"}`;
+
           return (
             <g key={b.ts} opacity={opacity}>
+              <title>{barTitle}</title>
               {segs.map((s, idx) => (
                 <rect
                   key={idx}
@@ -194,18 +315,6 @@ export default function StatusBar({
                   fill={s.fill}
                 />
               ))}
-              {hasEv && (
-                <rect
-                  x={x + 0.5}
-                  y={top + 0.5}
-                  width={Math.max(1, w - 1)}
-                  height={barH - 1}
-                  rx={2}
-                  fill="none"
-                  stroke="rgba(241,245,249,0.75)"
-                  strokeWidth="1"
-                />
-              )}
             </g>
           );
         })}
@@ -216,9 +325,10 @@ export default function StatusBar({
             y1={0}
             x2={padLeft + (hoverIdx + 0.5) * segW}
             y2={H}
-            stroke="rgba(241,245,249,0.75)"
+            stroke="rgba(241,245,249,0.65)"
             strokeWidth="1"
             strokeDasharray="2 2"
+            pointerEvents="none"
           />
         )}
       </svg>

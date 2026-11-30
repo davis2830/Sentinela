@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Bell,
   ChevronDown,
   ChevronRight,
@@ -14,26 +15,35 @@ import {
   Undo2,
 } from "lucide-react";
 import { api } from "../../../services/api";
+import { emitScanFeedback } from "../../../utils/scanPolling";
 import type {
   CoverageModuleKey,
   CoverageRow,
   DestinationChannel,
   EndpointOverviewPayload,
 } from "../../../types/endpointOverview";
+import DarkListbox, { type DarkListboxOption } from "../../shared/DarkListbox";
+import StatusPill from "../../shared/StatusPill";
 
 const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-const INTERVAL_OPTIONS = [
-  { value: 30, label: "30 s" },
-  { value: 60, label: "1 min" },
-  { value: 120, label: "2 min" },
-  { value: 300, label: "5 min" },
-  { value: 600, label: "10 min" },
-  { value: 900, label: "15 min" },
-  { value: 1800, label: "30 min" },
-  { value: 3600, label: "1 h" },
-];
 
 type LinkableModule = Exclude<CoverageModuleKey, "uptime">;
+
+function formatApproxWindow(seconds: number): string {
+  if (seconds < 60) return `~${seconds} s`;
+  if (seconds % 3600 === 0) {
+    const h = seconds / 3600;
+    return `~${h} h`;
+  }
+  const mins = Math.round(seconds / 60);
+  return `~${mins} min`;
+}
+
+function formatFrequencyUnit(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds % 60 === 0) return `${seconds / 60} min`;
+  return `${seconds} s`;
+}
 
 function SectionShell({
   title,
@@ -51,12 +61,12 @@ function SectionShell({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border-base bg-bg-card overflow-hidden">
+    <section className="rounded-xl border border-border-base bg-bg-card">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-card-hover/60 transition-colors cursor-pointer !min-h-0"
+        className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-bg-card-hover/60 transition-colors cursor-pointer !min-h-0 rounded-xl"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <Icon size={16} className="text-text-muted shrink-0" aria-hidden="true" />
@@ -72,7 +82,7 @@ function SectionShell({
         )}
       </button>
       {open && (
-        <div className="px-4 pb-4 pt-3 border-t border-border-base/70 bg-bg-dark/30">
+        <div className="px-4 pb-4 pt-3 border-t border-border-base/70 bg-bg-dark/30 rounded-b-xl">
           {children}
         </div>
       )}
@@ -80,12 +90,11 @@ function SectionShell({
   );
 }
 
-/** Three collapsible configuration panels (Monitoring, Destinations, auto-saved Coverage) + Danger Zone. */
+/** Three collapsible configuration panels backed strictly by server options + Danger Zone. */
 export default function EndpointConfigTab({
   endpoint,
   coverage,
   destinations,
-  minIntervalSeconds,
   focusSection,
   onSaved,
   onUpdateCoverage,
@@ -96,7 +105,6 @@ export default function EndpointConfigTab({
   endpoint: EndpointOverviewPayload["endpoint"];
   coverage: CoverageRow[];
   destinations: DestinationChannel[];
-  minIntervalSeconds?: number;
   focusSection?: "monitoring" | "notifications" | "coverage" | null;
   onSaved: () => Promise<void>;
   onUpdateCoverage: (module: LinkableModule, nextIds: string[]) => Promise<void>;
@@ -104,9 +112,10 @@ export default function EndpointConfigTab({
   togglingPause: boolean;
   onRequestDelete: () => void;
 }) {
+  const navigate = useNavigate();
   const [openMonitoring, setOpenMonitoring] = useState(true);
   const [openNotifications, setOpenNotifications] = useState(
-    focusSection === "notifications" || destinations.length === 0,
+    focusSection === "notifications",
   );
   const [openCoverage, setOpenCoverage] = useState(true);
 
@@ -129,7 +138,7 @@ export default function EndpointConfigTab({
   const [savingForm, setSavingForm] = useState(false);
   const [formFeedback, setFormFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
+  const resetForm = () => {
     setName(endpoint.name);
     setUrl(endpoint.url);
     setMethod(endpoint.method || "GET");
@@ -137,6 +146,11 @@ export default function EndpointConfigTab({
     setIntervalS(endpoint.interval_s);
     setMaxLatencyMs(String(endpoint.max_latency_ms ?? 2000));
     setAlertAfterFailures(String(endpoint.alert_after_failures ?? 2));
+    setFormFeedback(null);
+  };
+
+  useEffect(() => {
+    resetForm();
   }, [endpoint]);
 
   const isDirty = useMemo(() => {
@@ -159,6 +173,31 @@ export default function EndpointConfigTab({
     alertAfterFailures,
     endpoint,
   ]);
+
+  const urlChanged = url.trim() !== endpoint.url;
+
+  const intervalListboxOptions: DarkListboxOption[] = useMemo(() => {
+    const serverIntervals = endpoint.allowed_intervals ?? [];
+    if (serverIntervals.length > 0) {
+      return serverIntervals.map((opt) => ({
+        value: String(opt.seconds),
+        label: opt.label,
+        hint: !opt.allowed && opt.plan_label ? opt.plan_label : undefined,
+        disabled: !opt.allowed,
+      }));
+    }
+    return [
+      {
+        value: String(endpoint.interval_s),
+        label: `Cada ${formatFrequencyUnit(endpoint.interval_s)}`,
+      },
+    ];
+  }, [endpoint.allowed_intervals, endpoint.interval_s]);
+
+  const methodListboxOptions: DarkListboxOption[] = useMemo(
+    () => HTTP_METHODS.map((m) => ({ value: m, label: m })),
+    [],
+  );
 
   const handleSaveMonitoring = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,10 +249,11 @@ export default function EndpointConfigTab({
     }
   };
 
-  // Auto-save coverage with single-click undo
+  // Auto-save coverage with inline + toast Undo
   const [savingCoverageModule, setSavingCoverageModule] = useState<LinkableModule | null>(null);
   const [lastUndo, setLastUndo] = useState<{
     module: LinkableModule;
+    label: string;
     prevIds: string[];
   } | null>(null);
 
@@ -221,25 +261,39 @@ export default function EndpointConfigTab({
     (c): c is CoverageRow & { module: LinkableModule } => c.module !== "uptime",
   );
 
-  const handleCoverageSelect = async (row: CoverageRow & { module: LinkableModule }, nextId: string) => {
-    const prevIds = [...row.linked_ids];
-    const nextIds = nextId ? [nextId] : [];
-    setSavingCoverageModule(row.module);
+  const revertCoverage = async (module: LinkableModule, label: string, prevIds: string[]) => {
+    setSavingCoverageModule(module);
     try {
-      await onUpdateCoverage(row.module, nextIds);
-      setLastUndo({ module: row.module, prevIds });
+      await onUpdateCoverage(module, prevIds);
+      setLastUndo(null);
+      emitScanFeedback({
+        message: `Se restauró la vinculación anterior de ${label}.`,
+        tone: "info",
+      });
     } finally {
       setSavingCoverageModule(null);
     }
   };
 
-  const handleUndoCoverage = async () => {
-    if (!lastUndo) return;
-    const { module, prevIds } = lastUndo;
-    setSavingCoverageModule(module);
+  const handleCoverageSelect = async (
+    row: CoverageRow & { module: LinkableModule },
+    nextId: string,
+  ) => {
+    const prevIds = [...row.linked_ids];
+    const nextIds = nextId ? [nextId] : [];
+    setSavingCoverageModule(row.module);
     try {
-      await onUpdateCoverage(module, prevIds);
-      setLastUndo(null);
+      await onUpdateCoverage(row.module, nextIds);
+      setLastUndo({ module: row.module, label: row.label, prevIds });
+      emitScanFeedback({
+        message: nextId ? `${row.label} vinculado.` : `${row.label} desvinculado.`,
+        tone: "success",
+        actionLabel: "Deshacer",
+        onAction: () => {
+          void revertCoverage(row.module, row.label, prevIds);
+        },
+        durationMs: 6500,
+      });
     } finally {
       setSavingCoverageModule(null);
     }
@@ -250,19 +304,20 @@ export default function EndpointConfigTab({
     endpoint.origin === "agent"
       ? `Guardián ${endpoint.agent_probe_name || "Senti9"}`
       : "Cloud";
+  const failCount = Math.max(1, Number(alertAfterFailures) || 1);
 
   return (
     <div className="space-y-4">
       {/* 1. Monitoreo */}
       <SectionShell
         title="Monitoreo"
-        summary={`${endpoint.method} · cada ${endpoint.interval_s} s · umbral ${endpoint.max_latency_ms} ms`}
+        summary={`${endpoint.method} · cada ${formatFrequencyUnit(endpoint.interval_s)} · umbral ${endpoint.max_latency_ms} ms`}
         icon={Sliders}
         open={openMonitoring}
         onToggle={() => setOpenMonitoring((v) => !v)}
       >
         <form onSubmit={handleSaveMonitoring} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
             <label className="space-y-1">
               <span className="text-text-muted font-medium block">Nombre del sitio</span>
               <input
@@ -274,33 +329,35 @@ export default function EndpointConfigTab({
               />
             </label>
 
-            <label className="space-y-1">
-              <span className="text-text-muted font-medium block">URL o destino</span>
-              <input
-                type="text"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                required
-                className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
-              />
-            </label>
+            <div className="space-y-1">
+              <label className="block space-y-1">
+                <span className="text-text-muted font-medium block">URL o destino</span>
+                <input
+                  type="text"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  required
+                  className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
+                />
+              </label>
+              {urlChanged && (
+                <p className="text-[11px] text-amber-300">
+                  Cambiar la URL puede desvincular SSL, DNS, Dominio y Cabeceras asociados a este dominio.
+                </p>
+              )}
+            </div>
 
             {isWebHttp && (
               <>
-                <label className="space-y-1">
+                <div className="space-y-1">
                   <span className="text-text-muted font-medium block">Método HTTP</span>
-                  <select
+                  <DarkListbox
                     value={method}
-                    onChange={(e) => setMethod(e.target.value)}
-                    className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 text-text-main focus:border-border-subtle focus:outline-none"
-                  >
-                    {HTTP_METHODS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={setMethod}
+                    ariaLabel="Método HTTP"
+                    options={methodListboxOptions}
+                  />
+                </div>
 
                 <label className="space-y-1">
                   <span className="text-text-muted font-medium block">Código HTTP esperado</span>
@@ -316,24 +373,15 @@ export default function EndpointConfigTab({
               </>
             )}
 
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-text-muted font-medium block">Frecuencia de comprobación</span>
-              <select
-                value={intervalS}
-                onChange={(e) => setIntervalS(Number(e.target.value))}
-                className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 text-text-main focus:border-border-subtle focus:outline-none"
-              >
-                {INTERVAL_OPTIONS.map((opt) => {
-                  const locked = Boolean(minIntervalSeconds && opt.value < minIntervalSeconds);
-                  return (
-                    <option key={opt.value} value={opt.value} disabled={locked}>
-                      {opt.label}
-                      {locked ? ` (mín. ${minIntervalSeconds} s en tu plan)` : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
+              <DarkListbox
+                value={String(intervalS)}
+                onChange={(v) => setIntervalS(Number(v))}
+                ariaLabel="Frecuencia de comprobación"
+                options={intervalListboxOptions}
+              />
+            </div>
 
             <label className="space-y-1">
               <span className="text-text-muted font-medium block">Umbral de lentitud (ms)</span>
@@ -347,23 +395,29 @@ export default function EndpointConfigTab({
               />
             </label>
 
-            <label className="space-y-1">
-              <span className="text-text-muted font-medium block">Fallos seguidos antes de alertar</span>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={alertAfterFailures}
-                onChange={(e) => setAlertAfterFailures(e.target.value)}
-                className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
-              />
-            </label>
-
             <div className="space-y-1">
+              <label className="block space-y-1">
+                <span className="text-text-muted font-medium block">Fallos seguidos antes de alertar</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={alertAfterFailures}
+                  onChange={(e) => setAlertAfterFailures(e.target.value)}
+                  className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
+                />
+              </label>
+              <p className="text-[11px] text-text-dim">
+                Con {formatFrequencyUnit(intervalS)} de frecuencia, avisa tras {formatApproxWindow(intervalS * failCount)} de fallos consecutivos.
+              </p>
+            </div>
+
+            <div className="space-y-1 flex flex-col justify-center">
               <span className="text-text-muted font-medium block">Origen y timeout</span>
-              <div className="rounded-lg border border-border-base/70 bg-bg-dark/50 px-3 py-2 text-text-dim">
-                {originLabel} · timeout {endpoint.timeout_s} s
-              </div>
+              <p className="text-xs text-text-dim py-1">
+                Ejecución desde <span className="text-text-main font-medium">{originLabel}</span> · timeout fijo de{" "}
+                <span className="text-text-main tabular-nums">{endpoint.timeout_s} s</span>
+              </p>
             </div>
           </div>
 
@@ -375,19 +429,35 @@ export default function EndpointConfigTab({
                 </span>
               )}
             </div>
-            <button
-              type="submit"
-              disabled={!isDirty || savingForm}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer !min-h-0"
-            >
-              {savingForm && <Loader2 size={13} className="animate-spin" />}
-              <span>Guardar cambios</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {isDirty && (
+                <button
+                  type="button"
+                  disabled={savingForm}
+                  onClick={resetForm}
+                  className="rounded-lg border border-border-base bg-transparent px-3 py-1.5 text-xs font-medium text-text-muted hover:text-text-main cursor-pointer !min-h-0"
+                >
+                  Descartar
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={!isDirty || savingForm}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors !min-h-0 ${
+                  isDirty
+                    ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                    : "border border-border-base bg-bg-card text-text-dim opacity-70 cursor-not-allowed"
+                }`}
+              >
+                {savingForm && <Loader2 size={13} className="animate-spin" />}
+                <span>Guardar cambios</span>
+              </button>
+            </div>
           </div>
         </form>
       </SectionShell>
 
-      {/* 2. Destinos de aviso */}
+      {/* 2. Destinos de aviso (estado vacío neutral; el aviso de acción vive solo en cabecera) */}
       <SectionShell
         title="Destinos de aviso"
         summary={
@@ -401,13 +471,13 @@ export default function EndpointConfigTab({
       >
         <div className="space-y-3 text-xs">
           {destinations.length === 0 ? (
-            <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-amber-500/30 bg-amber-500/8 px-3.5 py-2.5">
-              <p className="text-amber-200">
-                No hay destinos de notificación activos para recibir alertas de este sitio.
+            <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border border-border-base bg-bg-card px-3.5 py-3">
+              <p className="text-text-dim">
+                Sin destinos configurados en la organización para enviar notificaciones.
               </p>
               <Link
                 to="/notifications"
-                className="rounded-md bg-amber-400 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+                className="rounded-md border border-border-base bg-bg-dark px-2.5 py-1.5 text-xs font-medium text-text-main hover:border-border-subtle"
               >
                 Agregar destino
               </Link>
@@ -465,7 +535,7 @@ export default function EndpointConfigTab({
         </div>
       </SectionShell>
 
-      {/* 3. Cobertura vinculada (guardado inmediato con deshacer) */}
+      {/* 3. Cobertura vinculada (DarkListbox + estado + link módulo + deshacer instantáneo) */}
       <SectionShell
         title="Cobertura"
         summary="Los cambios de vinculación se guardan al instante"
@@ -478,51 +548,79 @@ export default function EndpointConfigTab({
             const selectedId = row.linked_ids[0] ?? "";
             const busy = savingCoverageModule === row.module;
             const showUndo = lastUndo?.module === row.module;
+            const listboxOptions: DarkListboxOption[] = [
+              { value: "", label: "Sin vincular", muted: true },
+              ...row.candidates.map((cand) => ({
+                value: cand.id,
+                label: cand.label,
+              })),
+            ];
+
             return (
               <div
                 key={row.module}
                 className="px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap text-xs"
               >
-                <div className="min-w-0">
-                  <p className="font-medium text-text-main">{row.label}</p>
-                  <p className="text-[11px] text-text-dim truncate">
-                    {!row.applicable
-                      ? "No aplica para este tipo de recurso"
-                      : row.restricted
-                        ? "Requiere plan superior"
-                        : row.linked
-                          ? row.key_value || "Vinculado"
-                          : "Sin monitor vinculado"}
-                  </p>
+                <div className="min-w-0 flex items-center gap-2.5">
+                  <StatusPill
+                    state={row.state}
+                    label={row.state_label ?? undefined}
+                    compact
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-medium text-text-main">{row.label}</p>
+                      {row.applicable && !row.restricted && (
+                        <Link
+                          to={row.module_href}
+                          title={`Abrir ${row.label}`}
+                          aria-label={`Ir al módulo ${row.label}`}
+                          className="text-text-dim hover:text-text-main transition-colors"
+                        >
+                          <ArrowUpRight size={13} />
+                        </Link>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-text-dim truncate">
+                      {!row.applicable
+                        ? "No aplica para este sitio"
+                        : row.restricted
+                          ? "Requiere plan superior"
+                          : row.linked
+                            ? row.key_value || "Vinculado"
+                            : "Sin monitor vinculado"}
+                    </p>
+                  </div>
                 </div>
 
                 {row.applicable && !row.restricted && (
                   <div className="flex items-center gap-2">
-                    {showUndo && (
+                    {showUndo && lastUndo && (
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={handleUndoCoverage}
+                        onClick={() =>
+                          revertCoverage(lastUndo.module, lastUndo.label, lastUndo.prevIds)
+                        }
                         className="inline-flex items-center gap-1 rounded border border-border-base bg-bg-dark px-2 py-1 text-[11px] text-text-muted hover:text-text-main cursor-pointer !min-h-0"
                       >
                         <Undo2 size={11} />
                         <span>Deshacer</span>
                       </button>
                     )}
-                    <select
-                      aria-label={`Monitor vinculado para ${row.label}`}
-                      value={selectedId}
-                      disabled={busy}
-                      onChange={(e) => handleCoverageSelect(row, e.target.value)}
-                      className="rounded-lg border border-border-base bg-bg-dark px-2.5 py-1.5 text-xs text-text-main max-w-60 disabled:opacity-50"
-                    >
-                      <option value="">Sin vincular</option>
-                      {row.candidates.map((cand) => (
-                        <option key={cand.id} value={cand.id}>
-                          {cand.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-60">
+                      <DarkListbox
+                        value={selectedId}
+                        disabled={busy}
+                        ariaLabel={`Monitor vinculado para ${row.label}`}
+                        options={listboxOptions}
+                        onChange={(nextVal) => handleCoverageSelect(row, nextVal)}
+                        footerAction={{
+                          label: "Crear y vincular nuevo…",
+                          onClick: () => navigate(row.module_href),
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>

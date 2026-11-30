@@ -40,13 +40,16 @@ from common.dashboard.timeseries import (
 from common.models import ResourceStateTransition
 from common.query_params import parse_bounded_int
 from common.scan_serializers import availability
-from dns_monitor.models import DNSChangeHistory
+from dns_monitor.models import DNSChangeHistory, DNSRecord
 from dns_monitor.services import DNSMonitorService
-from domain.models import DomainChangeHistory
+from domain.models import DomainChangeHistory, DomainInfo
 from incidents.models import Incident, IncidentAlert
 from notifications.models import NotificationChannel
+from organizations.plans import check_interval_options
+from security_headers.models import SecurityHeaderTarget
+from ssl_monitor.models import SSLCertificate
 
-from .coverage import applicable, candidates, matches, registry
+from .coverage import applicable, candidates, format_coverage_audit_description, matches, registry
 from .models import MonitoringCheck, MonitoringTarget, TargetCoverage
 from .presentation import check_presentation
 
@@ -287,13 +290,23 @@ def _build_series_and_availability(
             series[k]["gap_type"] = g_type
             series[k]["gap_from_ts"] = from_ms
             series[k]["gap_to_ts"] = to_ms
-        gaps.append({"from": from_ms, "to": to_ms, "type": g_type})
+        gaps.append(
+            {
+                "from": from_ms,
+                "to": to_ms,
+                "type": g_type,
+                "label": f"{'Monitoreo detenido' if g_type == 'stopped' else 'Sin datos'} · {_format_utc_gap(from_ms, to_ms, now)}",
+            }
+        )
 
     eligible_sec = total_ok_sec + total_degraded_sec + total_fail_sec
     observed_sec = eligible_sec + total_maint_sec
     raw_avail = round(((total_ok_sec + total_degraded_sec) / eligible_sec) * 100.0, 2) if eligible_sec > 0 else None
     coverage_pct = min(100.0, round((observed_sec / total_seconds) * 100.0, 1)) if total_seconds > 0 else 0.0
     downtime_min = round(total_fail_sec / 60.0, 1) if eligible_sec > 0 else 0.0
+    expected_checks = max(1, round(total_seconds / cadence))
+    expected_str = f"{expected_checks:,}".replace(",", " ")
+    coverage_summary = f"Cobertura {round(coverage_pct)} % · {len(checks)} de ~{expected_str} checks esperados"
 
     # Longest empty gap formatted for insufficient-coverage explanation
     longest_gap = max(gaps, key=lambda g: g["to"] - g["from"]) if gaps else {
@@ -301,6 +314,17 @@ def _build_series_and_availability(
         "to": int(now.timestamp() * 1000),
     }
     gap_label = _format_utc_gap(longest_gap["from"], longest_gap["to"], now)
+
+    latest_gap_to_ms = max((g["to"] for g in gaps), default=None)
+    continuous_data_since = None
+    if checks:
+        after_gap = (
+            [c for c in checks if _epoch_ms(c["checked_at"]) >= latest_gap_to_ms]
+            if latest_gap_to_ms is not None
+            else checks
+        )
+        first_cont = after_gap[0] if after_gap else checks[-1]
+        continuous_data_since = _epoch_ms(first_cont["checked_at"])
 
     if raw_avail is None or coverage_pct < 50.0:
         avail_pct = None
@@ -372,10 +396,14 @@ def _build_series_and_availability(
     return {
         "since": since,
         "bucket_seconds": bucket_seconds,
+        "latest_gap_to_ms": latest_gap_to_ms,
+        "continuous_data_since": continuous_data_since,
         "availability": {
             "pct": avail_pct,
             "raw_pct": raw_avail,
             "coverage_pct": coverage_pct,
+            "expected_checks": expected_checks,
+            "coverage_summary": coverage_summary,
             "status": avail_status,
             "reason": avail_reason,
             "total_checks": len(checks),
@@ -387,6 +415,7 @@ def _build_series_and_availability(
             "p95_prev_ms": p95_prev_ms,
             "p95_delta_pct": p95_delta_pct,
             "n": len(all_ok_lats),
+            "sample_warning": 0 < len(all_ok_lats) < 30,
             "limit_ms": target.max_latency_ms,
         },
         "series": series,
@@ -398,6 +427,7 @@ def _build_series_and_availability(
 def _build_daily_30d(target: MonitoringTarget, now: datetime) -> dict[str, Any]:
     now_utc = now.astimezone(dt_timezone.utc)
     since_30d = now_utc - timedelta(days=30)
+    cadence = float(max(10, int(target.interval or 60)))
     rows = (
         MonitoringCheck.objects.filter(target_id=target.pk, checked_at__gte=since_30d, checked_at__lte=now_utc)
         .annotate(day=TruncDate("checked_at", tzinfo=dt_timezone.utc))
@@ -426,17 +456,28 @@ def _build_daily_30d(target: MonitoringTarget, now: datetime) -> dict[str, Any]:
             t = int(entry["total"])
             u = int(entry["up"])
             dw = int(entry["down"])
+            sl = int(entry["slow"])
             total_checks_all += t
             up_checks_all += u
-            st = "down" if dw > 0 else ("degraded" if entry["slow"] > 0 else "healthy")
+            st = "down" if dw > 0 else ("degraded" if sl > 0 else "healthy")
+            if d_date == now_utc.date():
+                day_start = datetime(d_date.year, d_date.month, d_date.day, tzinfo=dt_timezone.utc)
+                elapsed_sec = min(86400.0, max(cadence, (now_utc - day_start).total_seconds()))
+            else:
+                elapsed_sec = 86400.0
+            day_cov = min(100.0, round(((t * cadence) / elapsed_sec) * 100.0, 1))
+            day_down_min = round((dw * cadence) / 60.0, 1) if dw > 0 else 0.0
             days.append(
                 {
                     "date": d_date.isoformat(),
                     "label": d_date.strftime("%d %b"),
                     "status": st,
                     "uptime_pct": round((u / t) * 100.0, 2),
+                    "coverage_pct": day_cov,
                     "total_checks": t,
                     "down_checks": dw,
+                    "slow_checks": sl,
+                    "downtime_min": day_down_min,
                     "avg_latency": round(float(entry["avg_lat"])) if entry["avg_lat"] is not None else None,
                 }
             )
@@ -447,8 +488,11 @@ def _build_daily_30d(target: MonitoringTarget, now: datetime) -> dict[str, Any]:
                     "label": d_date.strftime("%d %b"),
                     "status": "no_data",
                     "uptime_pct": None,
+                    "coverage_pct": 0.0,
                     "total_checks": 0,
                     "down_checks": 0,
+                    "slow_checks": 0,
+                    "downtime_min": 0.0,
                     "avg_latency": None,
                 }
             )
@@ -467,6 +511,7 @@ def _evaluate_coverage_rows(
     classified: dict[str, Any],
     latency_p95: float | None,
     target_state: dict[str, Any],
+    availability_data: dict[str, Any],
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Build the 5 structured coverage rows plus expiry/headers KPI snapshots."""
     org_id = target.organization_id
@@ -480,7 +525,20 @@ def _evaluate_coverage_rows(
         .first()
     )
 
-    uptime_key = f"p95 {round(latency_p95)} ms" if latency_p95 is not None else (target_state["reason"] or "Sin datos")
+    cov_insufficient = (
+        target_state["value"] == "healthy"
+        and availability_data.get("status") == "insufficient"
+    )
+    if cov_insufficient:
+        cov_pct_int = round(float(availability_data.get("coverage_pct") or 0))
+        uptime_row_state = "no_data"
+        uptime_state_label = "Sin datos suficientes"
+        uptime_key = f"Cobertura {cov_pct_int} %" + (f" · p95 {round(latency_p95)} ms" if latency_p95 is not None else "")
+    else:
+        uptime_row_state = target_state["value"]
+        uptime_state_label = None
+        uptime_key = f"p95 {round(latency_p95)} ms" if latency_p95 is not None else (target_state["reason"] or "Sin datos")
+
     uptime_row = {
         "module": "uptime",
         "label": "Disponibilidad",
@@ -488,7 +546,8 @@ def _evaluate_coverage_rows(
         "applicable": True,
         "restricted": False,
         "needs_review": False,
-        "state": target_state["value"],
+        "state": uptime_row_state,
+        "state_label": uptime_state_label,
         "key_value": uptime_key,
         "module_href": f"/monitoring?target={target.pk}",
         "linked_ids": [str(target.pk)],
@@ -527,6 +586,7 @@ def _evaluate_coverage_rows(
                     "restricted": True,
                     "needs_review": False,
                     "state": "no_data",
+                    "state_label": None,
                     "key_value": "Sin acceso",
                     "module_href": route_path,
                     "linked_ids": [],
@@ -570,6 +630,7 @@ def _evaluate_coverage_rows(
                     "restricted": False,
                     "needs_review": False,
                     "state": "not_applicable",
+                    "state_label": None,
                     "key_value": "No aplica",
                     "module_href": route_path,
                     "linked_ids": [],
@@ -589,6 +650,7 @@ def _evaluate_coverage_rows(
                     "restricted": False,
                     "needs_review": needs_review,
                     "state": "degraded" if needs_review else "unlinked",
+                    "state_label": None,
                     "key_value": "Revisar vínculo" if needs_review else "Sin cubrir",
                     "module_href": route_path,
                     "linked_ids": [],
@@ -738,6 +800,7 @@ def _evaluate_coverage_rows(
                 "restricted": False,
                 "needs_review": False,
                 "state": row_state,
+                "state_label": None,
                 "key_value": key_value,
                 "module_href": mod_href,
                 "linked_ids": [str(r.pk) for r in valid],
@@ -859,6 +922,14 @@ def _build_verdict_and_activity(
         if mod == "uptime" or not row["linked"]:
             continue
         if row["state"] in ("down", "degraded"):
+            actions = (
+                [{"kind": "expand_coverage", "label": "Qué hacer", "module": mod}]
+                if mod == "security"
+                else [
+                    {"kind": "expand_coverage", "label": "Ver detalle", "module": mod},
+                    {"kind": "link", "label": "Abrir módulo", "href": row["module_href"]},
+                ]
+            )
             causes.append(
                 {
                     "id": f"cause:{mod}:{row['linked_ids'][0]}",
@@ -867,26 +938,7 @@ def _build_verdict_and_activity(
                     "shape": "octagon" if row["state"] == "down" else "triangle",
                     "text": f"{row['label']} · {row['key_value']}",
                     "since": None,
-                    "actions": [
-                        {"kind": "expand_coverage", "label": "Ver detalle", "module": mod},
-                        {"kind": "link", "label": "Abrir módulo", "href": row["module_href"]},
-                    ],
-                }
-            )
-        # Explicit CSP missing cause when security headers is linked and measured
-        if mod == "security" and row["detail"] and "content-security-policy" in (row["detail"].get("headers_missing") or []):
-            causes.append(
-                {
-                    "id": f"cause:csp:{row['linked_ids'][0]}",
-                    "module": "security",
-                    "severity": "degraded",
-                    "shape": "triangle",
-                    "text": "Falta content-security-policy",
-                    "since": None,
-                    "actions": [
-                        {"kind": "expand_coverage", "label": "Qué hacer", "module": "security"},
-                        {"kind": "link", "label": "Guía", "href": row["module_href"]},
-                    ],
+                    "actions": actions,
                 }
             )
 
@@ -965,7 +1017,7 @@ def _build_verdict_and_activity(
             }
         )
 
-    # Fused downtime outages in range
+    # Fused downtime outages in range (single chip per row; ongoing status stays inside title)
     for o in outages:
         timeline.append(
             {
@@ -977,16 +1029,18 @@ def _build_verdict_and_activity(
                 "short_label": "Interrupción",
                 "title": f"Interrupción {'en curso' if o['ongoing'] else o['duration_formatted']} · {o['checks_failed']} fallos",
                 "detail": o["message"],
-                "badge": "En curso" if o["ongoing"] else None,
+                "badge": None,
                 "secondary": o["duration_formatted"] if not o["ongoing"] else None,
                 "href": None,
             }
         )
 
-    # Incidents (opened/resolved inside range)
+    # Incidents (opened/resolved inside range) — fold flapping badge into text so rows show 1 module chip
     for inc in incidents:
         res_name, reason_es, badge, raw_title = _humanize_incident(inc)
+        badge_seg = f" · {badge}" if badge else ""
         if inc.opened_at and since <= inc.opened_at <= now:
+            open_base = reason_es.capitalize() if reason_es else "Incidente abierto"
             timeline.append(
                 {
                     "id": f"inc-open:{inc.id}",
@@ -995,9 +1049,9 @@ def _build_verdict_and_activity(
                     "module_label": "Incidentes",
                     "to": "down" if inc.priority in ("critical", "high") else "degraded",
                     "short_label": "Incidente",
-                    "title": f"{reason_es.capitalize()} · {target.name}" if reason_es else f"Incidente abierto · {target.name}",
+                    "title": f"{open_base}{badge_seg} · {target.name}",
                     "detail": raw_title,
-                    "badge": badge,
+                    "badge": None,
                     "secondary": None,
                     "href": f"/incidents?id={inc.pk}",
                 }
@@ -1008,6 +1062,7 @@ def _build_verdict_and_activity(
                 if inc.opened_at and inc.resolved_at > inc.opened_at
                 else None
             )
+            dur_seg = f" · abierto {dur}" if dur else ""
             timeline.append(
                 {
                     "id": f"inc-res:{inc.id}",
@@ -1016,9 +1071,9 @@ def _build_verdict_and_activity(
                     "module_label": "Incidentes",
                     "to": "healthy",
                     "short_label": "Resuelto",
-                    "title": f"Incidente resuelto · {target.name}" + (f" (abierto {dur})" if dur else ""),
+                    "title": f"Incidente resuelto{badge_seg}{dur_seg} · {target.name}",
                     "detail": inc.resolution_summary or raw_title,
-                    "badge": badge,
+                    "badge": None,
                     "secondary": None,
                     "href": f"/incidents?id={inc.pk}",
                 }
@@ -1051,6 +1106,7 @@ def _build_verdict_and_activity(
             continue
 
         _, label_es, badge = _humanize_alert(al, is_resolved)
+        badge_seg = f" · {badge}" if badge else ""
         timeline.append(
             {
                 "id": f"alert:{al.id}",
@@ -1059,9 +1115,9 @@ def _build_verdict_and_activity(
                 "module_label": _MODULE_LABELS.get(mod, "Alertas"),
                 "to": to_st,
                 "short_label": "Alerta",
-                "title": f"{label_es.capitalize()} · {target.name}",
+                "title": f"{label_es.capitalize()}{badge_seg} · {target.name}",
                 "detail": al.title,
-                "badge": badge,
+                "badge": None,
                 "secondary": "alerta resuelta" if is_resolved else "alerta disparada",
                 "href": f"/alerts?id={al.pk}",
             }
@@ -1143,7 +1199,7 @@ def _build_verdict_and_activity(
         if series_first_ts <= ev["at"] <= series_last_ts and ev.get("short_label")
     ][:12]
 
-    # Audit config changes collapsed separately from operational events
+    # Audit config changes collapsed separately from operational events (resolve legacy coverage entries)
     logs_qs = (
         AuditLog.objects.none()
         if (user is None or uses_custom_permissions(user))
@@ -1154,14 +1210,44 @@ def _build_verdict_and_activity(
             timestamp__lte=now,
         ).order_by("-timestamp")[:25]
     )
-    config_changes = [
-        {
-            "id": str(item["id"]),
-            "description": item["description"],
-            "timestamp": item["timestamp"].isoformat() if item["timestamp"] else None,
-        }
-        for item in logs_qs.values("id", "description", "timestamp")
-    ]
+    raw_logs = list(logs_qs.values("id", "description", "metadata", "timestamp"))
+    cov_ids_by_mod: dict[str, set[str]] = {"ssl": set(), "dns": set(), "domain": set(), "security": set()}
+    for item in raw_logs:
+        cov_meta = (item.get("metadata") or {}).get("coverage")
+        if isinstance(cov_meta, dict):
+            for mod in cov_ids_by_mod:
+                ids = cov_meta.get(mod)
+                if isinstance(ids, list):
+                    cov_ids_by_mod[mod].update(str(x) for x in ids if x)
+
+    bulk_maps = {
+        "ssl": SSLCertificate.objects.filter(organization_id=org_id, pk__in=cov_ids_by_mod["ssl"]).in_bulk(field_name="id") if cov_ids_by_mod["ssl"] else {},
+        "dns": DNSRecord.objects.filter(organization_id=org_id, pk__in=cov_ids_by_mod["dns"]).in_bulk(field_name="id") if cov_ids_by_mod["dns"] else {},
+        "domain": DomainInfo.objects.filter(organization_id=org_id, pk__in=cov_ids_by_mod["domain"]).in_bulk(field_name="id") if cov_ids_by_mod["domain"] else {},
+        "security": SecurityHeaderTarget.objects.filter(organization_id=org_id, pk__in=cov_ids_by_mod["security"]).in_bulk(field_name="id") if cov_ids_by_mod["security"] else {},
+    }
+    str_bulk = {mod: {str(k): v for k, v in mp.items()} for mod, mp in bulk_maps.items()}
+
+    config_changes = []
+    for item in raw_logs:
+        desc = str(item["description"] or "")
+        cov_meta = (item.get("metadata") or {}).get("coverage")
+        if isinstance(cov_meta, dict) and desc in ("Cobertura del endpoint actualizada.", "Cobertura del sitio actualizada."):
+            resolved_meta = {}
+            for mod, raw_ids in cov_meta.items():
+                if mod in str_bulk and isinstance(raw_ids, list):
+                    objs = [str_bulk[mod][str(x)] for x in raw_ids if str(x) in str_bulk[mod]]
+                    resolved_meta[mod] = objs
+            if resolved_meta:
+                desc = format_coverage_audit_description(resolved_meta)
+        desc = desc.replace("del endpoint", "del sitio").replace("el endpoint", "el sitio")
+        config_changes.append(
+            {
+                "id": str(item["id"]),
+                "description": desc,
+                "timestamp": item["timestamp"].isoformat() if item["timestamp"] else None,
+            }
+        )
 
     activity = {
         "timeline": timeline,
@@ -1209,8 +1295,24 @@ def build_endpoint_overview(
         }
 
     metrics = _build_series_and_availability(target, range_key, now)
+
+    # If the resource is currently healthy but experienced an unmonitored gap more recently
+    # than its recorded transition timestamp, mark continuity transparently ("datos desde ...").
+    latest_gap_to = metrics.get("latest_gap_to_ms")
+    cont_since = metrics.get("continuous_data_since")
+    state_since = target_state["since"]
+    if (
+        target_state["value"] == "healthy"
+        and latest_gap_to is not None
+        and (state_since is None or latest_gap_to > state_since)
+    ):
+        target_state["since_prefix"] = "datos desde"
+        target_state["since"] = cont_since
+    else:
+        target_state["since_prefix"] = "desde"
+
     coverage_rows, aux = _evaluate_coverage_rows(
-        target, user, classified, metrics["latency"]["p95_ms"], target_state
+        target, user, classified, metrics["latency"]["p95_ms"], target_state, metrics["availability"]
     )
 
     series = metrics["series"]
@@ -1245,6 +1347,8 @@ def build_endpoint_overview(
     headers_display = (
         mask_request_headers(target.custom_headers or {}) if can_edit else {}
     )
+    plan_min_interval = int(target.organization.get_plan_limits().get("min_check_interval_seconds", 60))
+    total_checks_count = MonitoringCheck.objects.filter(target_id=target.pk).count()
 
     payload = {
         "range": range_key,
@@ -1257,6 +1361,8 @@ def build_endpoint_overview(
             "method": target.http_method or "GET",
             "expected_status": target.expected_status,
             "interval_s": int(target.interval or 60),
+            "allowed_intervals": check_interval_options(plan_min_interval, target.interval),
+            "total_checks_count": total_checks_count,
             "max_latency_ms": int(target.max_latency_ms or 2000),
             "timeout_s": 10,
             "alert_after_failures": int(target.alert_after_failures or 2),
@@ -1278,6 +1384,7 @@ def build_endpoint_overview(
             "latency_p50_ms": metrics["latency"]["p50_ms"],
             "latency_delta_pct": metrics["latency"]["p95_delta_pct"],
             "latency_n": metrics["latency"]["n"],
+            "latency_sample_warning": metrics["latency"]["sample_warning"],
             "latency_limit_ms": metrics["latency"]["limit_ms"],
             "next_expiry": next_expiry,
             "headers": {

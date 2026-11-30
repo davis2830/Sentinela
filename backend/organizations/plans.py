@@ -115,6 +115,55 @@ FEATURE_LABELS = {
 }
 
 
+COMMERCIAL_CHECK_INTERVALS = (
+    (30, "Cada 30 s", "30 s", "Business"),
+    (60, "Cada 1 min", "1 min", "Pro"),
+    (300, "Cada 5 min", "5 min", "Starter"),
+)
+
+
+def _format_interval_label(seconds: int) -> tuple[str, str]:
+    if seconds >= 3600 and seconds % 3600 == 0:
+        h = seconds // 3600
+        return f"Cada {h} h", f"{h} h"
+    if seconds >= 60 and seconds % 60 == 0:
+        m = seconds // 60
+        return f"Cada {m} min", f"{m} min"
+    return f"Cada {seconds} s", f"{seconds} s"
+
+
+def check_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+    """Canonical check intervals grounded in commercial plan limits (plus active legacy value if any)."""
+    floor = max(10, int(min_check_interval_seconds or 300))
+    catalog = list(COMMERCIAL_CHECK_INTERVALS)
+    if floor <= 15:
+        catalog.insert(0, (15, "Cada 15 s", "15 s", "Enterprise"))
+
+    options = [
+        {
+            "seconds": sec,
+            "label": label,
+            "short_label": short_label,
+            "plan_label": plan_label,
+            "allowed": sec >= floor,
+        }
+        for sec, label, short_label, plan_label in catalog
+    ]
+    if current_interval and all(opt["seconds"] != int(current_interval) for opt in options):
+        sec = int(current_interval)
+        lbl, short_lbl = _format_interval_label(sec)
+        options.append(
+            {
+                "seconds": sec,
+                "label": lbl,
+                "short_label": short_lbl,
+                "plan_label": "",
+                "allowed": True,
+            }
+        )
+    return options
+
+
 def plan_catalog(*, beta=False):
     result = []
     for tier in PLAN_LIMITS:

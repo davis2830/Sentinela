@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, FileText, Globe, Lock, ShieldCheck, Zap } from "lucide-react";
 import type { CoverageModuleKey, CoverageRow } from "../../../types/endpointOverview";
+import DarkListbox from "../../shared/DarkListbox";
 import ExpandableRow from "../../shared/ExpandableRow";
 import StatusPill from "../../shared/StatusPill";
 
@@ -83,23 +84,22 @@ function CoverageRowBody({
         </p>
         {row.candidates.length > 0 ? (
           <div className="flex items-center gap-2 flex-wrap">
-            <select
-              value={selectedCandidate}
-              onChange={(e) => setSelectedCandidate(e.target.value)}
-              aria-label={`Seleccionar monitor para ${row.label}`}
-              className="rounded-md border border-border-base bg-bg-card px-2.5 py-1 text-xs text-text-main"
-            >
-              {row.candidates.map((cand) => (
-                <option key={cand.id} value={cand.id}>
-                  {cand.label}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-52 flex-1 max-w-72">
+              <DarkListbox
+                value={selectedCandidate}
+                onChange={setSelectedCandidate}
+                ariaLabel={`Seleccionar monitor para ${row.label}`}
+                options={row.candidates.map((cand) => ({
+                  value: cand.id,
+                  label: cand.label,
+                }))}
+              />
+            </div>
             <button
               type="button"
               disabled={saving || !selectedCandidate}
               onClick={handleBind}
-              className="rounded-md bg-emerald-600/20 border border-emerald-500/35 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-600/30 disabled:opacity-50 cursor-pointer !min-h-0"
+              className="rounded-md bg-emerald-600/20 border border-emerald-500/35 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-600/30 disabled:opacity-50 cursor-pointer !min-h-0"
             >
               {saving ? "Vinculando…" : "Vincular ahora"}
             </button>
@@ -334,7 +334,13 @@ export default function EndpointCoverageCard({
               leading={<Icon size={15} className="text-text-muted" aria-hidden="true" />}
               title={row.label}
               subtitle={subtitle}
-              middle={<StatusPill state={row.state} compact />}
+              middle={
+                <StatusPill
+                  state={row.state}
+                  label={row.state_label ?? undefined}
+                  compact
+                />
+              }
               actions={
                 row.applicable && !row.restricted ? (
                   <Link

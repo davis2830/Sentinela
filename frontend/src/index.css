@@ -25,8 +25,9 @@
 button.ui-coverage, a.ui-coverage { transition:border-color .15s, background-color .15s; }
 button.ui-coverage:hover, a.ui-coverage:hover { border-color:rgb(var(--sentinel-border-accent)); background:rgb(var(--sentinel-bg-card-hover)); }
 .ui-coverage-value { font-size:24px; line-height:30px; font-weight:650; letter-spacing:-.025em; overflow-wrap:anywhere; }
-.endpoint-tabs { display:flex; gap:20px; overflow-x:auto; border-bottom:1px solid rgb(var(--sentinel-border-subtle)); scrollbar-width:thin; }
-.endpoint-tabs button { flex-shrink:0; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; padding:10px 2px; margin-bottom:-1px; }
+.endpoint-tabs { display:flex; gap:20px; overflow-x:auto; overflow-y:hidden; border-bottom:1px solid rgb(var(--sentinel-border-subtle)); scrollbar-width:none; }
+.endpoint-tabs::-webkit-scrollbar { display:none; }
+.endpoint-tabs button { flex-shrink:0; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; padding:10px 2px; }
 .endpoint-tabs button[aria-current="page"] { border-bottom-color:rgb(var(--sentinel-text-primary)); color:rgb(var(--sentinel-text-primary)); font-weight:600; }
 .endpoint-tabs button:focus-visible { outline:2px solid rgb(var(--sentinel-accent-blue)); outline-offset:2px; border-radius:4px; }
 .endpoint-workspace { display:flex; flex-direction:column; gap:12px; }
