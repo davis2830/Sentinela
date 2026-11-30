@@ -35,10 +35,17 @@ const TAB_ITEMS: Array<{ key: MainTab; label: string }> = [
 ];
 
 export default function EndpointDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { targetId, id: routeId } = useParams<{ targetId?: string; id?: string }>();
+  const id = targetId ?? routeId;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const refresh = useConnectivityRefresh();
+
+  const rawReturnTo = searchParams.get("returnTo");
+  const safeReturnTo =
+    rawReturnTo && rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : undefined;
 
   const rangeParam = searchParams.get("range") as EndpointRange | null;
   const range: EndpointRange =
@@ -76,7 +83,11 @@ export default function EndpointDetailPage() {
 
   const loadOverview = useCallback(
     async (bypassCache = false, showSpinner = false) => {
-      if (!id) return;
+      if (!id) {
+        setError("Identificador de sitio inválido.");
+        setLoading(false);
+        return;
+      }
       if (showSpinner) setLoading(true);
       setError(null);
       try {
@@ -87,6 +98,8 @@ export default function EndpointDetailPage() {
         );
         if (res.data?.data) {
           setData(res.data.data);
+        } else {
+          setError("No se pudo interpretar la respuesta del servidor.");
         }
       } catch {
         setError("No se pudo cargar la vista del endpoint.");
@@ -247,7 +260,7 @@ export default function EndpointDetailPage() {
           >
             Reintentar
           </button>
-          <Link to="/monitoring" className="text-text-muted hover:text-text-main underline">
+          <Link to={safeReturnTo ?? "/monitoring"} className="text-text-muted hover:text-text-main underline">
             Volver al listado
           </Link>
         </div>
@@ -267,6 +280,7 @@ export default function EndpointDetailPage() {
     <div className="space-y-4">
       <EndpointHeader
         data={data}
+        backTo={safeReturnTo}
         range={range}
         onRangeChange={handleRangeChange}
         onScanNow={handleScanNow}

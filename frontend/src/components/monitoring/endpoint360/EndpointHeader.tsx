@@ -37,6 +37,7 @@ function formatIntervalShort(seconds: number): string {
 /** Unified single-row endpoint header with range selector, primary scan trigger and overflow actions. */
 export default function EndpointHeader({
   data,
+  backTo: customBackTo,
   range,
   onRangeChange,
   onScanNow,
@@ -48,6 +49,7 @@ export default function EndpointHeader({
   onRequestDelete,
 }: {
   data: EndpointOverviewPayload;
+  backTo?: string;
   range: EndpointRange;
   onRangeChange: (r: EndpointRange) => void;
   onScanNow: () => void;
@@ -80,7 +82,7 @@ export default function EndpointHeader({
     };
   }, [menuOpen]);
 
-  const backTo = endpoint.target_type === "api" ? "/api-checks" : "/monitoring";
+  const backTo = customBackTo ?? (endpoint.target_type === "api" ? "/api-checks" : "/monitoring");
   const avail = endpoint.scan_availability;
   const scanBlocked = Boolean(avail && avail.status !== "ready");
   const scanBlockedReason = (() => {
