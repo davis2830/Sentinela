@@ -469,10 +469,12 @@ class NotificationService:
 
     @staticmethod
     def export_csv(organization_id):
-        """Export recent notification audit logs as CSV with UTF-8 BOM."""
+        """Export recent notification audit logs as CSV with UTF-8 BOM and formula sanitization."""
+        from common.csv_utils import SafeCSVWriter
+
         output = io.StringIO()
         output.write('\ufeff')
-        writer = csv.writer(output)
+        writer = SafeCSVWriter(output)
         writer.writerow([
             "ID",
             "Fecha y Hora",

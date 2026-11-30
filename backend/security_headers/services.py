@@ -79,30 +79,13 @@ class SecurityHeadersService:
 
     @staticmethod
     def list_targets(organization_id):
-        """Return all security header targets for an organization with bounded prefetched results."""
+        """Return all security header targets (recent bounded results attached per page)."""
         from django.db.models import Prefetch
         from monitoring.models import TargetCoverage
 
         return (
             SecurityHeaderTarget.objects.filter(organization_id=organization_id)
             .prefetch_related(
-                Prefetch(
-                    "results",
-                    queryset=SecurityHeaderResult.objects.only(
-                        "id",
-                        "target_id",
-                        "score",
-                        "grade",
-                        "response_time_ms",
-                        "headers_found",
-                        "headers_missing",
-                        "directives_analysis",
-                        "info_leaks",
-                        "error_message",
-                        "checked_at",
-                    ).order_by("-checked_at"),
-                    to_attr="prefetched_recent_results",
-                ),
                 Prefetch(
                     "targetcoverage_set",
                     queryset=TargetCoverage.objects.select_related("target").only(

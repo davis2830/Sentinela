@@ -15,8 +15,10 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Any, Protocol
 
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from common import safe_http
+from common.crypto import decrypt_secrets_dict
 from common.security import resolve_safe_target_endpoint
 
 if TYPE_CHECKING:
@@ -53,7 +55,7 @@ class HTTPCheckRunner:
             with safe_http.request(
                 method=method,
                 url=url,
-                headers=dict(target.custom_headers or {}),
+                headers=decrypt_secrets_dict(dict(target.custom_headers or {})),
                 data=target.request_body.encode("utf-8") if target.request_body else None,
                 timeout=(5, 10),
                 stream=True,
@@ -84,9 +86,9 @@ class TCPCheckRunner:
 
     @staticmethod
     def run(target: MonitoringTarget) -> CheckResult:
-        _, _, port, resolved_ips = resolve_safe_target_endpoint(target.endpoint, allow_private=False)
         start = perf_counter()
         try:
+            _, _, port, resolved_ips = resolve_safe_target_endpoint(target.endpoint, allow_private=False)
             with socket.create_connection((resolved_ips[0], port), timeout=10):
                 latency_ms = (perf_counter() - start) * 1000
             return CheckResult(
@@ -94,6 +96,8 @@ class TCPCheckRunner:
                 latency=round(latency_ms, 2),
                 details={"endpoint": target.endpoint},
             )
+        except ValidationError:
+            raise
         except Exception as exc:
             return CheckResult(
                 status="down",
@@ -111,24 +115,25 @@ class DNSCheckRunner:
         if "://" in endpoint:
             endpoint = endpoint.split("://")[1]
         host = endpoint.split("/")[0].split(":")[0]
-        start = timezone.now()
+        start = perf_counter()
         try:
             _, _, _, resolved_ips = resolve_safe_target_endpoint(
                 f"http://{host}",
                 allow_private=False,
             )
-            elapsed = (timezone.now() - start).total_seconds() * 1000
+            elapsed = (perf_counter() - start) * 1000
             addresses = list(resolved_ips)
+            limit_ms = target.max_latency_ms or 2000
             return CheckResult(
-                status="up",
+                status="slow" if elapsed > limit_ms else "up",
                 latency=round(elapsed, 2),
                 details={"addresses": addresses, "host": host},
             )
-        except socket.gaierror as exc:
+        except Exception as exc:
             return CheckResult(
                 status="down",
                 latency=None,
-                details={"error": str(exc), "domain": host},
+                details={"error": type(exc).__name__, "message": str(exc)[:200], "domain": host},
             )
 
 

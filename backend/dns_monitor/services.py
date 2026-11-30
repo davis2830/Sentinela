@@ -343,10 +343,19 @@ class DNSMonitorService:
 
     @staticmethod
     def list_records(organization_id, domain=None):
-        """Return all DNS records for an organization (with prefetched history & Uptime links)."""
+        """Return all DNS records with 1h change counts (latest change attached per page)."""
+        from django.db.models import Count, Q
+
+        since_1h = timezone.now() - timedelta(hours=1)
         qs = (
             DNSRecord.objects.filter(organization_id=organization_id)
-            .prefetch_related("change_history", "targetcoverage_set__target")
+            .annotate(
+                changes_1h_count=Count(
+                    "change_history",
+                    filter=Q(change_history__changed_at__gte=since_1h),
+                )
+            )
+            .prefetch_related("targetcoverage_set__target")
         )
         if domain:
             qs = qs.filter(domain=domain)

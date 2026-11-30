@@ -232,14 +232,18 @@ class Phase1CriticalFixesTest(TestCase):
         self.assertNotIn("super-secret-token", str(data["custom_headers"]))
         self.assertIn("Bearer", data["custom_headers"]["Authorization"])
 
-        # Updating with masked placeholder preserves real secret
+        # Updating with masked placeholder preserves real secret (encrypted at rest)
+        from common.crypto import decrypt_secrets_dict
+
         MonitoringService.update_target(
             target.id,
             self.org.id,
             custom_headers=data["custom_headers"],
         )
         target.refresh_from_db()
-        self.assertEqual(target.custom_headers["Authorization"], "Bearer super-secret-token")
+        self.assertTrue(target.custom_headers["Authorization"].startswith("enc:"))
+        self.assertNotIn("super-secret-token", target.custom_headers["Authorization"])
+        self.assertEqual(decrypt_secrets_dict(target.custom_headers)["Authorization"], "Bearer super-secret-token")
 
         # Network error in TestConnectionView returns structured 200 status=down, not 500
         with patch("common.security.validate_safe_public_url"), patch(

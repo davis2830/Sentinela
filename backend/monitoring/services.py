@@ -16,13 +16,12 @@ class MonitoringService:
 
     @staticmethod
     def list_targets(organization_id):
-        """Return targets with bounded recent history and 24h availability annotations."""
-        from django.db.models import Count, Prefetch, Q
+        """Return targets with 24h availability annotations (recent checks attached per page)."""
+        from django.db.models import Count, Q
         from django.utils import timezone
         from datetime import timedelta
 
         now = timezone.now()
-        since_1h = now - timedelta(hours=1)
         since_24h = now - timedelta(hours=24)
         return (
             MonitoringTarget.objects.filter(organization_id=organization_id)
@@ -40,14 +39,7 @@ class MonitoringService:
                     ),
                 ),
             )
-            .prefetch_related(
-                "coverage__dns",
-                Prefetch(
-                    "checks",
-                    queryset=MonitoringCheck.objects.filter(checked_at__gte=since_1h).order_by("-checked_at"),
-                    to_attr="prefetched_recent_checks",
-                ),
-            )
+            .prefetch_related("coverage__dns")
             .order_by("-created_at")
         )
 
@@ -91,6 +83,8 @@ class MonitoringService:
 
             agent_probe_obj = active_binding(agent_probe, organization_id)
 
+        from common.crypto import encrypt_secrets_dict
+
         target = MonitoringTarget.objects.create(
             organization_id=organization_id,
             name=name,
@@ -98,7 +92,7 @@ class MonitoringService:
             endpoint=endpoint,
             http_method=http_method,
             expected_status=expected_status,
-            custom_headers=custom_headers or {},
+            custom_headers=encrypt_secrets_dict(custom_headers or {}),
             request_body=request_body,
             max_latency_ms=max_latency_ms,
             alert_after_failures=max(1, min(10, int(alert_after_failures or 2))),
@@ -151,8 +145,9 @@ class MonitoringService:
             if value is not None:
                 if field == "custom_headers":
                     from api_checks.services import merge_redacted_headers
+                    from common.crypto import encrypt_secrets_dict
 
-                    value = merge_redacted_headers(value, target.custom_headers or {})
+                    value = encrypt_secrets_dict(merge_redacted_headers(value, target.custom_headers or {}))
                 setattr(target, field, value)
         target.save()
         if not target.enabled:
@@ -291,26 +286,34 @@ class MonitoringService:
     @staticmethod
     def get_timeseries_metrics(target_id, organization_id, period="24h"):
         """Calculate downsampled latency timeseries, daily availability heatmap, and downtime incidents."""
+        import datetime as dt_mod
         from django.db.models import Count, Q, Avg
         from django.db.models.functions import TruncDate
+        from common.retention_policy import PlanRetentionExceeded, allowed_metric_ranges
 
-        target = MonitoringTarget.objects.get(id=target_id, organization_id=organization_id)
+        target = MonitoringTarget.objects.select_related("organization").get(
+            id=target_id, organization_id=organization_id
+        )
         now = timezone.now()
 
-        if period == "7d":
-            hours = 24 * 7
-            slot_seconds = 3600  # 1 hour
-            label_fmt = "%d %b %H:%M"
-        elif period == "30d":
-            hours = 24 * 30
-            slot_seconds = 3600 * 4  # 4 hours
-            label_fmt = "%d %b %H:%M"
-        else:
-            period = "24h"
-            hours = 24
-            slot_seconds = 600  # 10 minutes
-            label_fmt = "%H:%M"
+        period = str(period or "24h").strip().lower()
+        period_specs = {
+            "24h": (24, 600, "%H:%M UTC"),
+            "7d": (24 * 7, 3600, "%d %b %H:%M UTC"),
+            "30d": (24 * 30, 3600 * 4, "%d %b %H:%M UTC"),
+            "90d": (24 * 90, 3600 * 12, "%d %b UTC"),
+        }
+        if period not in period_specs:
+            raise ValueError("Período inválido. Valores permitidos: 24h, 7d, 30d, 90d.")
 
+        allowed_periods, retention_days = allowed_metric_ranges(
+            target.organization,
+            supported_ranges=tuple(period_specs.keys()),
+        )
+        if period not in allowed_periods:
+            raise PlanRetentionExceeded(period, retention_days, allowed_periods, target.organization.plan_tier)
+
+        hours, slot_seconds, label_fmt = period_specs[period]
         since = now - timedelta(hours=hours)
         checks_qs = target.checks.filter(checked_at__gte=since, checked_at__lte=now).order_by("checked_at")
 
@@ -360,7 +363,7 @@ class MonitoringService:
                     .order_by("checked_at")
                     .first()
                 )
-                end = next_up.checked_at if next_up else (last_down + timedelta(seconds=target.interval))
+                end = next_up.checked_at if next_up else now
                 dur_secs = max(int((end - start).total_seconds()), target.interval)
 
                 if dur_secs < 60:
@@ -383,7 +386,8 @@ class MonitoringService:
                     {
                         "id": str(cluster[0]["id"]),
                         "started_at": start.isoformat(),
-                        "resolved_at": end.isoformat(),
+                        "resolved_at": next_up.checked_at.isoformat() if next_up else None,
+                        "ongoing": next_up is None,
                         "duration_seconds": dur_secs,
                         "duration_formatted": dur_str,
                         "error_message": str(err_msg),
@@ -394,7 +398,7 @@ class MonitoringService:
 
         total_downtime_seconds = sum(inc["duration_seconds"] for inc in incidents)
 
-        # 30-day Availability Heatmap Blocks
+        # 30-day Availability Heatmap Blocks (preserves organization/Django active calendar day)
         since_30d = now - timedelta(days=30)
         daily_stats = (
             target.checks.filter(checked_at__gte=since_30d, checked_at__lte=now)
@@ -460,7 +464,6 @@ class MonitoringService:
                         buckets[ep]["slow"] += 1
 
         timeseries = []
-        import datetime as dt_mod
 
         for ep, b in sorted(buckets.items()):
             dt = dt_mod.datetime.fromtimestamp(ep, tz=dt_mod.timezone.utc)
@@ -485,6 +488,9 @@ class MonitoringService:
 
         return {
             "period": period,
+            "allowed_periods": allowed_periods,
+            "retention_days": retention_days,
+            "plan_tier": target.organization.plan_tier,
             "target_id": str(target_id),
             "summary": {
                 "uptime_percentage": uptime_pct,
@@ -961,6 +967,9 @@ class AgentProbeService:
                     continue
             except ScanLimited:
                 continue
+            from common.crypto import decrypt_secrets_dict, encrypt_secrets_dict
+
+            stored_headers = encrypt_secrets_dict(t.custom_headers or {})
             payload = {
                 "target_id": str(t.id),
                 "name": t.name,
@@ -968,7 +977,7 @@ class AgentProbeService:
                 "endpoint": t.endpoint,
                 "http_method": t.http_method,
                 "expected_status": t.expected_status,
-                "custom_headers": t.custom_headers,
+                "custom_headers": stored_headers if delivery_protocol == 2 else decrypt_secrets_dict(stored_headers),
                 "request_body": t.request_body,
                 "max_latency_ms": t.max_latency_ms,
                 "interval": interval,

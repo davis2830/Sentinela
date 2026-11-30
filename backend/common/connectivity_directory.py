@@ -1,6 +1,5 @@
 """Compatible, tenant-scoped directories: paginate before serializing relations."""
 
-import csv
 import io
 from datetime import timedelta
 from urllib.parse import urlsplit, urlunsplit
@@ -10,6 +9,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from .csv_utils import SafeCSVWriter
 from .pagination import directory_response, paginate
 
 FIELDS = {
@@ -243,7 +243,7 @@ def directory(rows, request, serializer, module):
     rows = filtered(rows, request.query_params, module)
     if request.query_params.get("export") == "csv":
         stream = io.StringIO()
-        writer = csv.writer(stream)
+        writer = SafeCSVWriter(stream)
         fields = FIELDS[module]
         writer.writerow(fields)
         for item in rows.iterator(chunk_size=250):
@@ -255,8 +255,6 @@ def directory(rows, request, serializer, module):
                 if field in ("url", "endpoint") and str(value).startswith(("https://", "http://")):
                     p = urlsplit(str(value))
                     value = urlunsplit((p.scheme, p.netloc, p.path, "", ""))
-                if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
-                    value = "'" + value
                 values.append(value)
             writer.writerow(values)
         response = HttpResponse(stream.getvalue(), content_type="text/csv; charset=utf-8")

@@ -14,6 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 def redeliver(probe, capacity, known):
+    from common.crypto import decrypt_secrets_dict
+
     # Redeliver a lost heartbeat response only during its original run window.
     executions = (
         AgentExecution.objects.filter(
@@ -28,14 +30,22 @@ def redeliver(probe, capacity, known):
         .exclude(id__in=known)
         .order_by("created_at")[:capacity]
     )
-    return [{key: value for key, value in e.payload.items() if key != "_configuration_hash"} for e in executions]
+    redelivered = []
+    for e in executions:
+        item = {key: value for key, value in e.payload.items() if key != "_configuration_hash"}
+        if isinstance(item.get("custom_headers"), dict):
+            item["custom_headers"] = decrypt_secrets_dict(item["custom_headers"])
+        redelivered.append(item)
+    return redelivered
 
 
 def issue(probe, target, token, payload):
+    from common.crypto import decrypt_secrets_dict, encrypt_secrets_dict
     from common.execution_context import fingerprint
 
     now = timezone.now()
-    payload = {
+    raw_headers = payload.get("custom_headers") or {}
+    base_payload = {
         **payload,
         "execution_id": str(token),
         "issued_at": now.isoformat(),
@@ -46,10 +56,17 @@ def issue(probe, target, token, payload):
         organization_id=probe.organization_id,
         probe=probe,
         target=target,
-        payload={**payload, "_configuration_hash": fingerprint(target)},
+        payload={
+            **base_payload,
+            "custom_headers": encrypt_secrets_dict(raw_headers),
+            "_configuration_hash": fingerprint(target),
+        },
         expires_at=now + timedelta(hours=24),
     )
-    return payload
+    return {
+        **base_payload,
+        "custom_headers": decrypt_secrets_dict(raw_headers),
+    }
 
 
 @transaction.atomic

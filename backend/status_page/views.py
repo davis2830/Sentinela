@@ -347,11 +347,13 @@ class SubscriberExportCSVView(PageFilterAPIView):
         page_id = request.query_params.get("page_id")
         subs = StatusPageService.list_subscribers(org_id, page_id=page_id)
 
+        from common.csv_utils import SafeCSVWriter
+
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="sentinel_suscriptores.csv"'
         response.write("\ufeff")  # UTF-8 BOM
 
-        writer = csv.writer(response)
+        writer = SafeCSVWriter(response)
         writer.writerow(["ID", "Email", "Activo", "Fecha de Suscripción"])
 
         for s in subs:

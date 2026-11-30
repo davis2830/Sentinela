@@ -613,19 +613,7 @@ class SummaryReportGenerator:
         }
 
 
-class SafeCSVWriter:
-    """Keep user-controlled cells as text rather than spreadsheet formulas."""
-
-    def __init__(self, output):
-        self.writer = csv.writer(output)
-
-    def writerow(self, row):
-        safe = []
-        for value in row:
-            if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')):
-                value = "'" + value
-            safe.append(value)
-        self.writer.writerow(safe)
+from common.csv_utils import SafeCSVWriter
 
 
 class ReportExporter:

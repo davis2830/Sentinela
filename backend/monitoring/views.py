@@ -214,8 +214,16 @@ class MonitoringCheckListView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, target_id):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        limit = int(request.query_params.get("limit", 100))
+        limit = parse_bounded_int(
+            request.query_params.get("limit"),
+            default=100,
+            min_value=1,
+            max_value=500,
+            param_name="limit",
+        )
         try:
             checks = MonitoringService.list_checks(target_id, org_id, limit=limit)
             serializer = MonitoringCheckSerializer(checks, many=True)
@@ -233,8 +241,16 @@ class MonitoringUptimeView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, target_id):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        hours = int(request.query_params.get("hours", 24))
+        hours = parse_bounded_int(
+            request.query_params.get("hours"),
+            default=24,
+            min_value=1,
+            max_value=2160,
+            param_name="hours",
+        )
         try:
             stats = MonitoringService.get_uptime_stats(target_id, org_id, hours=hours)
             return success_response(stats)
@@ -245,20 +261,39 @@ class MonitoringUptimeView(APIView):
 class MonitoringTimeseriesView(APIView):
     """Endpoint for high-resolution downsampled timeseries, availability heatmap and downtime incidents.
 
-    GET /api/v1/monitoring-targets/{id}/timeseries/?period=24h|7d|30d
+    GET /api/v1/monitoring-targets/{id}/timeseries/?period=24h|7d|30d|90d
     """
 
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, target_id):
+        from common.retention_policy import PlanRetentionExceeded
+
         org_id = request.user.organization_id
-        period = request.query_params.get("period", "24h").strip().lower()
-        if period not in ("24h", "7d", "30d"):
-            period = "24h"
+        raw_period = request.query_params.get("period")
+        period = (raw_period if raw_period is not None else "24h").strip().lower() or "24h"
+        if period not in ("24h", "7d", "30d", "90d"):
+            return error_response(
+                "Período inválido. Valores permitidos: 24h, 7d, 30d, 90d.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             data = MonitoringService.get_timeseries_metrics(target_id, org_id, period=period)
             return success_response(data)
-        except (ValueError, ObjectDoesNotExist, APIException, DjangoValidationError) as exc:
+        except PlanRetentionExceeded as exc:
+            return error_response(
+                str(exc),
+                errors={
+                    "code": "PLAN_RETENTION_EXCEEDED",
+                    "allowed_ranges": exc.allowed_ranges,
+                    "retention_days": exc.retention_days,
+                    "plan": exc.plan_tier,
+                },
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        except ObjectDoesNotExist:
+            return error_response("Target not found.", status_code=status.HTTP_404_NOT_FOUND)
+        except (ValueError, APIException, DjangoValidationError) as exc:
             return error_response(
                 f"Error retrieving timeseries: {str(exc)}",
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -455,17 +490,20 @@ class MonitoringTargetExportView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, target_id):
+        from common.csv_utils import SafeCSVWriter, safe_csv_filename
+
         org_id = request.user.organization_id
         try:
             target = MonitoringService.get_target(target_id, org_id)
-            checks = target.checks.all().order_by("-checked_at")
+            checks = target.checks.all().order_by("-checked_at").iterator(chunk_size=500)
 
-            response = HttpResponse(content_type="text/csv")
+            response = HttpResponse(content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = (
-                f'attachment; filename="monitoring_history_{target.name.replace(" ", "_")}.csv"'
+                f'attachment; filename="monitoring_history_{safe_csv_filename(target.name)}.csv"'
             )
+            response.write("\ufeff")
 
-            writer = csv.writer(response)
+            writer = SafeCSVWriter(response)
             writer.writerow(["ID", "Fecha (UTC)", "Estado", "Latencia (ms)", "Detalles"])
 
             for check in checks:
@@ -570,13 +608,40 @@ class TestConnectionView(ConfigurationDiagnosticAPIView):
     permission_classes = (IsAuthenticated,)
 
     def perform_diagnostic(self, request):
+        from common.query_params import parse_bounded_int
+        from common.crypto import decrypt_secrets_dict
+
         endpoint = request.data.get("endpoint", "").strip()
         target_type = request.data.get("target_type", "http").lower()
         http_method = request.data.get("http_method", "GET").upper()
-        expected_status = int(request.data.get("expected_status", 200))
+        expected_status = parse_bounded_int(
+            request.data.get("expected_status"),
+            default=200,
+            min_value=100,
+            max_value=599,
+            param_name="expected_status",
+        )
         custom_headers = request.data.get("custom_headers", {})
+        target_id = request.data.get("target_id")
         request_body = request.data.get("request_body", "")
-        max_latency_ms = float(request.data.get("max_latency_ms", 2000))
+        raw_max_latency = request.data.get("max_latency_ms", 2000)
+        try:
+            max_latency_ms = float(2000 if raw_max_latency is None or str(raw_max_latency).strip() == "" else raw_max_latency)
+        except (TypeError, ValueError):
+            return error_response({"max_latency_ms": ["Parámetro 'max_latency_ms' debe ser numérico."]}, status_code=status.HTTP_400_BAD_REQUEST)
+        if max_latency_ms <= 0 or max_latency_ms > 120000:
+            return error_response({"max_latency_ms": ["Parámetro 'max_latency_ms' debe estar entre 1 y 120000."]}, status_code=status.HTTP_400_BAD_REQUEST)
+
+        if target_id and isinstance(custom_headers, dict):
+            from api_checks.services import merge_redacted_headers
+
+            existing_target = MonitoringTarget.objects.filter(
+                id=target_id, organization_id=request.user.organization_id
+            ).first()
+            if existing_target:
+                custom_headers = merge_redacted_headers(custom_headers, existing_target.custom_headers or {})
+        if isinstance(custom_headers, dict):
+            custom_headers = decrypt_secrets_dict(custom_headers)
 
         if not endpoint:
             return error_response("Endpoint es requerido.", status_code=status.HTTP_400_BAD_REQUEST)

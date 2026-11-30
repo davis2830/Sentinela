@@ -192,14 +192,18 @@ class APICheckResultListView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, target_id):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
         range_key = request.query_params.get("range")
-        raw_limit = request.query_params.get("limit")
-        try:
-            default_limit = 250 if range_key else 50
-            limit = int(raw_limit) if raw_limit is not None else default_limit
-        except (TypeError, ValueError):
-            limit = 50
+        default_limit = 250 if range_key else 50
+        limit = parse_bounded_int(
+            request.query_params.get("limit"),
+            default=default_limit,
+            min_value=1,
+            max_value=500,
+            param_name="limit",
+        )
         try:
             results = APICheckService.list_results(
                 target_id, org_id, limit=limit, range_key=range_key
@@ -211,6 +215,42 @@ class APICheckResultListView(APIView):
                 "API check target not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+
+
+class APICheckMetricsView(APIView):
+    """Endpoint for aggregated plan-aware API check metrics (24h/7d/30d/90d).
+
+    GET /api/v1/api-checks/{id}/metrics/?range=24h
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, target_id):
+        from common.retention_policy import PlanRetentionExceeded
+
+        org_id = request.user.organization_id
+        range_key = request.query_params.get("range", "24h")
+        try:
+            payload = APICheckService.get_metrics(target_id, org_id, range_key=range_key)
+            return success_response(payload)
+        except PlanRetentionExceeded as exc:
+            return error_response(
+                str(exc),
+                errors={
+                    "code": "PLAN_RETENTION_EXCEEDED",
+                    "allowed_ranges": exc.allowed_ranges,
+                    "retention_days": exc.retention_days,
+                    "plan": exc.plan_tier,
+                },
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        except ObjectDoesNotExist:
+            return error_response(
+                "API check target not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        except ValueError as exc:
+            return error_response(str(exc), status_code=status.HTTP_400_BAD_REQUEST)
 
 
 class APICheckStatsView(APIView):

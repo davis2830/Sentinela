@@ -20,12 +20,15 @@ class DNSRecordSerializer(ScanAvailabilitySerializer):
         return get_target_alert_summary(instance, AlertRule.TargetType.DNS, self.context)
 
     def get_latest_change(self, instance):
-        cache = getattr(instance, "_prefetched_objects_cache", {})
-        if "change_history" in cache:
-            prefetched = list(cache["change_history"])
-            latest = prefetched[0] if prefetched else None
+        if hasattr(instance, "prefetched_latest_change"):
+            latest = instance.prefetched_latest_change
         else:
-            latest = instance.change_history.first()
+            cache = getattr(instance, "_prefetched_objects_cache", {})
+            if "change_history" in cache:
+                prefetched = list(cache["change_history"])
+                latest = prefetched[0] if prefetched else None
+            else:
+                latest = instance.change_history.first()
         if not latest:
             return None
         return {
@@ -36,6 +39,8 @@ class DNSRecordSerializer(ScanAvailabilitySerializer):
         }
 
     def get_changes_last_hour(self, instance):
+        if hasattr(instance, "changes_1h_count"):
+            return int(instance.changes_1h_count or 0)
         from datetime import timedelta
         from django.utils import timezone
 

@@ -1,13 +1,13 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, CartesianGrid } from 'recharts';
 import { TrendingUp, RefreshCw } from 'lucide-react';
-import type { TimeseriesPoint, TimeseriesSummary } from '../../types/monitoring';
+import type { TimeseriesPeriod, TimeseriesPoint, TimeseriesSummary } from '../../types/monitoring';
 import { finite, formatMetric, latencyTone } from '../../utils/endpointPresentation';
 
 interface LatencyChartProps {
   timeseries: TimeseriesPoint[];
   summary: TimeseriesSummary;
-  period: '24h' | '7d' | '30d';
+  period: TimeseriesPeriod;
   isLoading?: boolean;
   thresholdMs?: number | null;
   compact?: boolean;
@@ -48,7 +48,7 @@ export default function LatencyChart({ timeseries, summary, period, isLoading = 
   const values = chartData.flatMap(point => viewMode === 'avg' ? [point.displayLatency] : viewMode === 'max' ? [point.displayMaxLatency] : [point.displayLatency, point.displayMaxLatency]).filter(finite);
   const threshold = finite(thresholdMs) && thresholdMs > 0 ? thresholdMs : null;
   const yDomainMax = Math.ceil(Math.max(100, threshold || 0, ...values) * 1.15 / 50) * 50;
-  const periodLabel = {'24h':'24 horas','7d':'7 días','30d':'30 días'}[period];
+  const periodLabel = {'24h':'24 horas','7d':'7 días','30d':'30 días','90d':'90 días'}[period];
   const stats = [['Media',summary.avg_latency],['P50',summary.p50_latency],['P90',summary.p90_latency],['P99',summary.p99_latency],['Máximo',summary.max_latency]] as const;
   return <section className={`ui-card space-y-4 ${compact ? 'latency-chart-compact' : ''}`} aria-label={`Latencia · ${periodLabel}`} data-testid="latency-chart">
     <header className="flex flex-wrap items-center justify-between gap-3">

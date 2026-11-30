@@ -101,6 +101,40 @@ export interface APICheckResult {
   created_at: string;
 }
 
+export type APICheckMetricRange = "1h" | "6h" | "24h" | "7d" | "30d" | "90d";
+
+export interface APICheckMetricPoint {
+  ts: string;
+  ok: number;
+  degraded: number;
+  fail: number;
+  n: number;
+  p50: number | null;
+  p95: number | null;
+  max: number | null;
+}
+
+export interface APICheckMetrics {
+  target_id: string;
+  range: APICheckMetricRange;
+  allowed_ranges: APICheckMetricRange[];
+  plan_tier: string;
+  retention_days: number;
+  bucket_seconds: number;
+  total_checks: number;
+  passed_checks: number;
+  degraded_checks: number;
+  failed_checks: number;
+  uptime_pct: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  avg_ms: number | null;
+  max_ms: number | null;
+  first_sample_at: string | null;
+  last_sample_at: string | null;
+  series: APICheckMetricPoint[];
+}
+
 export interface APICheckStats {
   total: number;
   pass_count: number;

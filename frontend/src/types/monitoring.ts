@@ -134,10 +134,13 @@ export interface DailyAvailabilityItem {
   avg_latency: number | null;
 }
 
+export type TimeseriesPeriod = "24h" | "7d" | "30d" | "90d";
+
 export interface DowntimeIncident {
   id: string;
   started_at: string;
-  resolved_at: string;
+  resolved_at: string | null;
+  ongoing?: boolean;
   duration_seconds: number;
   duration_formatted: string;
   error_message: string;
@@ -161,7 +164,10 @@ export interface TimeseriesSummary {
 }
 
 export interface TimeseriesData {
-  period: "24h" | "7d" | "30d";
+  period: TimeseriesPeriod;
+  allowed_periods?: TimeseriesPeriod[];
+  retention_days?: number;
+  plan_tier?: string;
   target_id: string;
   summary: TimeseriesSummary;
   timeseries: TimeseriesPoint[];

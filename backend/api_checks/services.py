@@ -5,6 +5,7 @@ from common.beta_quota import beta_creation
 from django.utils import timezone
 
 from common import safe_http
+from common.crypto import decrypt_secrets_dict, decrypt_string, encrypt_secrets_dict
 
 from .models import APICheckResult, APICheckTarget
 
@@ -38,7 +39,7 @@ def mask_request_headers(headers: dict) -> dict:
     for k, v in headers.items():
         if is_sensitive_header(k):
             if str(k).lower() == "authorization":
-                raw = str(v or "").strip()
+                raw = decrypt_string(str(v or "")).strip()
                 low = raw.lower()
                 if low.startswith("bearer "):
                     masked[k] = f"Bearer {REDACTED_HEADER_VALUE}"
@@ -113,8 +114,26 @@ class APICheckService:
 
     @staticmethod
     def list_targets(organization_id):
-        """Return all API check targets for an organization."""
-        return APICheckTarget.objects.filter(organization_id=organization_id).order_by("-created_at")
+        """Return all API check targets with 24h availability count annotations."""
+        from datetime import timedelta
+        from django.db.models import Count, Q
+
+        since_24h = timezone.now() - timedelta(hours=24)
+        return (
+            APICheckTarget.objects.filter(organization_id=organization_id)
+            .annotate(
+                checks_24h_total=Count("results", filter=Q(results__checked_at__gte=since_24h)),
+                checks_24h_ok=Count(
+                    "results",
+                    filter=Q(results__checked_at__gte=since_24h, results__status__in=["pass", "slow"]),
+                ),
+                checks_24h_fail=Count(
+                    "results",
+                    filter=Q(results__checked_at__gte=since_24h, results__status__in=["fail", "error"]),
+                ),
+            )
+            .order_by("-created_at")
+        )
 
     @staticmethod
     def get_target(target_id, organization_id):
@@ -149,7 +168,7 @@ class APICheckService:
             expected_response_time_ms=expected_response_time_ms,
             expected_headers=expected_headers or {},
             expected_schema=expected_schema or {},
-            request_headers=request_headers or {},
+            request_headers=encrypt_secrets_dict(request_headers or {}),
             request_body=request_body or {},
             check_interval=check_interval or 60,
             alert_after_failures=max(1, min(10, int(alert_after_failures or 2))),
@@ -190,7 +209,7 @@ class APICheckService:
                 if field == "method":
                     value = str(value).upper()
                 elif field == "request_headers":
-                    value = merge_redacted_headers(value, target.request_headers or {})
+                    value = encrypt_secrets_dict(merge_redacted_headers(value, target.request_headers or {}))
                 setattr(target, field, value)
         target.save()
         if not target.enabled:
@@ -213,7 +232,7 @@ class APICheckService:
         """Execute a live HTTP request to test an API endpoint in real time without saving."""
         clean_url = url.strip()
         method = method.strip().upper()
-        req_headers = dict(headers or {})
+        req_headers = decrypt_secrets_dict(dict(headers or {}))
 
         try:
             start = timezone.now()
@@ -314,15 +333,144 @@ class APICheckService:
     def list_results(target_id, organization_id, limit=50, range_key=None):
         """Return recent check results for a target, optionally filtered by time range."""
         from datetime import timedelta
+        from common.retention_policy import allowed_metric_ranges
 
-        target = APICheckTarget.objects.get(id=target_id, organization_id=organization_id)
+        target = APICheckTarget.objects.select_related("organization").get(id=target_id, organization_id=organization_id)
         qs = target.results.all()
-        range_hours = {"1h": 1, "6h": 6, "24h": 24, "7d": 168}.get(str(range_key or "").lower())
-        if range_hours:
-            since = timezone.now() - timedelta(hours=range_hours)
+        range_hours_map = {"1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720, "90d": 2160}
+        _, retention_days = allowed_metric_ranges(target.organization)
+        range_hours = range_hours_map.get(str(range_key or "").lower())
+        max_hours = retention_days * 24
+        effective_hours = min(range_hours, max_hours) if range_hours else None
+        if effective_hours:
+            since = timezone.now() - timedelta(hours=effective_hours)
             qs = qs.filter(checked_at__gte=since)
         bounded_limit = max(1, min(int(limit or 50), 500))
         return qs[:bounded_limit]
+
+    @staticmethod
+    def get_metrics(target_id, organization_id, range_key="24h"):
+        """Return exact non-truncated aggregated KPIs and bucketed timeseries scoped by plan retention."""
+        import datetime as dt_mod
+        import math
+        from datetime import timedelta
+        from common.retention_policy import PlanRetentionExceeded, allowed_metric_ranges
+
+        range_specs = {
+            "1h": (1, 180),
+            "6h": (6, 600),
+            "24h": (24, 1800),
+            "7d": (168, 14400),
+            "30d": (720, 43200),
+            "90d": (2160, 86400),
+        }
+        key = str(range_key or "24h").strip().lower()
+        if key not in range_specs:
+            raise ValueError("Rango inválido. Valores permitidos: 1h, 6h, 24h, 7d, 30d, 90d.")
+
+        target = APICheckTarget.objects.select_related("organization").get(id=target_id, organization_id=organization_id)
+        allowed_ranges, retention_days = allowed_metric_ranges(
+            target.organization,
+            supported_ranges=tuple(range_specs.keys()),
+        )
+        if key not in allowed_ranges:
+            raise PlanRetentionExceeded(key, retention_days, allowed_ranges, target.organization.plan_tier)
+
+        hours, bucket_seconds = range_specs[key]
+        now = timezone.now()
+        since = now - timedelta(hours=hours)
+
+        def _pct(ordered_vals: list[float], p: float) -> float | None:
+            if not ordered_vals:
+                return None
+            idx = max(0, min(len(ordered_vals) - 1, math.ceil(p * len(ordered_vals)) - 1))
+            return round(ordered_vals[idx], 1)
+
+        start_epoch = int(since.timestamp() // bucket_seconds * bucket_seconds)
+        end_epoch = int(now.timestamp())
+        buckets = {
+            ep: {"ok": 0, "degraded": 0, "fail": 0, "lats": []}
+            for ep in range(start_epoch, end_epoch + 1, bucket_seconds)
+        }
+
+        total_checks = 0
+        passed_checks = 0
+        degraded_checks = 0
+        failed_checks = 0
+        uptime_ok_checks = 0
+        all_lats: list[float] = []
+        first_sample_at = None
+        last_sample_at = None
+
+        rows = (
+            APICheckResult.objects.filter(target_id=target.id, checked_at__gte=since, checked_at__lte=now)
+            .values_list("checked_at", "status", "response_time_ms")
+            .order_by("checked_at")
+            .iterator(chunk_size=1000)
+        )
+        for checked_at, st, lat in rows:
+            if first_sample_at is None:
+                first_sample_at = checked_at
+            last_sample_at = checked_at
+            total_checks += 1
+            st_low = (st or "").lower()
+            if st_low == "pass":
+                passed_checks += 1
+                uptime_ok_checks += 1
+                bucket_field = "ok"
+            elif st_low in ("slow", "rate_limited"):
+                degraded_checks += 1
+                if st_low == "slow":
+                    uptime_ok_checks += 1
+                bucket_field = "degraded"
+            else:
+                failed_checks += 1
+                bucket_field = "fail"
+
+            ep = int(checked_at.timestamp() // bucket_seconds * bucket_seconds)
+            if ep not in buckets:
+                ep = max((k for k in buckets if k <= ep), default=start_epoch)
+            buckets[ep][bucket_field] += 1
+            if lat is not None:
+                val = float(lat)
+                all_lats.append(val)
+                buckets[ep]["lats"].append(val)
+
+        ordered_all = sorted(all_lats)
+        # Match APICheckTargetSerializer availability definition (status in pass/slow)
+        return {
+            "target_id": str(target.id),
+            "range": key,
+            "allowed_ranges": allowed_ranges,
+            "plan_tier": target.organization.plan_tier,
+            "retention_days": retention_days,
+            "bucket_seconds": bucket_seconds,
+            "total_checks": total_checks,
+            "passed_checks": passed_checks,
+            "degraded_checks": degraded_checks,
+            "failed_checks": failed_checks,
+            "uptime_pct": round((uptime_ok_checks / total_checks) * 100, 2) if total_checks > 0 else None,
+            "p50_ms": _pct(ordered_all, 0.50),
+            "p95_ms": _pct(ordered_all, 0.95),
+            "avg_ms": round(sum(ordered_all) / len(ordered_all), 1) if ordered_all else None,
+            "max_ms": round(ordered_all[-1], 1) if ordered_all else None,
+            "first_sample_at": first_sample_at.isoformat() if first_sample_at else None,
+            "last_sample_at": last_sample_at.isoformat() if last_sample_at else None,
+            "series": [
+                {
+                    "ts": dt_mod.datetime.fromtimestamp(ep, tz=dt_mod.timezone.utc).isoformat(),
+                    "ok": b["ok"],
+                    "degraded": b["degraded"],
+                    "fail": b["fail"],
+                    "n": b["ok"] + b["degraded"] + b["fail"],
+                    "p50": _pct(sorted_b, 0.50),
+                    "p95": _pct(sorted_b, 0.95),
+                    "max": round(sorted_b[-1], 1) if sorted_b else None,
+                }
+                for ep, b in sorted(buckets.items())
+                for sorted_b in [sorted(b["lats"])]
+            ],
+        }
 
     @staticmethod
     @transaction.atomic

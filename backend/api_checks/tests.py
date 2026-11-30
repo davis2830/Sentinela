@@ -126,9 +126,16 @@ class APICheckSecretRedactionTests(TestCase):
                     "Accept": "application/json",
                 },
             )
+        from common.crypto import decrypt_secrets_dict
+
         self.assertEqual(updated.name, "Payments API v2")
-        self.assertEqual(updated.request_headers["Authorization"], "Bearer super-secret-jwt-12345")
-        self.assertEqual(updated.request_headers["X-API-Key"], "secret-key-999")
+        self.assertTrue(updated.request_headers["Authorization"].startswith("enc:"))
+        self.assertNotIn("super-secret-jwt-12345", updated.request_headers["Authorization"])
+        self.assertTrue(updated.request_headers["X-API-Key"].startswith("enc:"))
+        self.assertNotIn("secret-key-999", updated.request_headers["X-API-Key"])
+        decrypted = decrypt_secrets_dict(updated.request_headers)
+        self.assertEqual(decrypted["Authorization"], "Bearer super-secret-jwt-12345")
+        self.assertEqual(decrypted["X-API-Key"], "secret-key-999")
         self.assertEqual(updated.request_headers["X-Tenant-Id"], "tenant-mx")
         self.assertEqual(updated.request_headers["Accept"], "application/json")
 

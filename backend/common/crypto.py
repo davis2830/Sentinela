@@ -18,12 +18,15 @@ _SENSITIVE_KEY_SUBSTRINGS = (
     "token",
     "secret",
     "password",
+    "passwd",
     "api_key",
+    "api-key",
     "apikey",
     "bearer",
     "key",
     "credential",
     "private",
+    "cookie",
 )
 
 

@@ -35,7 +35,12 @@ import {
 import { useCapability } from "../../hooks/useCapability";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
 import { api } from "../../services/api";
-import type { APICheckResult, APICheckTarget } from "../../types/api_checks";
+import type {
+  APICheckMetricRange,
+  APICheckMetrics,
+  APICheckResult,
+  APICheckTarget,
+} from "../../types/api_checks";
 import AdminButton from "../common/AdminButton";
 import RelativeTime, {
   formatExactTime,
@@ -68,13 +73,15 @@ export interface APICheckDetailDrawerProps {
   onDelete: (target: APICheckTarget) => void;
 }
 
-type RangeKey = "1h" | "6h" | "24h" | "7d";
+type RangeKey = APICheckMetricRange;
 
-const RANGE_OPTIONS: { key: RangeKey; label: string }[] = [
-  { key: "1h", label: "1 h" },
-  { key: "6h", label: "6 h" },
-  { key: "24h", label: "24 h" },
-  { key: "7d", label: "7 d" },
+const RANGE_OPTIONS: { key: RangeKey; label: string; minDays: number }[] = [
+  { key: "1h", label: "1 h", minDays: 1 / 24 },
+  { key: "6h", label: "6 h", minDays: 6 / 24 },
+  { key: "24h", label: "24 h", minDays: 1 },
+  { key: "7d", label: "7 d", minDays: 7 },
+  { key: "30d", label: "30 d", minDays: 30 },
+  { key: "90d", label: "90 d", minDays: 90 },
 ];
 
 function formatCooldownMMSS(seconds: number): string {
@@ -93,17 +100,16 @@ function calcP95(values: number[]): number | null {
 
 function getDayKey(iso: string): string {
   const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
 function formatDayLabel(dayKey: string): string {
   const now = new Date();
   const todayKey = getDayKey(now.toISOString());
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
+  const yesterday = new Date(now.getTime() - 86_400_000);
   const yesterdayKey = getDayKey(yesterday.toISOString());
-  if (dayKey === todayKey) return "Hoy";
-  if (dayKey === yesterdayKey) return "Ayer";
+  if (dayKey === todayKey) return "Hoy (UTC)";
+  if (dayKey === yesterdayKey) return "Ayer (UTC)";
   const [y, m, d] = dayKey.split("-");
   return `${d}/${m}/${y}`;
 }
@@ -214,9 +220,13 @@ interface LatencyChartPoint {
   id: string;
   time: string;
   fullTime: string;
-  latency: number;
-  status: string;
-  httpStatus: number | null;
+  p95: number | null;
+  p50: number | null;
+  max: number | null;
+  ok: number;
+  degraded: number;
+  fail: number;
+  n: number;
 }
 
 function formatSpanEs(ms: number): string {
@@ -229,139 +239,132 @@ function formatSpanEs(ms: number): string {
   return remH > 0 ? `${days} d ${remH} h` : `${days} d`;
 }
 
+function formatUtcTick(iso: string, range: RangeKey): string {
+  const dt = new Date(iso);
+  if (range === "1h" || range === "6h" || range === "24h") {
+    return dt.toLocaleTimeString("es-ES", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "UTC",
+    });
+  }
+  return dt.toLocaleDateString("es-ES", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+function formatUtcFull(iso: string): string {
+  const dt = new Date(iso);
+  return `${dt.toLocaleString("es-ES", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  })} UTC`;
+}
+
 function LatencyThresholdChart({
-  results,
+  metrics,
   limitMs,
   range,
   onRangeChange,
+  allowedRanges,
   retentionDays,
 }: {
-  results: APICheckResult[];
+  metrics: APICheckMetrics | undefined;
   limitMs: number;
   range: RangeKey;
   onRangeChange: (next: RangeKey) => void;
+  allowedRanges?: RangeKey[];
   retentionDays?: number;
 }) {
-  const { data, coverageNote } = useMemo(() => {
-    const measured = [...results]
-      .reverse()
-      .filter(
-        (r) => r.response_time_ms !== null && r.response_time_ms !== undefined,
-      );
-    if (measured.length === 0) {
-      return { data: [] as LatencyChartPoint[], coverageNote: null as string | null };
+  const { data, coverageNote, hasAnySample } = useMemo(() => {
+    const series = metrics?.series || [];
+    if (series.length === 0) {
+      return {
+        data: [] as LatencyChartPoint[],
+        coverageNote: null as string | null,
+        hasAnySample: false,
+      };
     }
-
-    const firstMs = Date.parse(measured[0].checked_at);
-    const lastMs = Date.parse(measured[measured.length - 1].checked_at);
-    const spanMs = Math.max(0, lastMs - firstMs);
-    const spanHours = spanMs / 3_600_000;
-    const sameDay =
-      getDayKey(measured[0].checked_at) ===
-      getDayKey(measured[measured.length - 1].checked_at);
 
     const requestedHours: Record<RangeKey, number> = {
       "1h": 1,
       "6h": 6,
       "24h": 24,
       "7d": 168,
+      "30d": 720,
+      "90d": 2160,
     };
 
-    // Be explicit whenever real data spans significantly less than the selected window
     let note: string | null = null;
-    if (spanHours < requestedHours[range] * 0.75) {
-      const firstDate = new Date(measured[0].checked_at);
-      const startLabel = sameDay
-        ? `hoy ${firstDate.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`
-        : firstDate.toLocaleString("es-ES", {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          });
-      note =
-        measured.length === 1
-          ? `Solo 1 medición registrada (${startLabel})`
-          : `Datos reales desde ${startLabel} (${formatSpanEs(spanMs)} disponibles)`;
+    if (metrics?.first_sample_at && metrics?.last_sample_at) {
+      const firstMs = Date.parse(metrics.first_sample_at);
+      const lastMs = Date.parse(metrics.last_sample_at);
+      const spanMs = Math.max(0, lastMs - firstMs);
+      const spanHours = spanMs / 3_600_000;
+      if (spanHours < requestedHours[range] * 0.75) {
+        const startLabel = formatUtcFull(metrics.first_sample_at);
+        note =
+          metrics.total_checks === 1
+            ? `Solo 1 medición registrada (${startLabel})`
+            : `Datos reales desde ${startLabel} (${formatSpanEs(spanMs)} disponibles · ${metrics.total_checks} checks)`;
+      }
     }
 
-    const step = measured.length > 80 ? Math.ceil(measured.length / 80) : 1;
-    const sampled = measured.filter(
-      (_, i) => i % step === 0 || i === measured.length - 1,
-    );
+    const points: LatencyChartPoint[] = series.map((pt) => ({
+      id: pt.ts,
+      time: formatUtcTick(pt.ts, range),
+      fullTime: formatUtcFull(pt.ts),
+      p95: pt.p95 !== null ? Math.round(pt.p95) : null,
+      p50: pt.p50 !== null ? Math.round(pt.p50) : null,
+      max: pt.max !== null ? Math.round(pt.max) : null,
+      ok: pt.ok,
+      degraded: pt.degraded,
+      fail: pt.fail,
+      n: pt.n,
+    }));
 
-    const points: LatencyChartPoint[] = sampled.map((r) => {
-      const dt = new Date(r.checked_at);
-      const tickLabel = sameDay
-        ? dt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
-        : spanHours < 48
-          ? `${dt.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })} ${dt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`
-          : dt.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
-
-      return {
-        id: r.id,
-        time: tickLabel,
-        fullTime: dt.toLocaleString("es-ES", {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-        latency: Math.round(r.response_time_ms || 0),
-        status: r.status,
-        httpStatus: r.http_status,
-      };
-    });
-
-    return { data: points, coverageNote: note };
-  }, [results, range]);
+    const hasSample = points.some((p) => p.p95 !== null || p.p50 !== null);
+    return { data: points, coverageNote: note, hasAnySample: hasSample };
+  }, [metrics, range]);
 
   const maxY = useMemo(() => {
-    const peak = Math.max(limitMs * 1.15, ...data.map((d) => d.latency), 100);
+    const vals = data.flatMap((d) => [d.p95 ?? 0, d.p50 ?? 0]);
+    const peak = Math.max(limitMs * 1.15, ...vals, 100);
     return Math.ceil(peak / 50) * 50;
   }, [data, limitMs]);
 
   const seriesTone = useMemo(() => {
-    if (data.length === 0) {
+    const measured = data.filter((pt) => pt.n > 0);
+    if (measured.length === 0) {
       return { id: "emerald", color: "#34d399" };
     }
-    let failCount = 0;
-    let warnCount = 0;
-    for (const pt of data) {
-      if (pt.status === "fail" || pt.status === "error") {
-        failCount += 1;
-      } else if (
-        pt.status === "slow" ||
-        pt.status === "rate_limited" ||
-        pt.latency > limitMs
-      ) {
-        warnCount += 1;
-      }
-    }
-    const latest = data[data.length - 1];
-    const latestFail = latest.status === "fail" || latest.status === "error";
-    const latestWarn =
-      latest.status === "slow" ||
-      latest.status === "rate_limited" ||
-      latest.latency > limitMs;
-
-    if (latestFail || failCount >= data.length / 2) {
+    const totalFails = measured.reduce((acc, pt) => acc + pt.fail, 0);
+    const totalDegraded = measured.reduce((acc, pt) => acc + pt.degraded, 0);
+    const latest = measured[measured.length - 1];
+    if (latest.fail > 0 || totalFails >= (metrics?.total_checks || 1) / 2) {
       return { id: "rose", color: "#fb7185" };
     }
-    if (latestWarn || failCount > 0 || warnCount >= data.length / 2) {
+    if (
+      latest.degraded > 0 ||
+      (latest.p95 ?? 0) > limitMs ||
+      totalFails > 0 ||
+      totalDegraded > 0
+    ) {
       return { id: "amber", color: "#fbbf24" };
     }
     return { id: "emerald", color: "#34d399" };
-  }, [data, limitMs]);
+  }, [data, limitMs, metrics?.total_checks]);
 
   const getPointColor = (pt: LatencyChartPoint): string => {
-    if (pt.status === "fail" || pt.status === "error") return "#fb7185";
-    if (
-      pt.status === "slow" ||
-      pt.status === "rate_limited" ||
-      pt.latency > limitMs
-    ) {
+    if (pt.fail > 0) return "#fb7185";
+    if (pt.degraded > 0 || (pt.p95 ?? 0) > limitMs) {
       return "#fbbf24";
     }
     return "#34d399";
@@ -373,13 +376,13 @@ function LatencyThresholdChart({
     <div className="rounded-xl border border-border-base/70 bg-bg-dark/70 p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-medium text-text-main">Latencia</span>
+          <span className="font-medium text-text-main">Latencia p95 / p50</span>
           <span className="font-mono text-amber-300/80 truncate">
             Lento si supera {limitMs} ms
           </span>
         </div>
 
-        {/* Range selector: 1 h · 6 h · 24 h · 7 d (respects plan retention) */}
+        {/* Range selector: 1 h · 6 h · 24 h · 7 d · 30 d · 90 d (respects plan retention) */}
         <div
           role="group"
           aria-label="Rango de tiempo"
@@ -387,17 +390,16 @@ function LatencyThresholdChart({
         >
           {RANGE_OPTIONS.map((opt) => {
             const active = opt.key === range;
-            const exceedsPlan =
-              opt.key === "7d" &&
-              typeof retentionDays === "number" &&
-              retentionDays < 7;
+            const exceedsPlan = Array.isArray(allowedRanges)
+              ? !allowedRanges.includes(opt.key)
+              : typeof retentionDays === "number" && retentionDays < opt.minDays;
             return (
               <button
                 key={opt.key}
                 type="button"
                 disabled={exceedsPlan}
                 title={
-                  exceedsPlan
+                  exceedsPlan && typeof retentionDays === "number"
                     ? `Tu plan conserva historial por ${retentionDays} días`
                     : undefined
                 }
@@ -423,7 +425,7 @@ function LatencyThresholdChart({
         </div>
       )}
 
-      {data.length > 0 ? (
+      {hasAnySample ? (
         <div className="h-28 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
@@ -471,20 +473,22 @@ function LatencyThresholdChart({
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as LatencyChartPoint;
+                  if (pt.n === 0) return null;
                   const ptToneClass =
-                    pt.status === "fail" || pt.status === "error"
+                    pt.fail > 0
                       ? "text-rose-300"
-                      : pt.status === "slow" ||
-                          pt.status === "rate_limited" ||
-                          pt.latency > limitMs
+                      : pt.degraded > 0 || (pt.p95 ?? 0) > limitMs
                         ? "text-amber-300"
                         : "text-emerald-300";
                   return (
                     <div className="rounded-lg border border-border-accent/80 bg-bg-dark/95 px-2.5 py-1.5 text-[11px] font-mono shadow-xl space-y-0.5">
                       <div className="text-text-dim">{pt.fullTime}</div>
                       <div className={`font-semibold ${ptToneClass}`}>
-                        {pt.latency} ms · {formatResultStatusEs(pt.status)}
-                        {pt.httpStatus != null ? ` (HTTP ${pt.httpStatus})` : ""}
+                        {pt.p95 !== null ? `p95 ${pt.p95} ms` : "Sin latencia"}
+                        {pt.p50 !== null ? ` · p50 ${pt.p50} ms` : ""}
+                      </div>
+                      <div className="text-[10px] text-text-dim">
+                        {pt.ok} ok · {pt.degraded} lento · {pt.fail} fallo · n = {pt.n}
                       </div>
                     </div>
                   );
@@ -492,12 +496,17 @@ function LatencyThresholdChart({
               />
               <Area
                 type="monotone"
-                dataKey="latency"
+                dataKey="p95"
                 stroke={seriesTone.color}
                 strokeWidth={1.8}
                 fill={`url(#${gradientId})`}
+                connectNulls={false}
+                isAnimationActive={false}
                 dot={(dotProps) => {
                   const pt = dotProps.payload as LatencyChartPoint;
+                  if (pt.p95 === null || dotProps.cx == null || dotProps.cy == null) {
+                    return <g key={pt.id} />;
+                  }
                   return (
                     <circle
                       key={pt.id}
@@ -510,6 +519,7 @@ function LatencyThresholdChart({
                 }}
                 activeDot={(dotProps) => {
                   const pt = dotProps.payload as LatencyChartPoint;
+                  if (pt.p95 === null) return <g />;
                   return (
                     <circle
                       cx={dotProps.cx}
@@ -521,6 +531,17 @@ function LatencyThresholdChart({
                     />
                   );
                 }}
+              />
+              <Area
+                type="monotone"
+                dataKey="p50"
+                stroke="#38bdf8"
+                strokeWidth={1.2}
+                strokeDasharray="3 3"
+                fill="none"
+                connectNulls={false}
+                dot={false}
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -596,12 +617,26 @@ export default function APICheckDetailDrawer({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [menuOpen]);
 
+  const { data: metricsData } = useQuery({
+    queryKey: ["api-check-metrics", target?.id, range],
+    queryFn: async () => {
+      if (!target) return undefined;
+      const response = await api.get(
+        `api-checks/${target.id}/metrics/?range=${range}`,
+      );
+      return response.data?.data as APICheckMetrics;
+    },
+    enabled: Boolean(target),
+    refetchInterval: autoRefresh.refetchInterval,
+    retry: false,
+  });
+
   const { data: results, isLoading: isLoadingResults } = useQuery({
     queryKey: ["api-check-results", target?.id, range],
     queryFn: async () => {
       if (!target) return [];
       const response = await api.get(
-        `api-checks/${target.id}/results/?range=${range}&limit=250`,
+        `api-checks/${target.id}/results/?range=${range}&limit=100`,
       );
       return (response.data?.data || []) as APICheckResult[];
     },
@@ -610,36 +645,37 @@ export default function APICheckDetailDrawer({
   });
 
   const safeResults = useMemo(() => results || [], [results]);
+  const effectiveRetentionDays =
+    metricsData?.retention_days ??
+    autoRefresh.subscription?.limits?.metrics_retention_days;
+  const effectiveAllowedRanges = metricsData?.allowed_ranges;
+
+  useEffect(() => {
+    if (effectiveAllowedRanges && !effectiveAllowedRanges.includes(range)) {
+      setRange("24h");
+    }
+  }, [effectiveAllowedRanges, range]);
+
   const windowLabel =
     RANGE_OPTIONS.find((r) => r.key === range)?.label || "24 h";
 
-  // Unified KPIs matching the selected time range
+  // Server-side non-truncated KPIs scoped strictly to the selected time range
   const windowMetrics = useMemo(() => {
-    const total = safeResults.length;
-    if (total === 0) {
+    if (metricsData) {
       return {
-        total: 0,
-        uptimePct: null as number | null,
-        p95Ms: null as number | null,
-        failures: 0,
+        total: metricsData.total_checks,
+        uptimePct: metricsData.uptime_pct,
+        p95Ms: metricsData.p95_ms !== null ? Math.round(metricsData.p95_ms) : null,
+        failures: metricsData.failed_checks,
       };
     }
-    const okCount = safeResults.filter(
-      (r) => r.status === "pass" || r.status === "slow",
-    ).length;
-    const failures = safeResults.filter(
-      (r) => r.status === "fail" || r.status === "error",
-    ).length;
-    const latencies = safeResults
-      .map((r) => r.response_time_ms)
-      .filter((v): v is number => v !== null && v !== undefined);
     return {
-      total,
-      uptimePct: Math.round((okCount / total) * 1000) / 10,
-      p95Ms: calcP95(latencies),
-      failures,
+      total: 0,
+      uptimePct: null as number | null,
+      p95Ms: null as number | null,
+      failures: 0,
     };
-  }, [safeResults]);
+  }, [metricsData]);
 
   const filteredResults = useMemo(() => {
     if (resultFilter === "failures") {
@@ -1349,11 +1385,12 @@ export default function APICheckDetailDrawer({
 
           {/* Interactive Latency Chart with Range Selector & Limit Line */}
           <LatencyThresholdChart
-            results={safeResults}
+            metrics={metricsData}
             limitMs={target.expected_response_time_ms}
             range={range}
             onRangeChange={setRange}
-            retentionDays={autoRefresh.subscription?.limits?.metrics_retention_days}
+            allowedRanges={effectiveAllowedRanges}
+            retentionDays={effectiveRetentionDays}
           />
 
           {/* Smart Condensed Verifications Table */}

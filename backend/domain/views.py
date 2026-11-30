@@ -155,8 +155,16 @@ class DomainExpiringSoonView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        days = int(request.query_params.get("days", 30))
+        days = parse_bounded_int(
+            request.query_params.get("days"),
+            default=30,
+            min_value=1,
+            max_value=3650,
+            param_name="days",
+        )
         domains = DomainService.get_expiring_soon(org_id, days=days)
         serializer = DomainInfoSerializer(domains, many=True, context={"request": request})
         return success_response(serializer.data)
@@ -285,8 +293,16 @@ class DomainChangeHistoryView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, domain_id):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        limit = int(request.query_params.get("limit", 50))
+        limit = parse_bounded_int(
+            request.query_params.get("limit"),
+            default=50,
+            min_value=1,
+            max_value=500,
+            param_name="limit",
+        )
         try:
             history = DomainService.get_change_history(domain_id, org_id, limit=limit)
             serializer = DomainChangeHistorySerializer(history, many=True)

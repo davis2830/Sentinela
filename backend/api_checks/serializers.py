@@ -73,18 +73,54 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
         if cached is not None:
             return cached
         if hasattr(instance, "prefetched_recent_results"):
-            rows = list(instance.prefetched_recent_results)
+            rows = list(instance.prefetched_recent_results)[:50]
         else:
-            since_24h = timezone.now() - timedelta(hours=24)
-            rows = list(instance.results.filter(checked_at__gte=since_24h).order_by("-checked_at")[:200])
-            if not rows:
-                rows = list(instance.results.order_by("-checked_at")[:12])
+            rows = list(
+                instance.results.only(
+                    "id",
+                    "target_id",
+                    "status",
+                    "http_status",
+                    "response_time_ms",
+                    "schema_valid",
+                    "schema_failures",
+                    "headers_valid",
+                    "error_message",
+                    "checked_at",
+                ).order_by("-checked_at")[:50]
+            )
         instance._cached_api_results_desc = rows
         return rows
 
-    def _get_results_24h(self, instance: APICheckTarget) -> list[APICheckResult]:
-        cutoff = timezone.now() - timedelta(hours=24)
-        return [r for r in self._get_results_desc(instance) if r.checked_at and r.checked_at >= cutoff]
+    def _get_24h_counts(self, instance: APICheckTarget) -> tuple[int, int, int]:
+        if (
+            hasattr(instance, "checks_24h_total")
+            and hasattr(instance, "checks_24h_ok")
+            and hasattr(instance, "checks_24h_fail")
+        ):
+            return (
+                int(instance.checks_24h_total or 0),
+                int(instance.checks_24h_ok or 0),
+                int(instance.checks_24h_fail or 0),
+            )
+        ctx_counts = self.context.get("api_counts_24h")
+        if isinstance(ctx_counts, dict) and instance.pk in ctx_counts:
+            row = ctx_counts[instance.pk]
+            return int(row["total"] or 0), int(row["ok"] or 0), int(row["fail"] or 0)
+        cached = getattr(instance, "_cached_api_24h_counts", None)
+        if cached is not None:
+            return cached
+        from django.db.models import Count, Q
+
+        since_24h = timezone.now() - timedelta(hours=24)
+        agg = instance.results.filter(checked_at__gte=since_24h).aggregate(
+            total=Count("id"),
+            ok=Count("id", filter=Q(status__in=["pass", "slow"])),
+            fail=Count("id", filter=Q(status__in=["fail", "error"])),
+        )
+        res = (int(agg["total"] or 0), int(agg["ok"] or 0), int(agg["fail"] or 0))
+        instance._cached_api_24h_counts = res
+        return res
 
     def get_failure_reason(self, instance: APICheckTarget):
         rows = self._get_results_desc(instance)
@@ -140,23 +176,32 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
         ]
 
     def get_checks_24h(self, instance: APICheckTarget) -> int:
-        return len(self._get_results_24h(instance))
+        total, _, _ = self._get_24h_counts(instance)
+        return total
 
     def get_failures_24h(self, instance: APICheckTarget) -> int:
-        return sum(1 for r in self._get_results_24h(instance) if r.status in ("fail", "error"))
+        _, _, fail = self._get_24h_counts(instance)
+        return fail
 
     def get_uptime_24h(self, instance: APICheckTarget):
-        rows = self._get_results_24h(instance)
-        if not rows:
+        total, ok, _ = self._get_24h_counts(instance)
+        if total <= 0:
             return None
-        ok = sum(1 for r in rows if r.status in ("pass", "slow"))
-        return round((ok / len(rows)) * 100, 1)
+        return round((ok / total) * 100, 1)
 
     def get_p95_latency_24h(self, instance: APICheckTarget):
+        ctx_lats = self.context.get("api_latencies_24h")
+        if isinstance(ctx_lats, dict) and instance.pk in ctx_lats:
+            return _percentile_95(ctx_lats[instance.pk])
+        if isinstance(ctx_lats, dict):
+            return None
+        since_24h = timezone.now() - timedelta(hours=24)
         latencies = [
-            float(r.response_time_ms)
-            for r in self._get_results_24h(instance)
-            if r.response_time_ms is not None
+            float(v)
+            for v in instance.results.filter(
+                checked_at__gte=since_24h,
+                response_time_ms__isnull=False,
+            ).values_list("response_time_ms", flat=True)
         ]
         return _percentile_95(latencies)
 

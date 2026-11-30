@@ -54,40 +54,42 @@ def availability(resource, user, lease=None, now=None, capabilities=None):
 
 class AvailabilityListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
+        now = timezone.now()
         if isinstance(data, QuerySet):
-            data = data.select_related("organization")
-            if data.model._meta.label_lower == "monitoring.monitoringtarget":
-                data = data.select_related("owner_team", "agent_probe", "coverage", "coverage__ssl")
-                if "coverage__dns" not in data._prefetch_related_lookups:
-                    data = data.prefetch_related("coverage__dns")
-                if "checks_24h_total" not in data.query.annotations:
-                    since_24h = timezone.now() - timedelta(hours=24)
-                    data = data.annotate(
-                        checks_24h_total=Count("checks", filter=Q(checks__checked_at__gte=since_24h)),
-                        checks_24h_up=Count(
-                            "checks",
-                            filter=Q(checks__checked_at__gte=since_24h, checks__status__in=["up", "slow"]),
-                        ),
-                    )
-                if not any(
-                    getattr(lookup, "to_attr", None) == "prefetched_recent_checks"
-                    for lookup in data._prefetch_related_lookups
-                ):
-                    checks = apps.get_model("monitoring", "MonitoringCheck").objects.order_by("-checked_at")[:20]
-                    data = data.prefetch_related(
-                        Prefetch("checks", queryset=checks, to_attr="prefetched_recent_checks")
-                    )
-            elif data.model._meta.label_lower == "api_checks.apichecktarget":
-                if not any(
-                    getattr(lookup, "to_attr", None) == "prefetched_recent_results"
-                    for lookup in data._prefetch_related_lookups
-                ):
-                    result_model = apps.get_model("api_checks", "APICheckResult")
-                    recent_qs = result_model.objects.order_by("-checked_at")
-                    data = data.prefetch_related(
-                        Prefetch("results", queryset=recent_qs, to_attr="prefetched_recent_results")
-                    )
+            is_sliced = bool(getattr(getattr(data, "query", None), "is_sliced", False))
+            if not is_sliced:
+                data = data.select_related("organization")
+                label = data.model._meta.label_lower
+                if label == "monitoring.monitoringtarget":
+                    data = data.select_related("owner_team", "agent_probe", "coverage", "coverage__ssl")
+                    if "coverage__dns" not in data._prefetch_related_lookups:
+                        data = data.prefetch_related("coverage__dns")
+                    if "checks_24h_total" not in data.query.annotations:
+                        since_24h = now - timedelta(hours=24)
+                        data = data.annotate(
+                            checks_24h_total=Count("checks", filter=Q(checks__checked_at__gte=since_24h)),
+                            checks_24h_up=Count(
+                                "checks",
+                                filter=Q(checks__checked_at__gte=since_24h, checks__status__in=["up", "slow"]),
+                            ),
+                        )
+                elif label == "api_checks.apichecktarget":
+                    if "checks_24h_total" not in data.query.annotations:
+                        since_24h = now - timedelta(hours=24)
+                        data = data.annotate(
+                            checks_24h_total=Count("results", filter=Q(results__checked_at__gte=since_24h)),
+                            checks_24h_ok=Count(
+                                "results",
+                                filter=Q(results__checked_at__gte=since_24h, results__status__in=["pass", "slow"]),
+                            ),
+                            checks_24h_fail=Count(
+                                "results",
+                                filter=Q(results__checked_at__gte=since_24h, results__status__in=["fail", "error"]),
+                            ),
+                        )
         resources = list(data)
+        if resources:
+            self._attach_bounded_histories(resources, now)
         private = [row for row in resources if getattr(row, "runner_type", None) == "agent"]
         self.context["agent_executions"] = (
             {
@@ -119,11 +121,11 @@ class AvailabilityListSerializer(serializers.ListSerializer):
         self.context["scan_leases"] = {
             lease.resource_key: lease
             for lease in ScanLease.objects.filter(
-                resource_key__in=[resource_key(resource) for resource in resources],
+                resource_key__in=keys,
                 organization_id__in={resource.organization_id for resource in resources},
             )
         }
-        self.context["scan_snapshot_at"] = timezone.now()
+        self.context["scan_snapshot_at"] = now
         # Single source of truth: pre-compute unified dashboard classifier states once per org (O(1), zero N+1)
         org_ids = {getattr(resource, "organization_id", None) for resource in resources}
         org_ids.discard(None)
@@ -142,6 +144,141 @@ class AvailabilityListSerializer(serializers.ListSerializer):
                     }
             self.context["unified_states"] = unified_map
         return super().to_representation(resources)
+
+    def _attach_bounded_histories(self, resources, now):
+        """Batch-fetch bounded per-parent recent history for materialized page items without N+1."""
+        label = resources[0]._meta.label_lower
+        ids = [r.pk for r in resources]
+        if label == "monitoring.monitoringtarget":
+            if not all(hasattr(r, "prefetched_recent_checks") for r in resources):
+                check_model = apps.get_model("monitoring", "MonitoringCheck")
+                sub = (
+                    check_model.objects.filter(target_id__in=ids)
+                    .annotate(_rn=Window(expression=RowNumber(), partition_by=[F("target_id")], order_by=F("checked_at").desc()))
+                    .filter(_rn__lte=20)
+                    .values("id")
+                )
+                grouped = {}
+                for row in (
+                    check_model.objects.filter(id__in=sub)
+                    .only("id", "target_id", "status", "latency", "checked_at", "details")
+                    .order_by("target_id", "-checked_at")
+                ):
+                    grouped.setdefault(row.target_id, []).append(row)
+                for r in resources:
+                    if not hasattr(r, "prefetched_recent_checks"):
+                        r.prefetched_recent_checks = grouped.get(r.pk, [])
+        elif label == "api_checks.apichecktarget":
+            since_24h = now - timedelta(hours=24)
+            result_model = apps.get_model("api_checks", "APICheckResult")
+            if not all(hasattr(r, "prefetched_recent_results") for r in resources):
+                sub = (
+                    result_model.objects.filter(target_id__in=ids)
+                    .annotate(_rn=Window(expression=RowNumber(), partition_by=[F("target_id")], order_by=F("checked_at").desc()))
+                    .filter(_rn__lte=50)
+                    .values("id")
+                )
+                grouped = {}
+                for row in (
+                    result_model.objects.filter(id__in=sub)
+                    .only(
+                        "id",
+                        "target_id",
+                        "status",
+                        "http_status",
+                        "response_time_ms",
+                        "schema_valid",
+                        "schema_failures",
+                        "headers_valid",
+                        "error_message",
+                        "checked_at",
+                    )
+                    .order_by("target_id", "-checked_at")
+                ):
+                    grouped.setdefault(row.target_id, []).append(row)
+                for r in resources:
+                    if not hasattr(r, "prefetched_recent_results"):
+                        r.prefetched_recent_results = grouped.get(r.pk, [])
+            lat_map = {}
+            for tid, lat in result_model.objects.filter(
+                target_id__in=ids,
+                checked_at__gte=since_24h,
+                response_time_ms__isnull=False,
+            ).values_list("target_id", "response_time_ms"):
+                lat_map.setdefault(tid, []).append(float(lat))
+            self.context["api_latencies_24h"] = lat_map
+            if not hasattr(resources[0], "checks_24h_total"):
+                counts = {}
+                for row in (
+                    result_model.objects.filter(target_id__in=ids, checked_at__gte=since_24h)
+                    .values("target_id")
+                    .annotate(
+                        total=Count("id"),
+                        ok=Count("id", filter=Q(status__in=["pass", "slow"])),
+                        fail=Count("id", filter=Q(status__in=["fail", "error"])),
+                    )
+                ):
+                    counts[row["target_id"]] = row
+                self.context["api_counts_24h"] = counts
+        elif label == "security_headers.securityheadertarget":
+            if not all(hasattr(r, "prefetched_recent_results") for r in resources):
+                sec_model = apps.get_model("security_headers", "SecurityHeaderResult")
+                sub = (
+                    sec_model.objects.filter(target_id__in=ids)
+                    .annotate(_rn=Window(expression=RowNumber(), partition_by=[F("target_id")], order_by=F("checked_at").desc()))
+                    .filter(_rn__lte=12)
+                    .values("id")
+                )
+                grouped = {}
+                for row in (
+                    sec_model.objects.filter(id__in=sub)
+                    .only(
+                        "id",
+                        "target_id",
+                        "score",
+                        "grade",
+                        "response_time_ms",
+                        "headers_found",
+                        "headers_missing",
+                        "directives_analysis",
+                        "info_leaks",
+                        "error_message",
+                        "checked_at",
+                    )
+                    .order_by("target_id", "-checked_at")
+                ):
+                    grouped.setdefault(row.target_id, []).append(row)
+                for r in resources:
+                    if not hasattr(r, "prefetched_recent_results"):
+                        r.prefetched_recent_results = grouped.get(r.pk, [])
+        elif label == "dns_monitor.dnsrecord":
+            hist_model = apps.get_model("dns_monitor", "DNSChangeHistory")
+            if not all(hasattr(r, "prefetched_latest_change") for r in resources):
+                sub = (
+                    hist_model.objects.filter(record_id__in=ids)
+                    .annotate(_rn=Window(expression=RowNumber(), partition_by=[F("record_id")], order_by=F("changed_at").desc()))
+                    .filter(_rn__lte=1)
+                    .values("id")
+                )
+                latest_map = {
+                    row.record_id: row
+                    for row in hist_model.objects.filter(id__in=sub).only(
+                        "id", "record_id", "old_value", "new_value", "changed_at"
+                    )
+                }
+                for r in resources:
+                    if not hasattr(r, "prefetched_latest_change"):
+                        r.prefetched_latest_change = latest_map.get(r.pk)
+            if not hasattr(resources[0], "changes_1h_count"):
+                since_1h = now - timedelta(hours=1)
+                count_map = {
+                    row["record_id"]: row["cnt"]
+                    for row in hist_model.objects.filter(record_id__in=ids, changed_at__gte=since_1h)
+                    .values("record_id")
+                    .annotate(cnt=Count("id"))
+                }
+                for r in resources:
+                    r.changes_1h_count = count_map.get(r.pk, 0)
 
 
 MODEL_TO_DASHBOARD_MODULE = {

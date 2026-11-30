@@ -19,7 +19,7 @@ import EndpointResourcePanel from '../components/monitoring/EndpointResourcePane
 import EndpointActivityPanel from '../components/monitoring/EndpointActivityPanel';
 import { resourceDate, resourceValue } from '../utils/resourcePresentation';
 import { waitForFreshScan, type QueuedScan } from '../utils/scanPolling';
-import type { MonitoringTarget, TimeseriesData, MonitoringCheck } from '../types/monitoring';
+import type { MonitoringTarget, TimeseriesData, MonitoringCheck, TimeseriesPeriod } from '../types/monitoring';
 import type { CoverageModule, CoverageResource, CoverageSection, EndpointCoverage } from '../types/endpoint';
 
 const meta: Record<CoverageModule, {title:string; route:string; modulePath:string; fields:[string,string][]}> = {
@@ -32,7 +32,49 @@ const tabs = ['summary','availability','ssl','dns','domain','security','activity
 type Tab = typeof tabs[number];
 const labels: Record<Tab,string> = {summary:'Resumen',availability:'Disponibilidad',ssl:'SSL / TLS',dns:'DNS',domain:'Dominio',security:'Seguridad web',activity:'Actividad',config:'Configuración'};
 const moduleIcons = { ssl: Lock, dns: Network, domain: Globe, security: ShieldCheck };
-const date = (v:unknown) => typeof v==='string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString() : 'Sin medición';
+const PERIOD_OPTIONS: { key: TimeseriesPeriod; label: string; minDays: number }[] = [
+  { key: '24h', label: 'Últimas 24 horas', minDays: 1 },
+  { key: '7d', label: 'Últimos 7 días', minDays: 7 },
+  { key: '30d', label: 'Últimos 30 días', minDays: 30 },
+  { key: '90d', label: 'Últimos 90 días', minDays: 90 },
+];
+const date = (v:unknown) => typeof v==='string' && Number.isFinite(Date.parse(v)) ? resourceDate(v) : 'Sin medición';
+
+function PeriodSelect({
+  period,
+  allowedPeriods,
+  retentionDays,
+  onChange,
+  compact = false,
+}: {
+  period: TimeseriesPeriod;
+  allowedPeriods?: TimeseriesPeriod[];
+  retentionDays?: number;
+  onChange: (next: TimeseriesPeriod) => void;
+  compact?: boolean;
+}) {
+  return (
+    <select
+      aria-label="Período de disponibilidad"
+      className={compact ? 'min-h-11 rounded-lg border px-2 text-xs' : 'min-h-11 rounded-lg border px-3 text-sm'}
+      value={period}
+      onChange={(e) => onChange(e.target.value as TimeseriesPeriod)}
+    >
+      {PERIOD_OPTIONS.map((opt) => {
+        const disabled = Array.isArray(allowedPeriods)
+          ? !allowedPeriods.includes(opt.key)
+          : typeof retentionDays === 'number' && retentionDays < opt.minDays;
+        return (
+          <option key={opt.key} value={opt.key} disabled={disabled}>
+            {disabled && typeof retentionDays === 'number'
+              ? `${opt.label} (requiere plan > ${retentionDays} d)`
+              : opt.label}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
 const sectionLabel = (s:CoverageSection) => ({linked:'Cobertura vinculada',unlinked:s.candidates.length?'Confirma la asociación':'No configurado',needs_review:'Revisar asociación',not_applicable:'No aplica',restricted:'Sin permiso de consulta'})[s.status];
 function StateMessage({section}:{section:CoverageSection}) {
   return <div role="status" className="rounded-xl border border-border-base bg-bg-card p-5 text-sm text-text-muted">
@@ -97,7 +139,7 @@ export default function EndpointDetailPage() {
   const canManage=hasCapability(user,"monitoring.update");
   const refresh=useConnectivityRefresh();const interval=refresh.refetchInterval;
   const client=useQueryClient(); const [pending,setPending]=useState<Set<string>>(()=>new Set());
-  const [period,setPeriod]=useState<'24h'|'7d'|'30d'>('24h');
+  const [period,setPeriod]=useState<TimeseriesPeriod>('24h');
   const targetQuery=useQuery<MonitoringTarget>({queryKey:['endpoint-target',org,targetId],queryFn:async()=>(await api.get(`monitoring/${targetId}/`)).data.data,enabled:Boolean(targetId&&org),refetchInterval:interval});
   const target=targetQuery.data;
   const supported=target?.target_type==='http'||target?.target_type==='https';
@@ -119,7 +161,7 @@ export default function EndpointDetailPage() {
     }
   };
   if(targetQuery.isLoading)return <div role="status" className="animate-pulse rounded-xl bg-bg-card p-8">Cargando ficha del endpoint…</div>;
-  if(targetQuery.isError||!target)return <div className="dashboard-panel space-y-4"><h1 className="text-xl font-semibold">{(targetQuery.error as {response?:{status?:number}})?.response?.status===404?'Endpoint no encontrado':'Endpoint no disponible'}</h1><p className="text-text-muted">{(targetQuery.error as {response?:{status?:number}})?.response?.status===404?'El recurso fue eliminado o no está disponible para tu organización.':'No se pudo consultar. Puedes volver a intentarlo.'}</p><button onClick={()=>targetQuery.refetch()} className="text-accent-green">Reintentar</button><Link to="/monitoring" className="block text-sm text-accent-cyan">Volver a Monitoring</Link></div>;
+  if(targetQuery.isError||!target)return <div className="dashboard-panel space-y-4"><h1 className="text-xl font-semibold">{(targetQuery.error as {response?:{status?:number}})?.response?.status===404?'Endpoint no encontrado':'Endpoint no disponible'}</h1><p className="text-text-muted">{(targetQuery.error as {response?:{status?:number}})?.response?.status===404?'El recurso fue eliminado o no está disponible para tu organización.':'No se pudo consultar. Puedes volver a intentarlo.'}</p><button onClick={()=>targetQuery.refetch()} className="text-accent-green">Reintentar</button><Link to="/monitoring" className="block text-sm text-accent-cyan">Volver a Uptime y latencia</Link></div>;
   const effectiveInterval=refresh.ready?Math.max(target.interval,refresh.intervalSeconds):null;
   const state=!target.enabled?'Pausado':!target.last_checked_at?'Sin mediciones':({up:'Operacional',down:'Caído',error:'Error',slow:'Degradado'}[target.last_status||'']||'Sin datos');
   const problems:{id:string;title:string;detail:string;tone:UITone;tab?:Tab;href?:string}[]=[];
@@ -147,7 +189,8 @@ export default function EndpointDetailPage() {
   const measuredSecurity=coverage?.sections.security.status==='linked'?coverage.sections.security.resources.filter(r=>measuredAt(r)&&!r.error_message&&securityTone(r.last_score)!=='muted'):[];
   const securityScore=measuredSecurity?.length?Math.min(...measuredSecurity.map(r=>r.last_score as number)):null;
   const currentTone:UITone=!target.enabled||!target.last_checked_at?'muted':target.last_status==='up'?'success':target.last_status==='slow'?'warning':['down','error'].includes(target.last_status||'')?'danger':'muted';
-  const periodLabel={ '24h':'24 h', '7d':'7 días', '30d':'30 días' }[period];
+  const effectiveRetentionDays = telemetry?.retention_days ?? refresh.subscription?.limits?.metrics_retention_days;
+  const periodLabel={ '24h':'24 h', '7d':'7 días', '30d':'30 días', '90d':'90 días' }[period];
   const renderProblem=(problem:typeof problems[number])=>{
     const content=<><AlertTriangle size={18} className="ui-tone shrink-0" aria-hidden="true"/><span className="min-w-0 flex-1"><strong className="block text-sm font-semibold">{problem.title}</strong><span className="block truncate text-xs text-text-dim" title={problem.detail}>{problem.detail}</span></span><ArrowUpRight size={17} className="shrink-0 text-text-dim" aria-hidden="true"/></>;
     const className='endpoint-attention-row flex min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left hover:bg-bg-card-hover';
@@ -183,10 +226,10 @@ export default function EndpointDetailPage() {
         })}</section>
       </aside>}
       <div className="endpoint-overview-main space-y-3 min-w-0">
-        {tab==='summary'&&!telemetry?.summary?.total_checks&&<div className="flex justify-end"><select aria-label="Período de disponibilidad" className="min-h-11 rounded-lg border px-2 text-xs" value={period} onChange={e=>setPeriod(e.target.value as typeof period)}><option value="24h">Últimas 24 horas</option><option value="7d">Últimos 7 días</option><option value="30d">Últimos 30 días</option></select></div>}
-        {tab==='availability'&&<div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Rendimiento histórico</h2><select aria-label="Período de disponibilidad" className="min-h-11 rounded-lg border px-3 text-sm" value={period} onChange={e=>setPeriod(e.target.value as typeof period)}><option value="24h">Últimas 24 horas</option><option value="7d">Últimos 7 días</option><option value="30d">Últimos 30 días</option></select></div>}
+        {tab==='summary'&&!telemetry?.summary?.total_checks&&<div className="flex justify-end"><PeriodSelect compact period={period} allowedPeriods={telemetry?.allowed_periods} retentionDays={effectiveRetentionDays} onChange={setPeriod}/></div>}
+        {tab==='availability'&&<div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Rendimiento histórico</h2><PeriodSelect period={period} allowedPeriods={telemetry?.allowed_periods} retentionDays={effectiveRetentionDays} onChange={setPeriod}/></div>}
         {metrics.isLoading?<div role="status" className="h-56 animate-pulse bg-bg-card rounded-xl p-5">Cargando mediciones…</div>:!telemetry?<p role="status" className="dashboard-panel text-sm text-accent-yellow">No se pudo consultar la telemetría de este período.</p>:!telemetry.summary?.total_checks?<p className="dashboard-panel text-sm text-text-muted">Sin mediciones en este período. Todavía no hay datos para calcular la disponibilidad.</p>:<>
-          <LatencyChart compact={tab==='summary'} periodControl={tab==='summary'?<select aria-label="Período de disponibilidad" className="min-h-11 rounded-lg border px-2 text-xs" value={period} onChange={e=>setPeriod(e.target.value as typeof period)}><option value="24h">Últimas 24 horas</option><option value="7d">Últimos 7 días</option><option value="30d">Últimos 30 días</option></select>:undefined} timeseries={telemetry.timeseries||[]} summary={telemetry.summary} period={period} thresholdMs={target.max_latency_ms??null}/>
+          <LatencyChart compact={tab==='summary'} periodControl={tab==='summary'?<PeriodSelect compact period={period} allowedPeriods={telemetry?.allowed_periods} retentionDays={effectiveRetentionDays} onChange={setPeriod}/>:undefined} timeseries={telemetry.timeseries||[]} summary={telemetry.summary} period={period} thresholdMs={target.max_latency_ms??null}/>
           {tab==='availability'&&<><UptimeAvailabilityBar days={telemetry.daily_availability||[]} uptimePercentage={telemetry.summary.uptime_percentage}/><DowntimeIncidentsLog incidents={telemetry.incidents||[]} period={period}/></>}
         </>}
         {tab==='availability'&&<RecentChecks checks={checks.data||[]} loading={checks.isLoading} error={checks.isError} onRetry={() => { void checks.refetch(); }}/>}

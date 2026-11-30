@@ -184,8 +184,16 @@ class DNSChangeHistoryView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, record_id):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        limit = int(request.query_params.get("limit", 50))
+        limit = parse_bounded_int(
+            request.query_params.get("limit"),
+            default=50,
+            min_value=1,
+            max_value=500,
+            param_name="limit",
+        )
         try:
             history = DNSMonitorService.get_change_history(record_id, org_id, limit=limit)
             serializer = DNSChangeHistorySerializer(history, many=True)

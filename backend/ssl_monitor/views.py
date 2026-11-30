@@ -146,8 +146,16 @@ class SSLExpiringSoonView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request):
+        from common.query_params import parse_bounded_int
+
         org_id = request.user.organization_id
-        days = int(request.query_params.get("days", 15))
+        days = parse_bounded_int(
+            request.query_params.get("days"),
+            default=15,
+            min_value=1,
+            max_value=3650,
+            param_name="days",
+        )
         certs = SSLMonitorService.get_expiring_soon(org_id, days=days)
         serializer = SSLCertificateSerializer(certs, many=True, context={"request": request})
         return success_response(serializer.data)

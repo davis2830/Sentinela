@@ -47,8 +47,10 @@ class ProbeReadView(OperationalAPIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, probe_id):
-        probe = get_object_or_404(AgentProbe, pk=probe_id, organization_id=request.user.organization_id)
-        data = AgentProbeSerializer(probe).data
+        from .services import AgentProbeService
+
+        probe = get_object_or_404(AgentProbeService.list_probes(request.user.organization_id), pk=probe_id)
+        data = AgentProbeSerializer(probe, context={"request": request}).data
         data["impact"] = impact(probe)
         return success_response(data)
 

@@ -94,8 +94,10 @@ def run_api_check(self, target_id):
     logger.info("Running API check method=%s target=%s", target.method, target.pk)
 
     try:
+        from common.crypto import decrypt_secrets_dict
+
         target_url = target.url
-        headers = dict(target.request_headers or {})
+        headers = decrypt_secrets_dict(dict(target.request_headers or {}))
 
         start = timezone.now()
         response = safe_http.request(
