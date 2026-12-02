@@ -6,6 +6,7 @@ import {
   Waypoints,
   Webhook,
   Lock,
+  HeartPulse,
   Server,
   Cloud,
   Tag,
@@ -25,6 +26,7 @@ export const TARGET_TYPE_ICONS: Record<string, LucideIcon> = {
   dns: Waypoints,
   api: Webhook,
   ssl: Lock,
+  heartbeat: HeartPulse,
 };
 
 export const TARGET_TYPE_COLORS: Record<
@@ -60,6 +62,11 @@ export const TARGET_TYPE_COLORS: Record<
     bg: "bg-rose-500/10",
     text: "text-rose-400",
     border: "border-rose-500/30",
+  },
+  heartbeat: {
+    bg: "bg-emerald-500/10",
+    text: "text-emerald-300",
+    border: "border-emerald-500/30",
   },
 };
 

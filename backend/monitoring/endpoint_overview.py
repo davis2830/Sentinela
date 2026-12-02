@@ -45,13 +45,14 @@ from dns_monitor.services import DNSMonitorService
 from domain.models import DomainChangeHistory, DomainInfo
 from incidents.models import Incident, IncidentAlert
 from notifications.models import NotificationChannel
-from organizations.plans import check_interval_options
+from organizations.plans import check_interval_options, heartbeat_interval_options
 from security_headers.models import SecurityHeaderTarget
 from ssl_monitor.models import SSLCertificate
 
 from .coverage import applicable, candidates, format_coverage_audit_description, matches, registry
 from .models import MonitoringCheck, MonitoringTarget, TargetCoverage
 from .presentation import check_presentation
+from .serializers import build_heartbeat_url
 
 logger = logging.getLogger(__name__)
 
@@ -1262,6 +1263,7 @@ def build_endpoint_overview(
     range_key: str = "24h",
     bypass_cache: bool = False,
     now=None,
+    request=None,
 ) -> dict[str, Any]:
     """Assemble the complete Endpoint 360 payload cached per target/range/capabilities."""
     range_key = range_key if range_key in RANGE_CONFIG else "24h"
@@ -1274,6 +1276,8 @@ def build_endpoint_overview(
     if not bypass_cache and use_cache:
         cached = cache.get(c_key)
         if cached is not None:
+            if target.target_type == "heartbeat":
+                cached = {**cached, "endpoint": {**cached["endpoint"], "heartbeat_url": build_heartbeat_url(target, request)}}
             return cached
 
     now = now or timezone.now()
@@ -1349,6 +1353,11 @@ def build_endpoint_overview(
     )
     plan_min_interval = int(target.organization.get_plan_limits().get("min_check_interval_seconds", 60))
     total_checks_count = MonitoringCheck.objects.filter(target_id=target.pk).count()
+    interval_choices = (
+        heartbeat_interval_options(plan_min_interval, target.interval)
+        if target.target_type == "heartbeat"
+        else check_interval_options(plan_min_interval, target.interval)
+    )
 
     payload = {
         "range": range_key,
@@ -1361,8 +1370,13 @@ def build_endpoint_overview(
             "method": target.http_method or "GET",
             "expected_status": target.expected_status,
             "interval_s": int(target.interval or 60),
-            "allowed_intervals": check_interval_options(plan_min_interval, target.interval),
+            "allowed_intervals": interval_choices,
             "total_checks_count": total_checks_count,
+            "keyword_text": target.keyword_text or "",
+            "keyword_condition": target.keyword_condition or "contains",
+            "heartbeat_grace_seconds": int(target.heartbeat_grace_seconds or 0),
+            "last_heartbeat_at": _epoch_ms(target.last_heartbeat_at),
+            "heartbeat_url": build_heartbeat_url(target, request),
             "max_latency_ms": int(target.max_latency_ms or 2000),
             "timeout_s": 10,
             "alert_after_failures": int(target.alert_after_failures or 2),

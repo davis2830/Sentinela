@@ -36,6 +36,10 @@ def run_monitoring_check(self, target_id):
         logger.info("Target %s is disabled, skipping.", target.name)
         return
 
+    if target.target_type == "heartbeat":
+        logger.info("Target %s is passive heartbeat, skipping active probe.", target.name)
+        return
+
     if getattr(target, "runner_type", "cloud") == "agent":
         logger.info("Target %s is assigned to private agent probe, skipping cloud runner.", target.name)
         return
@@ -115,6 +119,52 @@ def _run_ssl_check(target):
     return res.status, res.latency, res.details
 
 
+def evaluate_heartbeat_targets(now=None) -> int:
+    """Mark passive Heartbeat targets down when no pulse arrived within interval + grace."""
+    now = now or timezone.now()
+    hb_targets = MonitoringTarget.objects.filter(
+        enabled=True,
+        target_type="heartbeat",
+        organization__status="active",
+        organization_id__in=eligible_organization_ids(),
+        last_heartbeat_at__isnull=False,
+    ).select_related("organization")
+
+    overdue_recorded = 0
+    for target in hb_targets:
+        floor = target.organization.get_plan_limits()["min_check_interval_seconds"]
+        period = max(int(target.interval or 60), int(floor or 60))
+        grace = max(0, int(target.heartbeat_grace_seconds or 0))
+        deadline = target.last_heartbeat_at + timedelta(seconds=period + grace)
+        if now <= deadline:
+            continue
+
+        # Record initial timeout immediately; afterwards refresh cadence without flooding every 30s beat
+        min_repeat = max(60, min(period, 300))
+        if (
+            target.last_status == "down"
+            and target.last_checked_at is not None
+            and (now - target.last_checked_at).total_seconds() < min_repeat
+        ):
+            continue
+
+        overdue_sec = int((now - target.last_heartbeat_at).total_seconds()) - period
+        MonitoringService.record_check(
+            target_id=target.id,
+            status="down",
+            latency=None,
+            details={
+                "source": "heartbeat_timeout",
+                "overdue_seconds": max(0, overdue_sec),
+                "expected_interval_s": period,
+                "grace_seconds": grace,
+            },
+            now=now,
+        )
+        overdue_recorded += 1
+    return overdue_recorded
+
+
 @shared_task(name="monitoring.schedule_checks")
 def schedule_all_checks():
     """Schedule checks for all enabled monitoring targets.
@@ -122,15 +172,16 @@ def schedule_all_checks():
     This task runs periodically via Celery Beat and dispatches
     individual check tasks for each enabled target.
     """
+    evaluate_heartbeat_targets()
+
     targets = (
         MonitoringTarget.objects.filter(
             enabled=True,
             organization__status="active",
             organization_id__in=eligible_organization_ids(),
         )
-        .exclude(
-            runner_type="agent",
-        )
+        .exclude(runner_type="agent")
+        .exclude(target_type="heartbeat")
         .select_related("organization")
     )
     count = 0

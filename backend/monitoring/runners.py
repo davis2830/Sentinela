@@ -41,6 +41,23 @@ class CheckRunner(Protocol):
         ...
 
 
+def _read_bounded_body(response, max_bytes: int = 262_144) -> str:
+    """Read at most `max_bytes` from a streamed HTTP response without unbounded memory allocation."""
+    chunks: list[bytes] = []
+    total = 0
+    for chunk in response.iter_content(chunk_size=16_384):
+        if not chunk:
+            continue
+        remaining = max_bytes - total
+        if remaining <= 0:
+            break
+        chunks.append(chunk[:remaining])
+        total += len(chunks[-1])
+        if total >= max_bytes:
+            break
+    return b"".join(chunks).decode("utf-8", errors="replace")
+
+
 class HTTPCheckRunner:
     """Execute the configured HTTP/HTTPS/API request through the pinned, no-redirect client."""
 
@@ -50,6 +67,8 @@ class HTTPCheckRunner:
         if "://" not in url:
             url = f"https://{url}"
         method = (target.http_method or "GET").upper()
+        keyword = (getattr(target, "keyword_text", "") or "").strip()
+        kw_cond = (getattr(target, "keyword_condition", "") or "contains").lower()
         start = perf_counter()
         try:
             with safe_http.request(
@@ -60,9 +79,27 @@ class HTTPCheckRunner:
                 timeout=(5, 10),
                 stream=True,
             ) as response:
-                latency_ms = (perf_counter() - start) * 1000
                 code = response.status_code
-            status = "down" if code != target.expected_status else ("slow" if latency_ms > target.max_latency_ms else "up")
+                body_text = _read_bounded_body(response) if (keyword and code == target.expected_status) else ""
+                latency_ms = (perf_counter() - start) * 1000
+
+            extra: dict[str, Any] = {}
+            keyword_ok = True
+            if keyword and code == target.expected_status:
+                present = keyword.lower() in body_text.lower()
+                keyword_ok = (not present) if kw_cond == "not_contains" else present
+                extra = {
+                    "keyword_checked": True,
+                    "keyword_matched": keyword_ok,
+                    "keyword_condition": kw_cond,
+                    "keyword_text": keyword,
+                }
+
+            status = (
+                "down"
+                if (code != target.expected_status or not keyword_ok)
+                else ("slow" if latency_ms > target.max_latency_ms else "up")
+            )
             return CheckResult(
                 status=status,
                 latency=round(latency_ms, 2),
@@ -71,6 +108,7 @@ class HTTPCheckRunner:
                     "expected_status": target.expected_status,
                     "method": method,
                     "url": url,
+                    **extra,
                 },
             )
         except Exception as exc:

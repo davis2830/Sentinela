@@ -187,6 +187,21 @@ class AgentProbeCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
 
 
+def build_heartbeat_url(target: MonitoringTarget, request=None) -> str | None:
+    """Return the ingest URL for passive Heartbeat targets, never exposing cloud paths for other types."""
+    if getattr(target, "target_type", None) != "heartbeat" or not getattr(target, "heartbeat_token", None):
+        return None
+    from django.conf import settings
+
+    path = f"/api/v1/heartbeat/{target.heartbeat_token}/"
+    base = (getattr(settings, "PUBLIC_APP_URL", "") or "").strip().rstrip("/")
+    if base:
+        return f"{base}{path}"
+    if request is not None:
+        return request.build_absolute_uri(path)
+    return path
+
+
 class MonitoringTargetSerializer(ScanAvailabilitySerializer):
     """Serializer for MonitoringTarget model."""
 
@@ -228,6 +243,11 @@ class MonitoringTargetSerializer(ScanAvailabilitySerializer):
             "expected_status",
             "custom_headers",
             "request_body",
+            "keyword_text",
+            "keyword_condition",
+            "heartbeat_grace_seconds",
+            "last_heartbeat_at",
+            "heartbeat_url",
             "max_latency_ms",
             "alert_after_failures",
             "last_checked_at",
@@ -261,6 +281,8 @@ class MonitoringTargetSerializer(ScanAvailabilitySerializer):
             "last_checked_at",
             "last_status",
             "last_latency",
+            "last_heartbeat_at",
+            "heartbeat_url",
             "owner_team_name",
             "owner_team_color",
             "agent_probe_name",
@@ -279,6 +301,11 @@ class MonitoringTargetSerializer(ScanAvailabilitySerializer):
             "created_at",
             "updated_at",
         )
+
+    heartbeat_url = serializers.SerializerMethodField()
+
+    def get_heartbeat_url(self, obj):
+        return build_heartbeat_url(obj, self.context.get("request"))
 
     recent_checks = serializers.SerializerMethodField()
     uptime_24h = serializers.SerializerMethodField()
@@ -411,14 +438,19 @@ class MonitoringTargetCreateSerializer(serializers.Serializer):
         child=serializers.ChoiceField(choices=["ssl", "dns", "domain", "security", "api"]),
         required=False,
     )
-    target_type = serializers.ChoiceField(choices=["http", "https", "tcp", "dns", "api", "ssl"])
-    endpoint = serializers.CharField(max_length=500)
+    target_type = serializers.ChoiceField(choices=["http", "https", "tcp", "dns", "api", "ssl", "heartbeat"])
+    endpoint = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     interval = serializers.IntegerField(min_value=10, required=False)
     enabled = serializers.BooleanField(default=True)
     http_method = serializers.CharField(max_length=10, required=False, default="GET")
     expected_status = serializers.IntegerField(required=False, default=200)
     custom_headers = serializers.JSONField(required=False, default=dict)
     request_body = serializers.CharField(required=False, default="", allow_blank=True)
+    keyword_text = serializers.CharField(max_length=255, required=False, default="", allow_blank=True)
+    keyword_condition = serializers.ChoiceField(
+        choices=["contains", "not_contains"], required=False, default="contains"
+    )
+    heartbeat_grace_seconds = serializers.IntegerField(min_value=0, max_value=86400, required=False, default=60)
     max_latency_ms = serializers.IntegerField(min_value=1, required=False, default=2000)
     alert_after_failures = serializers.IntegerField(min_value=1, max_value=10, required=False, default=2)
     tags = serializers.ListField(child=serializers.CharField(), required=False, default=list)
@@ -427,26 +459,54 @@ class MonitoringTargetCreateSerializer(serializers.Serializer):
     agent_probe = serializers.UUIDField(required=False, allow_null=True)
 
     def validate(self, attrs):
+        target_type = attrs.get("target_type")
+        runner_type = attrs.get("runner_type", "cloud")
+
+        # Keep dedicated modules clean: SSL, API checks, and public DNS live in their own modules
+        if target_type == "ssl":
+            raise serializers.ValidationError(
+                {"target_type": "El monitoreo SSL se gestiona en Certificados SSL (/ssl)."}
+            )
+        if target_type == "api":
+            raise serializers.ValidationError(
+                {"target_type": "El monitoreo de APIs se gestiona en Endpoints API (/api-checks)."}
+            )
+        if target_type == "dns" and runner_type != "agent":
+            raise serializers.ValidationError(
+                {"target_type": "El monitoreo DNS público se gestiona en Registros DNS (/dns)."}
+            )
+
         if "interval" not in attrs:
             request = self.context.get("request")
             organization = getattr(getattr(request, "user", None), "organization", None)
             attrs["interval"] = organization.get_plan_limits()["min_check_interval_seconds"] if organization else 300
-        endpoint = attrs.get("endpoint")
-        runner_type = attrs.get("runner_type", "cloud")
-        agent_probe = attrs.get("agent_probe")
 
-        # Allow private IP ranges only if executed via an on-premise Sentinine agent probe
+        if target_type == "heartbeat":
+            if attrs["interval"] > 604800:
+                raise serializers.ValidationError({"interval": "La frecuencia máxima para Heartbeat es 7 días."})
+            attrs["runner_type"] = "cloud"
+            attrs["agent_probe"] = None
+            attrs["related_modules"] = []
+            attrs["endpoint"] = "heartbeat://passive"
+            attrs["keyword_text"] = ""
+            return attrs
+
+        endpoint = (attrs.get("endpoint") or "").strip()
+        if not endpoint:
+            raise serializers.ValidationError({"endpoint": "Este campo es obligatorio."})
+        attrs["endpoint"] = endpoint
+
+        agent_probe = attrs.get("agent_probe")
         allow_private = runner_type == "agent"
         validate_agent_binding(runner_type, agent_probe, self.context.get("request"))
 
-        if endpoint:
-            from common.security import validate_safe_target_endpoint, validate_agent_target_endpoint
+        from common.security import validate_safe_target_endpoint, validate_agent_target_endpoint
 
-            attrs["endpoint"] = (
-                validate_agent_target_endpoint(endpoint) if allow_private else validate_safe_target_endpoint(endpoint)
-            )
-            if allow_private and attrs["target_type"] == "dns":
-                validate_agent_dns(attrs["endpoint"])
+        attrs["endpoint"] = (
+            validate_agent_target_endpoint(endpoint) if allow_private else validate_safe_target_endpoint(endpoint)
+        )
+        if allow_private and target_type == "dns":
+            validate_agent_dns(attrs["endpoint"])
 
         from .discovery import coverage
 
@@ -455,7 +515,7 @@ class MonitoringTargetCreateSerializer(serializers.Serializer):
 
         actor = getattr(self.context.get("request"), "user", None)
         if actor is not None and uses_custom_permissions(actor) and "related_modules" not in attrs:
-            defaults, _, _, _ = coverage(attrs["target_type"], endpoint, "agent" if allow_private else "cloud")
+            defaults, _, _, _ = coverage(target_type, endpoint, "agent" if allow_private else "cloud")
             permissions = set(effective_permissions(actor))
             attrs["related_modules"] = [
                 module
@@ -463,10 +523,10 @@ class MonitoringTargetCreateSerializer(serializers.Serializer):
                 if attrs.get("auto_coverage") and RELATED_MODULES[module] + ".create" in permissions
             ]
         requested = attrs.get("related_modules")
-        selected, _, _, _ = coverage(attrs["target_type"], endpoint, "agent" if allow_private else "cloud", requested)
+        selected, _, _, _ = coverage(target_type, endpoint, "agent" if allow_private else "cloud", requested)
         if requested is not None and set(requested) != selected:
             raise serializers.ValidationError(
-                {"related_modules": "Cobertura incompatible con el protocolo, host o ejecución Sentinine."}
+                {"related_modules": "Cobertura incompatible con el protocolo, host o ejecución Senti9."}
             )
 
         return attrs
@@ -476,14 +536,19 @@ class MonitoringTargetUpdateSerializer(serializers.Serializer):
     """Serializer for target updates."""
 
     name = serializers.CharField(max_length=255, required=False)
-    target_type = serializers.ChoiceField(choices=["http", "https", "tcp", "dns", "api", "ssl"], required=False)
-    endpoint = serializers.CharField(max_length=500, required=False)
+    target_type = serializers.ChoiceField(
+        choices=["http", "https", "tcp", "dns", "api", "ssl", "heartbeat"], required=False
+    )
+    endpoint = serializers.CharField(max_length=500, required=False, allow_blank=True)
     interval = serializers.IntegerField(min_value=10, required=False)
     enabled = serializers.BooleanField(required=False)
     http_method = serializers.CharField(max_length=10, required=False)
     expected_status = serializers.IntegerField(required=False)
     custom_headers = serializers.JSONField(required=False)
     request_body = serializers.CharField(required=False, allow_blank=True)
+    keyword_text = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    keyword_condition = serializers.ChoiceField(choices=["contains", "not_contains"], required=False)
+    heartbeat_grace_seconds = serializers.IntegerField(min_value=0, max_value=86400, required=False)
     max_latency_ms = serializers.IntegerField(min_value=1, required=False)
     alert_after_failures = serializers.IntegerField(min_value=1, max_value=10, required=False)
     tags = serializers.ListField(child=serializers.CharField(), required=False)
@@ -494,8 +559,24 @@ class MonitoringTargetUpdateSerializer(serializers.Serializer):
     def validate(self, attrs):
         endpoint = attrs.get("endpoint")
         current = self.context.get("target")
+        current_type = getattr(current, "target_type", None)
+        next_type = attrs.get("target_type", current_type)
         runner_type = attrs.get("runner_type", getattr(current, "runner_type", None))
         agent_probe = attrs.get("agent_probe", getattr(current, "agent_probe_id", None))
+
+        if next_type != current_type:
+            if next_type in ("ssl", "api") or (next_type == "dns" and runner_type != "agent"):
+                raise serializers.ValidationError(
+                    {"target_type": "Este tipo se administra desde su módulo dedicado."}
+                )
+
+        if next_type == "heartbeat":
+            if runner_type == "agent" or agent_probe:
+                raise serializers.ValidationError({"runner_type": "Heartbeat no utiliza agentes Senti9."})
+            if "interval" in attrs and attrs["interval"] > 604800:
+                raise serializers.ValidationError({"interval": "La frecuencia máxima para Heartbeat es 7 días."})
+            attrs["endpoint"] = getattr(current, "endpoint", None) or "heartbeat://passive"
+            return attrs
 
         # Check if target update allows private IPs based on runner or probe
         allow_private = runner_type == "agent"
@@ -508,7 +589,7 @@ class MonitoringTargetUpdateSerializer(serializers.Serializer):
             current is None
             or runner_type != getattr(current, "runner_type", None)
             or str(agent_probe or "") != str(getattr(current, "agent_probe_id", "") or "")
-            or attrs.get("target_type", getattr(current, "target_type", None)) != getattr(current, "target_type", None)
+            or next_type != current_type
         )
         if endpoint_changed or runner_changed:
             validate_agent_binding(runner_type, agent_probe, self.context.get("request"))
@@ -521,7 +602,7 @@ class MonitoringTargetUpdateSerializer(serializers.Serializer):
                     if allow_private
                     else validate_safe_target_endpoint(effective)
                 )
-                if allow_private and attrs.get("target_type", getattr(current, "target_type", None)) == "dns":
+                if allow_private and next_type == "dns":
                     validate_agent_dns(attrs["endpoint"])
 
         return attrs

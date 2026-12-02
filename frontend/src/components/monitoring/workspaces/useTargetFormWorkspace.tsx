@@ -178,6 +178,13 @@ export function useTargetFormWorkspace({
   const [expectedStatus, setExpectedStatus] = useState(
     target?.expected_status || 200,
   );
+  const [keywordText, setKeywordText] = useState(target?.keyword_text || "");
+  const [keywordCondition, setKeywordCondition] = useState<"contains" | "not_contains">(
+    target?.keyword_condition || "contains",
+  );
+  const [heartbeatGraceSeconds, setHeartbeatGraceSeconds] = useState<number>(
+    target?.heartbeat_grace_seconds ?? 60,
+  );
   const [maxLatencyMs, setMaxLatencyMs] = useState(
     target?.max_latency_ms || 2000,
   );
@@ -252,20 +259,20 @@ export function useTargetFormWorkspace({
   };
 
   // 1-Click Templates (Strictly NO emojis)
-  const applyTemplate = (template: "ad" | "db" | "web" | "api") => {
+  const applyTemplate = (template: "ad" | "db" | "web" | "heartbeat") => {
     if (template === "ad") {
       setName("Active Directory / DNS LDAP");
       setTargetType("tcp");
       setTcpHost("10.138.15.10");
       setTcpPort("389");
-      setInterval(30);
+      setInterval(60);
       setTags(["infra", "ad", "ldap"]);
     } else if (template === "db") {
       setName("Base de Datos PostgreSQL");
       setTargetType("tcp");
       setTcpHost("10.138.10.5");
       setTcpPort("5432");
-      setInterval(30);
+      setInterval(60);
       setTags(["db", "postgres", "core"]);
     } else if (template === "web") {
       setName("Portal Web Corporativo");
@@ -274,14 +281,14 @@ export function useTargetFormWorkspace({
       setInterval(60);
       setExpectedStatus(200);
       setTags(["web", "publico"]);
-    } else if (template === "api") {
-      setName("API Gateway Core");
-      setTargetType("api");
-      setEndpoint("https://micoopeenlinea.com.gt/api/v1/health");
-      setHttpMethod("GET");
-      setExpectedStatus(200);
-      setInterval(30);
-      setTags(["api", "core", "produccion"]);
+    } else if (template === "heartbeat") {
+      setName("Backup Nocturno / Cron");
+      setTargetType("heartbeat");
+      setRunnerType("cloud");
+      setEndpoint("heartbeat://passive");
+      setInterval(Math.max(minAllowedInterval, 3600));
+      setHeartbeatGraceSeconds(300);
+      setTags(["cron", "backup", "produccion"]);
     }
   };
 
@@ -374,9 +381,10 @@ export function useTargetFormWorkspace({
     }
 
     if (
-      !targetEndpoint ||
-      targetEndpoint === "https://" ||
-      targetEndpoint === "http://"
+      targetType !== "heartbeat" &&
+      (!targetEndpoint ||
+        targetEndpoint === "https://" ||
+        targetEndpoint === "http://")
     ) {
       setError("El endpoint o dirección de destino es requerido.");
       setActiveTab("general");
@@ -392,7 +400,7 @@ export function useTargetFormWorkspace({
     }
 
     let parsedHeaders = {};
-    if (runnerType === "agent" && !agentProbeId) {
+    if (targetType !== "heartbeat" && runnerType === "agent" && !agentProbeId) {
       setError("Selecciona el agente que ejecutará este monitor.");
       setActiveTab("general");
       return;
@@ -408,21 +416,33 @@ export function useTargetFormWorkspace({
     }
 
     setLoading(true);
+    const isHeartbeat = targetType === "heartbeat";
     try {
       await onSubmit({
-        ...(!target && !autoCoverage ? { related_modules: [] } : {}),
-        ...(!target && user?.authorization_mode === "custom"
+        ...(!target && (!autoCoverage || isHeartbeat) ? { related_modules: [] } : {}),
+        ...(!target && !isHeartbeat && user?.authorization_mode === "custom"
           ? { auto_coverage: autoCoverage }
           : {}),
         name: name.trim(),
         target_type: targetType,
-        endpoint: targetEndpoint,
+        endpoint: isHeartbeat ? "heartbeat://passive" : targetEndpoint,
         interval: Number(interval),
         enabled,
         http_method: httpMethod,
         expected_status: Number(expectedStatus),
         custom_headers: parsedHeaders,
         request_body: requestBody,
+        ...(isHttpType
+          ? {
+              keyword_text: keywordText.trim(),
+              keyword_condition: keywordCondition,
+            }
+          : {}),
+        ...(isHeartbeat
+          ? {
+              heartbeat_grace_seconds: Math.max(0, Number(heartbeatGraceSeconds) || 0),
+            }
+          : {}),
         max_latency_ms: Number(maxLatencyMs),
         alert_after_failures: Math.max(
           1,
@@ -430,9 +450,9 @@ export function useTargetFormWorkspace({
         ),
         tags,
         owner_team: ownerTeam || null,
-        runner_type: runnerType,
+        runner_type: isHeartbeat ? "cloud" : runnerType,
         agent_probe:
-          runnerType === "agent" && agentProbeId ? agentProbeId : null,
+          !isHeartbeat && runnerType === "agent" && agentProbeId ? agentProbeId : null,
       });
       onClose();
     } catch (caughtError: unknown) {
@@ -495,6 +515,12 @@ export function useTargetFormWorkspace({
     setHttpMethod,
     expectedStatus,
     setExpectedStatus,
+    keywordText,
+    setKeywordText,
+    keywordCondition,
+    setKeywordCondition,
+    heartbeatGraceSeconds,
+    setHeartbeatGraceSeconds,
     maxLatencyMs,
     setMaxLatencyMs,
     headersJson,

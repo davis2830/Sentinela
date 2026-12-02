@@ -27,8 +27,27 @@ button.ui-coverage:hover, a.ui-coverage:hover { border-color:rgb(var(--sentinel-
 .ui-coverage-value { font-size:24px; line-height:30px; font-weight:650; letter-spacing:-.025em; overflow-wrap:anywhere; }
 .endpoint-tabs { display:flex; gap:20px; overflow-x:auto; overflow-y:hidden; border-bottom:1px solid rgb(var(--sentinel-border-subtle)); scrollbar-width:none; }
 .endpoint-tabs::-webkit-scrollbar { display:none; }
+@media (max-width: 639px) {
+  .endpoint-tabs { gap: .5rem; flex-wrap: wrap; overflow: visible; }
+  .endpoint-tabs button { padding-inline: .375rem; min-block-size: 44px !important; }
+  .endpoint-coverage-row button[aria-expanded] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: .5rem;
+    row-gap: .25rem;
+  }
+  .endpoint-coverage-row .expandable-row-label > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .endpoint-coverage-row .expandable-row-status { grid-column: 2; }
+  .endpoint-coverage-row button[aria-expanded] > svg:last-child {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
 .endpoint-tabs button { flex-shrink:0; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; padding:10px 2px; }
-.endpoint-tabs button[aria-current="page"] { border-bottom-color:rgb(var(--sentinel-text-primary)); color:rgb(var(--sentinel-text-primary)); font-weight:600; }
+.endpoint-tabs button[aria-current="page"] { border-bottom-color:rgb(var(--sentinel-accent-green)); color:rgb(var(--sentinel-accent-green)); font-weight:600; }
 .endpoint-tabs button:focus-visible { outline:2px solid rgb(var(--sentinel-accent-blue)); outline-offset:2px; border-radius:4px; }
 .endpoint-workspace { display:flex; flex-direction:column; gap:12px; }
 .endpoint-header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }

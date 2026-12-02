@@ -67,6 +67,9 @@ class MonitoringService:
         expected_status=200,
         custom_headers=None,
         request_body="",
+        keyword_text="",
+        keyword_condition="contains",
+        heartbeat_grace_seconds=60,
         max_latency_ms=2000,
         alert_after_failures=2,
         actor=None,
@@ -85,33 +88,81 @@ class MonitoringService:
 
         from common.crypto import encrypt_secrets_dict
 
+        is_heartbeat = target_type == "heartbeat"
+        hb_token = MonitoringTarget.generate_heartbeat_token() if is_heartbeat else None
+
         target = MonitoringTarget.objects.create(
             organization_id=organization_id,
             name=name,
             target_type=target_type,
-            endpoint=endpoint,
+            endpoint=endpoint or ("heartbeat://passive" if is_heartbeat else ""),
             http_method=http_method,
             expected_status=expected_status,
             custom_headers=encrypt_secrets_dict(custom_headers or {}),
             request_body=request_body,
+            keyword_text=(keyword_text or "").strip(),
+            keyword_condition=keyword_condition or "contains",
+            heartbeat_token=hb_token,
+            heartbeat_grace_seconds=max(0, int(heartbeat_grace_seconds if heartbeat_grace_seconds is not None else 60)),
             max_latency_ms=max_latency_ms,
             alert_after_failures=max(1, min(10, int(alert_after_failures or 2))),
             interval=interval,
             enabled=enabled,
             tags=tags or [],
             owner_team=owner_team_obj,
-            runner_type=runner_type,
-            agent_probe=agent_probe_obj,
+            runner_type="cloud" if is_heartbeat else runner_type,
+            agent_probe=None if is_heartbeat else agent_probe_obj,
+            **({"coverage_status": {"state": "completed", "created": [], "existing": [], "failed": {}}} if is_heartbeat else {}),
         )
-        from .provisioning import schedule
+        if not is_heartbeat:
+            from .provisioning import schedule
+            from common.executions import initial_scan
+            from .tasks import run_monitoring_check
 
-        schedule(target, related_modules, actor)
-        from common.executions import initial_scan
-        from .tasks import run_monitoring_check
-
-        initial_scan(target, run_monitoring_check)
+            schedule(target, related_modules, actor)
+            initial_scan(target, run_monitoring_check)
 
         return target
+
+    @staticmethod
+    @transaction.atomic
+    def record_heartbeat_ping(token: str, method: str = "GET", duration_ms=None, message: str = "", failed: bool = False):
+        """Accept an incoming heartbeat ping by token and record a monitoring check."""
+        from common.subscriptions import monitoring_allowed
+
+        target = (
+            MonitoringTarget.objects.select_related("organization")
+            .select_for_update(of=("self",))
+            .filter(heartbeat_token=token, target_type=MonitoringTarget.TargetType.HEARTBEAT)
+            .first()
+        )
+        if not target:
+            return None, "not_found"
+        if not monitoring_allowed(target.organization):
+            return target, "subscription_required"
+
+        now = timezone.now()
+        if not target.enabled:
+            return target, "paused"
+
+        status_val = "down" if failed else "up"
+        details = {
+            "source": "heartbeat_ping",
+            "method": (method or "GET").upper()[:10],
+        }
+        if message:
+            details["message"] = str(message)[:200]
+        if not failed:
+            target.last_heartbeat_at = now
+            target.save(update_fields=["last_heartbeat_at"])
+
+        MonitoringService.record_check(
+            target_id=target.id,
+            status=status_val,
+            latency=duration_ms,
+            details=details,
+        )
+        return target, status_val
 
     @staticmethod
     @transaction.atomic
@@ -199,7 +250,7 @@ class MonitoringService:
 
     @staticmethod
     @transaction.atomic
-    def record_check(target_id, status, latency, details=None):
+    def record_check(target_id, status, latency, details=None, now=None):
         """Record a monitoring check result and update target state.
 
         Called by Celery tasks after executing a check.
@@ -209,6 +260,7 @@ class MonitoringService:
             status: Check status (up, down, slow, error).
             latency: Response time in milliseconds.
             details: Optional dict with extra check information.
+            now: Optional timestamp override for check and target update.
 
         Returns:
             The created MonitoringCheck instance.
@@ -217,7 +269,7 @@ class MonitoringService:
         from common.execution_context import matches
 
         changed = not matches(target)
-        now = timezone.now()
+        now = now or timezone.now()
 
         check = MonitoringCheck.objects.create(
             target=target,

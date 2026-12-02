@@ -84,6 +84,11 @@ class MonitoringTarget(OrganizationOwnedModel):
         DNS = "dns", "DNS"
         API = "api", "API"
         SSL = "ssl", "SSL"
+        HEARTBEAT = "heartbeat", "Heartbeat / Cron"
+
+    class KeywordCondition(models.TextChoices):
+        CONTAINS = "contains", "Debe contener"
+        NOT_CONTAINS = "not_contains", "No debe contener"
 
     coverage_status = models.JSONField(default=dict, blank=True)
     name = models.CharField(max_length=255)
@@ -102,11 +107,26 @@ class MonitoringTarget(OrganizationOwnedModel):
     expected_status = models.PositiveIntegerField(default=200)
     custom_headers = models.JSONField(default=dict, blank=True)
     request_body = models.TextField(blank=True, default="")
+    keyword_text = models.CharField(max_length=255, blank=True, default="")
+    keyword_condition = models.CharField(
+        max_length=20,
+        choices=KeywordCondition.choices,
+        default=KeywordCondition.CONTAINS,
+    )
     max_latency_ms = models.PositiveIntegerField(default=2000)
     alert_after_failures = models.PositiveSmallIntegerField(
         default=2,
         help_text="Consecutive failed checks required before triggering a down alert.",
     )
+    heartbeat_token = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    heartbeat_grace_seconds = models.PositiveIntegerField(default=60)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True)
     last_checked_at = models.DateTimeField(null=True, blank=True)
     last_status = models.CharField(max_length=20, null=True, blank=True)
     last_latency = models.FloatField(null=True, blank=True)
@@ -139,6 +159,10 @@ class MonitoringTarget(OrganizationOwnedModel):
 
     def __str__(self):
         return f"{self.name} ({self.target_type})"
+
+    @classmethod
+    def generate_heartbeat_token(cls) -> str:
+        return f"hb_{secrets.token_urlsafe(24)}"
 
 
 class TargetCoverage(BaseModel):

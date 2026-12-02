@@ -9,6 +9,7 @@ DEFAULT_MODULES = {
     "ssl": {"ssl"},
     "tcp": set(),
     "api": set(),
+    "heartbeat": set(),
 }
 
 

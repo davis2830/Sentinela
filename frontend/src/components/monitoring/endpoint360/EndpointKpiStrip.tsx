@@ -1,4 +1,3 @@
-import { Activity, Clock, ShieldCheck, Timer } from "lucide-react";
 import type {
   EndpointOverviewPayload,
   EndpointRange,
@@ -12,10 +11,10 @@ const RANGE_LABELS: Record<EndpointRange, string> = {
   "7d": "7 d",
 };
 
-function valueToneClass(state: ResourceStateValue | null | undefined, problematicOnly = true): string {
+function valueToneClass(state: ResourceStateValue | null | undefined): string {
   if (state === "down") return "text-rose-300";
   if (state === "degraded") return "text-amber-300";
-  return problematicOnly ? "text-text-main" : "text-emerald-300";
+  return state === "healthy" ? "text-emerald-300" : "text-text-muted";
 }
 
 /** Four-KPI summary strip for Availability, p95 Latency, Next Expiry and Security Headers. */
@@ -33,12 +32,7 @@ export default function EndpointKpiStrip({
   const { availability, latency_p95_ms, latency_p50_ms, latency_delta_pct, latency_n, latency_sample_warning, latency_limit_ms, next_expiry, headers } = kpis;
 
   const availInsufficient = availability.status === "insufficient" || availability.pct === null;
-  const availTone =
-    availInsufficient || (availability.pct ?? 100) >= 99
-      ? "text-text-main"
-      : (availability.pct ?? 100) >= 95
-        ? "text-amber-300"
-        : "text-rose-300";
+  const availTone = availInsufficient ? "text-text-muted" : "text-sky-300";
 
   const latencyProblem =
     latency_p95_ms !== null && latency_limit_ms !== null && latency_p95_ms > latency_limit_ms;
@@ -46,20 +40,19 @@ export default function EndpointKpiStrip({
     ? "text-amber-300"
     : latency_sample_warning
       ? "text-text-muted"
-      : "text-text-main";
+      : "text-accent-green";
 
   const headersTone =
-    headers.grade === null ? "text-text-main" : valueToneClass(headers.state, true);
+    headers.grade === null ? "text-text-main" : valueToneClass(headers.state);
   const expiryTone =
-    next_expiry === null ? "text-text-main" : valueToneClass(next_expiry.state, true);
+    next_expiry === null ? "text-text-main" : valueToneClass(next_expiry.state);
 
   return (
-    <section aria-label="Indicadores clave" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <section aria-label="Indicadores clave" className="grid grid-cols-2 lg:grid-cols-4 gap-y-3 rounded-xl bg-bg-card px-1 py-2 [&>article:nth-child(even)]:border-l lg:[&>article:not(:first-child)]:border-l">
       {/* 1. Disponibilidad */}
-      <article className="rounded-xl border border-border-base bg-bg-card px-4 py-3.5 flex flex-col justify-between gap-1.5">
+      <article className="min-w-0 border-border-base px-3 py-1 flex flex-col gap-1">
         <div className="flex items-center justify-between text-xs text-text-muted">
-          <span>Disponibilidad · {RANGE_LABELS[range]}</span>
-          <Activity size={14} className="text-text-dim" aria-hidden="true" />
+          <span className="text-sky-300">Disponibilidad · {RANGE_LABELS[range]}</span>
         </div>
         <div className="flex items-baseline gap-1">
           <span className={`text-2xl font-semibold tracking-tight tabular-nums ${availTone}`}>
@@ -67,7 +60,7 @@ export default function EndpointKpiStrip({
           </span>
           {!availInsufficient && <span className="text-xs text-text-muted">%</span>}
         </div>
-        <p className="text-[11px] text-text-dim truncate" title={availability.reason || undefined}>
+        <p className="text-xs text-text-muted break-words" title={availability.reason || undefined}>
           {availInsufficient
             ? availability.reason || `Cobertura ${availability.coverage_pct.toFixed(0)} %`
             : availability.status === "partial"
@@ -79,10 +72,9 @@ export default function EndpointKpiStrip({
       </article>
 
       {/* 2. Latencia p95 */}
-      <article className="rounded-xl border border-border-base bg-bg-card px-4 py-3.5 flex flex-col justify-between gap-1.5">
+      <article className="min-w-0 border-border-base px-3 py-1 flex flex-col gap-1">
         <div className="flex items-center justify-between text-xs text-text-muted">
-          <span>Latencia p95 · {RANGE_LABELS[range]}</span>
-          <Timer size={14} className="text-text-dim" aria-hidden="true" />
+          <span className="text-accent-green">Latencia p95 · {RANGE_LABELS[range]}</span>
         </div>
         <div className="flex items-baseline gap-1">
           <span className={`text-2xl font-semibold tracking-tight tabular-nums ${latencyTone}`}>
@@ -90,12 +82,12 @@ export default function EndpointKpiStrip({
           </span>
           {latency_p95_ms !== null && <span className="text-xs text-text-muted">ms</span>}
         </div>
-        <p className="text-[11px] text-text-dim truncate">
+        <p className="text-xs text-text-muted break-words">
           {latency_p95_ms === null
             ? "Sin respuestas correctas en este rango"
             : [
                 latency_delta_pct !== null
-                  ? `${latency_delta_pct >= 0 ? "▲" : "▼"} ${Math.abs(latency_delta_pct).toFixed(0)} % vs. anterior`
+                  ? `${latency_delta_pct > 0 ? "▲" : "▼"} ${Math.abs(latency_delta_pct).toFixed(0)} % vs. anterior`
                   : null,
                 latency_p50_ms !== null ? `p50 ${Math.round(latency_p50_ms)} ms` : null,
                 `n = ${latency_n}`,
@@ -109,13 +101,12 @@ export default function EndpointKpiStrip({
       {/* 3. Próximo vencimiento */}
       <article
         onClick={next_expiry && onSelectExpiryCard ? onSelectExpiryCard : undefined}
-        className={`rounded-xl border border-border-base bg-bg-card px-4 py-3.5 flex flex-col justify-between gap-1.5 ${
+        className={`min-w-0 border-border-base px-3 py-1 flex flex-col gap-1 ${
           next_expiry && onSelectExpiryCard ? "cursor-pointer hover:border-border-subtle transition-colors" : ""
         }`}
       >
         <div className="flex items-center justify-between text-xs text-text-muted">
-          <span>Próximo vencimiento</span>
-          <Clock size={14} className="text-text-dim" aria-hidden="true" />
+          <span className="text-violet-300">Próximo vencimiento</span>
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className={`text-2xl font-semibold tracking-tight tabular-nums ${expiryTone}`}>
@@ -123,7 +114,7 @@ export default function EndpointKpiStrip({
           </span>
           {next_expiry !== null && <span className="text-xs text-text-muted">días</span>}
         </div>
-        <p className="text-[11px] text-text-dim truncate">
+        <p className="text-xs text-text-muted break-words">
           {next_expiry === null ? "Sin SSL o dominio vinculado" : next_expiry.label}
         </p>
       </article>
@@ -131,13 +122,12 @@ export default function EndpointKpiStrip({
       {/* 4. Cabeceras */}
       <article
         onClick={onSelectHeadersCard}
-        className={`rounded-xl border border-border-base bg-bg-card px-4 py-3.5 flex flex-col justify-between gap-1.5 ${
+        className={`min-w-0 border-border-base px-3 py-1 flex flex-col gap-1 ${
           onSelectHeadersCard ? "cursor-pointer hover:border-border-subtle transition-colors" : ""
         }`}
       >
         <div className="flex items-center justify-between text-xs text-text-muted">
-          <span>Cabeceras de seguridad</span>
-          <ShieldCheck size={14} className="text-text-dim" aria-hidden="true" />
+          <span className="text-violet-300">Cabeceras de seguridad</span>
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className={`text-2xl font-semibold tracking-tight ${headersTone}`}>
@@ -147,7 +137,7 @@ export default function EndpointKpiStrip({
             <span className="text-xs text-text-muted tabular-nums">{headers.score}/100</span>
           )}
         </div>
-        <p className="text-[11px] text-text-dim truncate">
+        <p className="text-xs text-text-muted break-words">
           {headers.grade === null
             ? "Sin evaluación vinculada"
             : headers.state === "healthy"

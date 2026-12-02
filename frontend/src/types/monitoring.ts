@@ -11,7 +11,7 @@ export interface MonitoringTarget {
   id: string;
   organization: string;
   name: string;
-  target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl";
+  target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl" | "heartbeat";
   endpoint: string;
   interval: number;
   enabled: boolean;
@@ -19,6 +19,11 @@ export interface MonitoringTarget {
   expected_status?: number;
   custom_headers?: Record<string, string>;
   request_body?: string;
+  keyword_text?: string;
+  keyword_condition?: "contains" | "not_contains";
+  heartbeat_grace_seconds?: number;
+  last_heartbeat_at?: string | null;
+  heartbeat_url?: string | null;
   max_latency_ms?: number;
   alert_after_failures?: number;
   last_checked_at: string | null;
@@ -79,7 +84,7 @@ export interface CreateTargetData {
   auto_coverage?: boolean;
   related_modules?: string[];
   name: string;
-  target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl";
+  target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl" | "heartbeat";
   endpoint: string;
   interval: number;
   enabled: boolean;
@@ -87,6 +92,9 @@ export interface CreateTargetData {
   expected_status?: number;
   custom_headers?: Record<string, string>;
   request_body?: string;
+  keyword_text?: string;
+  keyword_condition?: "contains" | "not_contains";
+  heartbeat_grace_seconds?: number;
   max_latency_ms?: number;
   alert_after_failures?: number;
   tags?: string[];
@@ -97,7 +105,7 @@ export interface CreateTargetData {
 
 export interface UpdateTargetData {
   name?: string;
-  target_type?: "http" | "https" | "tcp" | "dns" | "api" | "ssl";
+  target_type?: "http" | "https" | "tcp" | "dns" | "api" | "ssl" | "heartbeat";
   endpoint?: string;
   interval?: number;
   enabled?: boolean;
@@ -105,6 +113,9 @@ export interface UpdateTargetData {
   expected_status?: number;
   custom_headers?: Record<string, string>;
   request_body?: string;
+  keyword_text?: string;
+  keyword_condition?: "contains" | "not_contains";
+  heartbeat_grace_seconds?: number;
   max_latency_ms?: number;
   alert_after_failures?: number;
   tags?: string[];

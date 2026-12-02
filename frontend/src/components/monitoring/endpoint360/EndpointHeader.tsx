@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   BellOff,
+  Check,
+  Copy,
   Loader2,
   MoreHorizontal,
   Pause,
@@ -62,6 +64,7 @@ export default function EndpointHeader({
 }) {
   const { endpoint, state } = data;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copiedHeartbeat, setCopiedHeartbeat] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -93,9 +96,17 @@ export default function EndpointHeader({
     if (avail.status === "pending") return "Comprobación en curso";
     if (avail.status === "disabled") return "Sitio pausado";
     if (avail.status === "agent_managed") return "Gestionado por guardián Senti9";
+    if (avail.status === "passive") return "Monitoreo pasivo · espera pulsos externos";
     if (avail.status === "read_only") return "Sin permisos para ejecutar comprobaciones";
     return "Requiere suscripción activa";
   })();
+  const isHeartbeat = endpoint.target_type === "heartbeat";
+  const handleCopyHeartbeat = async () => {
+    if (!endpoint.heartbeat_url) return;
+    await navigator.clipboard.writeText(endpoint.heartbeat_url);
+    setCopiedHeartbeat(true);
+    window.setTimeout(() => setCopiedHeartbeat(false), 2000);
+  };
   const originLabel =
     endpoint.origin === "agent"
       ? `guardián ${endpoint.agent_probe_name || "Senti9"}`
@@ -113,25 +124,39 @@ export default function EndpointHeader({
               <ArrowLeft size={13} />
               <span>Sitios</span>
             </Link>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-text-main truncate">
+            <h1 className="text-xl sm:text-[1.75rem] font-semibold tracking-tight text-text-main break-words min-w-0">
               {endpoint.name}
             </h1>
-            <StatusPill
-              state={state.value}
-              since={state.since}
-              sincePrefix={state.since_prefix}
-            />
+            <span title={state.since ? new Date(state.since).toISOString() : undefined}><StatusPill
+              state={data.verdict.level === "warning" ? "degraded" : data.verdict.level === "danger" ? "down" : state.value}
+              label={data.verdict.level === "healthy" ? undefined : data.verdict.headline}
+              className="max-w-full whitespace-normal"
+            /></span>
           </div>
 
-          <p className="text-xs text-text-muted break-all">
-            <span className="font-mono text-text-dim">{endpoint.url}</span>
-            <span> · {endpoint.method}</span>
-            <span> · {formatIntervalShort(endpoint.interval_s)}</span>
-            <span> · origen {originLabel}</span>
-          </p>
+          {isHeartbeat ? (
+            <p className="text-xs text-text-muted break-all">
+              <span>Heartbeat pasivo</span>
+              <span> · {formatIntervalShort(endpoint.interval_s)}</span>
+              <span> · margen {endpoint.heartbeat_grace_seconds ?? 60} s</span>
+              {endpoint.heartbeat_url && (
+                <>
+                  <span> · </span>
+                  <span className="font-mono text-text-dim">{endpoint.heartbeat_url}</span>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="text-xs text-text-muted break-all">
+              <span className="font-mono text-text-dim">{endpoint.url}</span>
+              <span> · {endpoint.method}</span>
+              <span> · {formatIntervalShort(endpoint.interval_s)}</span>
+              <span> · origen {originLabel}</span>
+            </p>
+          )}
 
           {endpoint.destinations_count === 0 && (
-            <div className="flex items-center gap-2 text-xs text-amber-300 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300 pt-0.5">
               <BellOff size={13} className="shrink-0" aria-hidden="true" />
               <span>Nadie será notificado</span>
               <span className="text-text-dim">·</span>
@@ -146,7 +171,7 @@ export default function EndpointHeader({
           )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
           <div
             role="group"
             aria-label="Rango de tiempo"
@@ -172,20 +197,33 @@ export default function EndpointHeader({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={onScanNow}
-            disabled={scanning || scanBlocked}
-            title={scanBlocked ? scanBlockedReason : "Ejecutar comprobación inmediata"}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer !min-h-0"
-          >
-            {scanning ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <RefreshCw size={14} />
-            )}
-            <span>{scanning ? "Comprobando…" : "Comprobar ahora"}</span>
-          </button>
+          {isHeartbeat ? (
+            <button
+              type="button"
+              onClick={handleCopyHeartbeat}
+              disabled={!endpoint.heartbeat_url}
+              title="Copiar URL pública para cronjobs y workers"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-50 cursor-pointer !min-h-0"
+            >
+              {copiedHeartbeat ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copiedHeartbeat ? "URL copiada" : "Copiar URL de pulso"}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onScanNow}
+              disabled={scanning || scanBlocked}
+              title={scanBlocked ? scanBlockedReason : "Ejecutar comprobación inmediata"}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer !min-h-0"
+            >
+              {scanning ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <RefreshCw size={14} />
+              )}
+              <span>{scanning ? "Comprobando…" : "Comprobar ahora"}</span>
+            </button>
+          )}
 
           <div className="relative" ref={menuRef}>
             <button

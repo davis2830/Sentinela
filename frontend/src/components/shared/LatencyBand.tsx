@@ -118,6 +118,7 @@ export default function LatencyBand({
   bucketSeconds,
   latencyLimitMs,
   coverageSummary,
+  compact = false,
 }: {
   buckets: EndpointSeriesBucket[];
   gaps: EndpointGap[];
@@ -126,6 +127,7 @@ export default function LatencyBand({
   bucketSeconds: number;
   latencyLimitMs: number | null;
   coverageSummary?: string;
+  compact?: boolean;
 }) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -154,7 +156,7 @@ export default function LatencyBand({
 
   const EVENT_LANE_H = 24;
   const LAT_TOP = EVENT_LANE_H + 8;
-  const LAT_H = 224;
+  const LAT_H = compact ? 164 : 224;
   const LAT_BOT = 28;
   const LAT_PLOT_H = LAT_H - LAT_TOP - LAT_BOT;
 
@@ -306,7 +308,7 @@ export default function LatencyBand({
       className="rounded-2xl border border-border-base bg-bg-card overflow-hidden"
     >
       {/* Chart header with synchronized UTC readout & threshold pill */}
-      <div className="px-4 py-2.5 border-b border-border-base/70 flex items-center justify-between gap-3 flex-wrap min-h-[44px]">
+      <div className="relative px-4 py-2.5 border-b border-border-base/70 min-h-[44px]">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xs font-semibold text-text-main">
@@ -332,8 +334,11 @@ export default function LatencyBand({
           )}
         </div>
 
-        <div className="text-xs font-mono text-text-muted tabular-nums flex items-center gap-2 flex-wrap">
-          {hoverCluster && !hovered ? (
+        {(hoverCluster || hovered) && (
+        <div
+          className={`pointer-events-none absolute top-full z-10 mt-2 w-max max-w-[min(26rem,calc(100%-1.5rem))] rounded-lg border border-border-base bg-bg-card px-3 py-2 shadow-lg text-xs font-mono text-text-muted tabular-nums flex items-center gap-x-2 gap-y-1 flex-wrap [overflow-wrap:anywhere] ${(hoverCluster ? hoverCluster.x > W / 2 : (hoverIdx ?? 0) >= buckets.length / 2) ? "left-3" : "right-3"}`}
+        >
+          {hoverCluster ? (
             <span className="inline-flex items-center gap-2 font-sans">
               <span
                 className="h-2 w-2 rounded-full shrink-0"
@@ -390,13 +395,14 @@ export default function LatencyBand({
                 </span>
               )}
               {activeEvent && (
-                <span className="text-sky-300 font-sans">
-                  · {activeEvent.title}
+                <span className="basis-full border-t border-border-base/70 pt-1 font-sans text-sky-300">
+                  {activeEvent.title}
                 </span>
               )}
             </>
           ) : null}
         </div>
+        )}
       </div>
 
       <div ref={containerRef} className="w-full px-3 pt-3 pb-3 space-y-3">

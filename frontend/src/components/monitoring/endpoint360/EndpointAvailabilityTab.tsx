@@ -100,6 +100,7 @@ export default function EndpointAvailabilityTab({
   series,
   coverageSummary,
   daily30d,
+  kpis,
   refreshToken = 0,
 }: {
   targetId: string;
@@ -107,6 +108,7 @@ export default function EndpointAvailabilityTab({
   series: EndpointOverviewPayload["series"];
   coverageSummary?: string;
   daily30d: EndpointOverviewPayload["daily_30d"];
+  kpis: EndpointOverviewPayload["kpis"];
   refreshToken?: number;
 }) {
   const [filter, setFilter] = useState<CheckFilter>("all");
@@ -163,6 +165,10 @@ export default function EndpointAvailabilityTab({
     { key: "fail", label: "Fallidos", count: counts.fail },
   ];
 
+  const firstMeasuredDay = daily30d.days.findIndex(day => day.status !== "no_data");
+  const leadingGap = firstMeasuredDay < 0 ? daily30d.days.length : firstMeasuredDay;
+  const visibleDays = daily30d.days.slice(leadingGap);
+
   return (
     <div className="space-y-4">
       {/* Latency + proportional status charts */}
@@ -174,6 +180,7 @@ export default function EndpointAvailabilityTab({
         bucketSeconds={series.bucket_seconds}
         latencyLimitMs={series.latency_limit_ms}
         coverageSummary={coverageSummary}
+        compact={kpis.availability.coverage_pct < 25}
       />
 
       {/* Fixed 30-day bar strip */}
@@ -198,11 +205,12 @@ export default function EndpointAvailabilityTab({
           </div>
         </div>
 
+        {leadingGap > 0 && <p className="text-xs text-text-muted">{leadingGap} días iniciales sin datos</p>}
         <div
           className="grid gap-1"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, daily30d.days.length)}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, visibleDays.length)}, minmax(0, 1fr))` }}
         >
-          {daily30d.days.map((day) => {
+          {visibleDays.map((day) => {
             const tip = formatDayTooltip(day);
             return (
               <button
@@ -220,7 +228,7 @@ export default function EndpointAvailabilityTab({
           })}
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] text-text-dim min-h-4">
+        <div className="flex items-center justify-between gap-2 text-xs text-text-muted min-h-4">
           {hoveredDay ? (
             <span className="text-text-muted tabular-nums">{formatDayTooltip(hoveredDay)}</span>
           ) : (
@@ -230,9 +238,10 @@ export default function EndpointAvailabilityTab({
       </section>
 
       {/* Cursor-paginated check log (bounded width so rows remain scannable) */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] xl:items-start">
       <section
         aria-label="Últimas comprobaciones"
-        className="w-full max-w-5xl rounded-xl border border-border-base bg-bg-card overflow-hidden"
+        className="w-full min-w-0 rounded-xl border border-border-base bg-bg-card overflow-hidden"
       >
         <div className="px-4 py-3 border-b border-border-base/80 flex items-center justify-between gap-3 flex-wrap">
           <h3 className="text-sm font-semibold text-text-main">Últimas comprobaciones</h3>
@@ -295,9 +304,9 @@ export default function EndpointAvailabilityTab({
               const meta = STATUS_META[item.status] || STATUS_META.error;
               const Icon = meta.Icon;
               const isOpen = expandedCheckId === item.id;
-              const maxLat = item.applied_max_latency_ms || series.latency_limit_ms || 2000;
+              const maxLat = kpis.latency_p95_ms;
               const barRatio =
-                item.latency !== null && maxLat > 0
+                item.latency !== null && maxLat !== null && maxLat > 0
                   ? Math.max(4, Math.min(100, Math.round((item.latency / maxLat) * 100)))
                   : 0;
 
@@ -307,9 +316,9 @@ export default function EndpointAvailabilityTab({
                     type="button"
                     onClick={() => setExpandedCheckId(isOpen ? null : item.id)}
                     aria-expanded={isOpen}
-                    className="w-full min-h-[48px] px-4 py-2 flex items-center justify-between gap-4 text-left hover:bg-bg-card-hover/60 transition-colors cursor-pointer !min-h-[48px]"
+                    className="w-full min-h-[48px] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-left hover:bg-bg-card-hover/60 transition-colors cursor-pointer !min-h-[48px]"
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0 flex-1 basis-full sm:basis-auto">
                       <span className={`inline-flex items-center gap-1.5 text-xs font-medium shrink-0 ${meta.textCls}`}>
                         <Icon size={14} className="shrink-0" aria-hidden="true" />
                         <span>{meta.label}</span>
@@ -326,11 +335,11 @@ export default function EndpointAvailabilityTab({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0 text-xs">
-                      {item.latency !== null && (
+                    <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0 text-xs">
+                      {item.latency !== null && maxLat !== null && maxLat > 0 && (
                         <span
                           className="hidden sm:inline-block w-24 h-1.5 rounded-full bg-bg-dark overflow-hidden"
-                          title={`${Math.round(item.latency)} ms de ${maxLat} ms umbral`}
+                          title={`${Math.round(item.latency)} ms de ${maxLat} ms p95 del rango`}
                         >
                           <span
                             className={`block h-full rounded-full ${meta.barCls}`}
@@ -341,7 +350,7 @@ export default function EndpointAvailabilityTab({
                       <span className="font-mono text-text-main tabular-nums w-16 text-right">
                         {item.latency !== null ? `${Math.round(item.latency)} ms` : "—"}
                       </span>
-                      <span className="text-[11px] text-text-dim w-24 text-right truncate">
+                      <span className="text-xs text-text-muted ml-auto sm:ml-0 sm:w-24 text-right">
                         <RelativeTime value={item.checked_at} className="font-sans tabular-nums" />
                       </span>
                       {isOpen ? (
@@ -355,19 +364,19 @@ export default function EndpointAvailabilityTab({
                   {isOpen && (
                     <div className="px-4 py-3 bg-bg-dark/45 border-t border-border-base/40 text-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <p className="text-[11px] text-text-dim">Fecha y hora exacta</p>
+                        <p className="text-xs text-text-muted">Fecha y hora exacta</p>
                         <p className="font-mono text-text-main mt-0.5">
                           {formatUtcTimestamp(item.checked_at)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-text-dim">Código HTTP / esperado</p>
+                        <p className="text-xs text-text-muted">Código HTTP / esperado</p>
                         <p className="font-mono text-text-main mt-0.5">
                           {item.http_status ?? "—"} / esperado {item.expected_status ?? "—"}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-text-dim">Umbral de lentitud aplicado</p>
+                        <p className="text-xs text-text-muted">Umbral de lentitud aplicado</p>
                         <p className="font-mono text-text-main mt-0.5">
                           {item.applied_max_latency_ms !== null
                             ? `${item.applied_max_latency_ms} ms`
@@ -376,7 +385,7 @@ export default function EndpointAvailabilityTab({
                       </div>
                       {item.diagnostic && (
                         <div className="sm:col-span-3">
-                          <p className="text-[11px] text-text-dim">Diagnóstico</p>
+                          <p className="text-xs text-text-muted">Diagnóstico</p>
                           <p className="text-text-muted mt-0.5 break-words">{item.diagnostic}</p>
                         </div>
                       )}
@@ -402,6 +411,22 @@ export default function EndpointAvailabilityTab({
           </div>
         )}
       </section>
+        <aside className="border-t border-border-base px-3 py-3" aria-label="Resumen del rango">
+          <h3 className="text-sm font-semibold">Resumen del rango</h3>
+          <dl className="mt-2 divide-y divide-border-base text-xs">
+            {[
+              ["Latencia p50", kpis.latency_p50_ms === null ? "—" : `${Math.round(kpis.latency_p50_ms)} ms`],
+              ["Latencia p95", kpis.latency_p95_ms === null ? "—" : `${Math.round(kpis.latency_p95_ms)} ms`],
+              ["Cobertura", `${Math.round(kpis.availability.coverage_pct)} %`],
+              ["Comprobaciones", kpis.availability.total_checks],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-2 py-2">
+                <dt className="text-text-muted">{label}</dt><dd className="tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      </div>
     </div>
   );
 }

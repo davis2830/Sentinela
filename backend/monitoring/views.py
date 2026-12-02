@@ -96,6 +96,9 @@ class MonitoringTargetListView(APIView):
                 expected_status=serializer.validated_data.get("expected_status", 200),
                 custom_headers=serializer.validated_data.get("custom_headers", {}),
                 request_body=serializer.validated_data.get("request_body", ""),
+                keyword_text=serializer.validated_data.get("keyword_text", ""),
+                keyword_condition=serializer.validated_data.get("keyword_condition", "contains"),
+                heartbeat_grace_seconds=serializer.validated_data.get("heartbeat_grace_seconds", 60),
                 max_latency_ms=serializer.validated_data.get("max_latency_ms", 2000),
                 alert_after_failures=serializer.validated_data.get("alert_after_failures", 2),
             )
@@ -472,7 +475,9 @@ class MonitoringTargetBulkScanView(APIView):
 
             return success_response(
                 enqueue_many(
-                    MonitoringTarget.objects.filter(organization_id=request.user.organization_id, enabled=True),
+                    MonitoringTarget.objects.filter(
+                        organization_id=request.user.organization_id, enabled=True
+                    ).exclude(target_type="heartbeat"),
                     run_monitoring_check,
                     report=True,
                 )

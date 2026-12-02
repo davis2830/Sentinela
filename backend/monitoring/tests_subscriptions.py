@@ -153,8 +153,8 @@ class EntitlementTests(TestCase):
                 response = self.client.post(
                     "/api/v1/monitoring/",
                     {
-                        "name": "Configured API",
-                        "target_type": "api",
+                        "name": "Configured Web",
+                        "target_type": "https",
                         "endpoint": "https://8.8.8.8/health",
                         "related_modules": [],
                         "http_method": "POST",

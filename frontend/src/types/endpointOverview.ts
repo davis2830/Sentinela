@@ -150,12 +150,17 @@ export interface EndpointOverviewPayload {
     id: string;
     name: string;
     url: string;
-    target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl" | string;
+    target_type: "http" | "https" | "tcp" | "dns" | "api" | "ssl" | "heartbeat" | string;
     method: string;
     expected_status: number;
     interval_s: number;
     allowed_intervals?: AllowedIntervalOption[];
     total_checks_count?: number;
+    keyword_text?: string;
+    keyword_condition?: "contains" | "not_contains" | string;
+    heartbeat_grace_seconds?: number;
+    last_heartbeat_at?: number | null;
+    heartbeat_url?: string | null;
     max_latency_ms: number;
     timeout_s: number;
     alert_after_failures: number;

@@ -103,6 +103,9 @@ def enqueue_scan(resource, task):
     if getattr(resource, "runner_type", None) == "agent":
         # Agent work is dispatched by its authenticated heartbeat, never by cloud.
         raise ScanLimited(1, pending=True)
+    if getattr(resource, "target_type", None) == "heartbeat":
+        # Passive heartbeat targets never run outbound cloud probes.
+        raise ScanLimited(1, pending=True)
     token = reserve(resource)
     from .executions import record
 

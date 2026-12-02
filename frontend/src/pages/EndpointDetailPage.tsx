@@ -277,7 +277,7 @@ export default function EndpointDetailPage() {
       : "cloud";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       <EndpointHeader
         data={data}
         backTo={safeReturnTo}
@@ -337,8 +337,8 @@ export default function EndpointDetailPage() {
             }}
           />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+            <div className="xl:col-span-2 min-w-0">
               <LatencyBand
                 buckets={data.series.buckets}
                 gaps={data.series.gaps}
@@ -347,6 +347,7 @@ export default function EndpointDetailPage() {
                 bucketSeconds={data.series.bucket_seconds}
                 latencyLimitMs={data.series.latency_limit_ms}
                 coverageSummary={data.kpis.availability.coverage_summary}
+                compact={data.kpis.availability.coverage_pct < 25}
               />
             </div>
 
@@ -422,6 +423,7 @@ export default function EndpointDetailPage() {
           range={range}
           series={data.series}
           coverageSummary={data.kpis.availability.coverage_summary}
+          kpis={data.kpis}
           daily30d={data.daily_30d}
           refreshToken={availabilityRefreshToken}
         />

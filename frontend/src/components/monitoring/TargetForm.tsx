@@ -1,3 +1,4 @@
+import { HTTP_METHODS, MonitorSettingOptions } from "./MonitorSettingOptions";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -5,7 +6,6 @@ import {
   Loader2,
   Globe,
   Server,
-  Plug,
   Lock,
   Sparkles,
   AlertTriangle,
@@ -20,6 +20,7 @@ import {
   Network,
   Waypoints,
   Webhook,
+  HeartPulse,
   Cloud,
 } from "lucide-react";
 import ModalSurface from "../common/ModalSurface";
@@ -43,7 +44,7 @@ const protocols = [
   {
     type: "https" as const,
     label: "HTTPS",
-    desc: "Web segura con TLS / SSL",
+    desc: "Sitio o endpoint web seguro con TLS / SSL",
     icon: ShieldCheck,
     placeholder: "https://mi-servicio.com",
     namePlaceholder: "ej: Portal Web Principal",
@@ -51,7 +52,7 @@ const protocols = [
   {
     type: "http" as const,
     label: "HTTP",
-    desc: "Web sin cifrado o interna",
+    desc: "Sitio o servicio web sin cifrado o interno",
     icon: Globe,
     placeholder: "http://192.168.1.50:8080",
     namePlaceholder: "ej: Servicio Interno",
@@ -59,36 +60,57 @@ const protocols = [
   {
     type: "tcp" as const,
     label: "TCP Port",
-    desc: "Puertos de red (BD, LDAP, SSH)",
+    desc: "Puertos de red (BD, LDAP, Redis, SSH)",
     icon: Network,
     placeholder: "10.138.15.10:5432",
     namePlaceholder: "ej: BD PostgreSQL Producción",
   },
   {
-    type: "dns" as const,
-    label: "DNS",
-    desc: "Resolución de nombres y registros",
+    type: "heartbeat" as const,
+    label: "Heartbeat / Cron",
+    desc: "Pulso pasivo enviado por tus cronjobs o backups",
+    icon: HeartPulse,
+    placeholder: "heartbeat://passive",
+    namePlaceholder: "ej: Backup Nocturno BD",
+  },
+];
+
+const legacyProtocols: Record<
+  string,
+  {
+    type: MonitoringTarget["target_type"];
+    label: string;
+    desc: string;
+    icon: typeof Globe;
+    placeholder: string;
+    namePlaceholder: string;
+  }
+> = {
+  dns: {
+    type: "dns",
+    label: "DNS (heredado)",
+    desc: "Los nuevos monitores DNS se crean en Registros DNS (/dns)",
     icon: Waypoints,
     placeholder: "dominio.com.gt",
     namePlaceholder: "ej: DNS Corporativo Primario",
   },
-  {
-    type: "api" as const,
-    label: "API REST",
-    desc: "HTTP con método, headers y cuerpo",
+  api: {
+    type: "api",
+    label: "API (heredado)",
+    desc: "Los nuevos monitores API se crean en Endpoints API (/api-checks)",
     icon: Webhook,
     placeholder: "https://api.empresa.com/v1/health",
-    namePlaceholder: "ej: API Gateway / Core",
+    namePlaceholder: "ej: API Gateway",
   },
-  {
-    type: "ssl" as const,
-    label: "SSL",
-    desc: "Vencimiento y validez de certificado",
+  ssl: {
+    type: "ssl",
+    label: "SSL (heredado)",
+    desc: "Los nuevos monitores SSL se crean en Certificados SSL (/ssl)",
     icon: Lock,
     placeholder: "dominio.com.gt",
-    namePlaceholder: "ej: Certificado Wildcard",
+    namePlaceholder: "ej: Certificado SSL",
   },
-];
+};
 
 const commonPorts = [
   { label: "5432 Postgres", port: "5432" },
@@ -107,48 +129,6 @@ const tagSuggestions = [
   "api",
   "infra",
   "onboarding",
-];
-
-const COMMON_HTTP_STATUSES = [
-  {
-    group: "2xx · Éxito (Recomendado)",
-    codes: [
-      { code: 200, label: "200 — OK (Estándar para webs y APIs)" },
-      { code: 201, label: "201 — Created (Recurso creado exitosamente)" },
-      { code: 202, label: "202 — Accepted (Petición aceptada / En proceso)" },
-      { code: 204, label: "204 — No Content (Éxito sin cuerpo de respuesta)" },
-    ],
-  },
-  {
-    group: "3xx · Redirecciones",
-    codes: [
-      { code: 301, label: "301 — Moved Permanently (Redirección fija)" },
-      { code: 302, label: "302 — Found (Redirección temporal)" },
-      { code: 304, label: "304 — Not Modified (Caché válida)" },
-      { code: 307, label: "307 — Temporary Redirect (Redirección estricta)" },
-      { code: 308, label: "308 — Permanent Redirect (Redirección estricta)" },
-    ],
-  },
-  {
-    group: "4xx · Respuestas de cliente (Casos especiales)",
-    codes: [
-      { code: 400, label: "400 — Bad Request" },
-      { code: 401, label: "401 — Unauthorized (Requiere autenticación)" },
-      { code: 403, label: "403 — Forbidden (Acceso denegado)" },
-      { code: 404, label: "404 — Not Found (Validar recurso inexistente)" },
-      { code: 405, label: "405 — Method Not Allowed" },
-      { code: 422, label: "422 — Unprocessable Entity" },
-      { code: 429, label: "429 — Too Many Requests (Rate limit)" },
-    ],
-  },
-  {
-    group: "5xx · Respuestas de servidor",
-    codes: [
-      { code: 500, label: "500 — Internal Server Error" },
-      { code: 502, label: "502 — Bad Gateway" },
-      { code: 503, label: "503 — Service Unavailable" },
-    ],
-  },
 ];
 
 export default function TargetForm({
@@ -196,6 +176,12 @@ export default function TargetForm({
     setHttpMethod,
     expectedStatus,
     setExpectedStatus,
+    keywordText,
+    setKeywordText,
+    keywordCondition,
+    setKeywordCondition,
+    heartbeatGraceSeconds,
+    setHeartbeatGraceSeconds,
     maxLatencyMs,
     setMaxLatencyMs,
     headersJson,
@@ -221,7 +207,15 @@ export default function TargetForm({
   );
   const urlInputRef = useRef<HTMLInputElement>(null);
 
-  // Autofocus on URL upon open
+  const isHeartbeat = targetType === "heartbeat";
+  const currentProtocolObj =
+    protocols.find((p) => p.type === targetType) ||
+    legacyProtocols[targetType] ||
+    protocols[0];
+  const visibleProtocols =
+    target && legacyProtocols[target.target_type]
+      ? [...protocols, legacyProtocols[target.target_type]]
+      : protocols;
   useEffect(() => {
     urlInputRef.current?.focus();
   }, []);
@@ -275,6 +269,7 @@ export default function TargetForm({
       setTargetType("http");
     } else if (
       !trimmed.startsWith("http") &&
+      targetType !== "heartbeat" &&
       /^[a-zA-Z0-9.-]+:\d+$/.test(trimmed) &&
       targetType !== "tcp"
     ) {
@@ -330,9 +325,6 @@ export default function TargetForm({
       }
     }
   };
-
-  const currentProtocolObj =
-    protocols.find((p) => p.type === targetType) || protocols[0];
 
   return createPortal(
     <div
@@ -397,18 +389,18 @@ export default function TargetForm({
                     <button
                       type="button"
                       onClick={() => {
-                        applyTemplate("api");
+                        applyTemplate("heartbeat");
                         setShowTemplates(false);
                       }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-text-muted hover:text-text-main hover:bg-bg-card-hover transition-colors"
                     >
-                      <Plug size={15} className="text-amber-400 shrink-0" />
+                      <HeartPulse size={15} className="text-emerald-400 shrink-0" />
                       <div>
                         <div className="font-semibold text-text-main">
-                          API REST
+                          Cron / Backup (Heartbeat)
                         </div>
                         <div className="text-[11px] text-text-dim">
-                          JSON · Método GET · 30 s
+                          Pulso cada 1 h · margen 5 min
                         </div>
                       </div>
                     </button>
@@ -477,57 +469,70 @@ export default function TargetForm({
             </div>
           )}
 
-          {/* 1. URL o Endpoint (Primer campo, foco inicial) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="target-endpoint"
-                className="font-semibold text-xs text-text-main"
-              >
-                URL o endpoint <span className="text-accent-green">*</span>
-              </label>
-              {targetType === "tcp" && (
-                <span className="text-[11px] text-text-dim">
-                  Formato: host:puerto
-                </span>
+          {/* 1. URL o Endpoint (oculto en Heartbeat pasivo) */}
+          {!isHeartbeat ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="target-endpoint"
+                  className="font-semibold text-xs text-text-main"
+                >
+                  URL o endpoint <span className="text-accent-green">*</span>
+                </label>
+                {targetType === "tcp" && (
+                  <span className="text-[11px] text-text-dim">
+                    Formato: host:puerto
+                  </span>
+                )}
+              </div>
+
+              <input
+                ref={urlInputRef}
+                id="target-endpoint"
+                type="text"
+                required
+                value={endpoint}
+                onChange={(e) => handleEndpointChange(e.target.value)}
+                onBlur={handleEndpointBlur}
+                placeholder={currentProtocolObj.placeholder}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border-base bg-bg-dark font-mono text-xs text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green transition-colors"
+              />
+
+              {/* Duplicates warning */}
+              {duplicateTarget && (
+                <div className="flex items-center gap-1.5 text-amber-400 font-medium text-[11px] mt-1">
+                  <AlertTriangle size={13} className="shrink-0" />
+                  <span>
+                    Ya existe un target registrado (
+                    <strong>{duplicateTarget.name}</strong>) con esta misma URL.
+                  </span>
+                </div>
+              )}
+
+              {/* Internal network suggestion notice */}
+              {isInternalHost && runnerType === "cloud" && (
+                <div className="flex items-center gap-1.5 text-sky-400 text-[11px] mt-1 bg-sky-500/10 border border-sky-500/20 p-2 rounded-lg">
+                  <AlertCircle size={13} className="shrink-0" />
+                  <span>
+                    Esta dirección parece ser privada o interna. Te sugerimos
+                    usar el ejecutor <strong>Guardián Senti9</strong> para
+                    alcanzarla.
+                  </span>
+                </div>
               )}
             </div>
-
-            <input
-              ref={urlInputRef}
-              id="target-endpoint"
-              type="text"
-              required
-              value={endpoint}
-              onChange={(e) => handleEndpointChange(e.target.value)}
-              onBlur={handleEndpointBlur}
-              placeholder={currentProtocolObj.placeholder}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border-base bg-bg-dark font-mono text-xs text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green transition-colors"
-            />
-
-            {/* Duplicates warning */}
-            {duplicateTarget && (
-              <div className="flex items-center gap-1.5 text-amber-400 font-medium text-[11px] mt-1">
-                <AlertTriangle size={13} className="shrink-0" />
-                <span>
-                  Ya existe un target registrado (
-                  <strong>{duplicateTarget.name}</strong>) con esta misma URL.
-                </span>
-              </div>
-            )}
-
-            {/* Internal network suggestion notice */}
-            {isInternalHost && runnerType === "cloud" && (
-              <div className="flex items-center gap-1.5 text-sky-400 text-[11px] mt-1 bg-sky-500/10 border border-sky-500/20 p-2 rounded-lg">
-                <AlertCircle size={13} className="shrink-0" />
-                <span>
-                  Esta dirección parece ser privada o interna. Te sugerimos
-                  usar el ejecutor <strong>Guardián Senti9</strong> para
-                  alcanzarla.
-                </span>
-              </div>
-            )}
-          </div>
+          ) : (
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
+              <p className="text-xs font-semibold text-emerald-300">
+                Monitoreo pasivo para cronjobs, backups o workers
+              </p>
+              <p className="text-[11px] text-text-muted">
+                {target?.heartbeat_url
+                  ? `URL actual de pulso: ${target.heartbeat_url}`
+                  : "Al crear el monitor, Sentinel generará una URL única para que tu tarea envíe un pulso GET/POST/HEAD al finalizar."}
+              </p>
+            </div>
+          )}
 
           {/* 2. Nombre y Protocolo */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -536,7 +541,7 @@ export default function TargetForm({
                 htmlFor="target-name"
                 className="font-semibold text-xs text-text-main"
               >
-                Nombre del target <span className="text-accent-green">*</span>
+                Nombre del sitio <span className="text-accent-green">*</span>
               </label>
               <input
                 id="target-name"
@@ -558,7 +563,7 @@ export default function TargetForm({
                 Protocolo
               </label>
               <div className="flex flex-wrap items-center gap-1">
-                {protocols.map((p) => {
+                {visibleProtocols.map((p) => {
                   const active = targetType === p.type;
                   const IconComponent = p.icon;
                   return (
@@ -579,6 +584,11 @@ export default function TargetForm({
                   );
                 })}
               </div>
+              {!target && (
+                <p className="text-[11px] text-text-dim">
+                  SSL, DNS y APIs cuentan con sus módulos dedicados en el menú.
+                </p>
+              )}
             </div>
           </div>
 
@@ -629,11 +639,12 @@ export default function TargetForm({
             </div>
           )}
 
-          {/* 3. Ejecutor del Sondeo */}
-          <div className="space-y-1.5">
-            <label className="font-semibold text-xs text-text-main block">
-              Ejecutor del sondeo
-            </label>
+          {/* 3. Ejecutor del Sondeo (solo modos activos) */}
+          {!isHeartbeat && (
+            <div className="space-y-1.5">
+              <label className="font-semibold text-xs text-text-main block">
+                Ejecutor del sondeo
+              </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
@@ -734,9 +745,10 @@ export default function TargetForm({
               </div>
             )}
           </div>
+          )}
 
           {/* 4. Cobertura adicional vinculada (SSL, DNS, Cabeceras) */}
-          {isHttpType && canAutoProvision && (
+          {isHttpType && canAutoProvision && !isHeartbeat && (
             <label className="flex items-start gap-3 p-3 rounded-xl border border-border-base bg-bg-dark/50 hover:bg-bg-card-hover cursor-pointer transition-colors">
               <input
                 type="checkbox"
@@ -757,47 +769,87 @@ export default function TargetForm({
             </label>
           )}
 
-          {/* 5. Intervalo & Umbral de Alertas */}
+          {/* 5. Intervalo / Pulso & Umbral de Alertas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {/* Intervalo */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="font-semibold text-xs text-text-main block">
-                  Frecuencia de sondeo
+                  {isHeartbeat ? "Período esperado del pulso" : "Frecuencia de sondeo"}
                 </label>
                 <span className="text-[11px] font-mono text-text-dim">
                   mín. {formatCheckInterval(minAllowedInterval)}
                 </span>
               </div>
-              <CheckIntervalSelector
-                value={interval}
-                minAllowedInterval={minAllowedInterval}
-                onChange={setInterval}
-                variant="buttons"
-              />
+              {isHeartbeat ? (
+                <select
+                  aria-label="Período esperado del pulso"
+                  value={interval}
+                  onChange={(e) => setInterval(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main focus:outline-none focus:border-accent-green"
+                >
+                  {[
+                    { value: 60, label: "Cada 1 min (Pro)" },
+                    { value: 300, label: "Cada 5 min" },
+                    { value: 900, label: "Cada 15 min" },
+                    { value: 1800, label: "Cada 30 min" },
+                    { value: 3600, label: "Cada 1 h" },
+                    { value: 21600, label: "Cada 6 h" },
+                    { value: 43200, label: "Cada 12 h" },
+                    { value: 86400, label: "Cada 24 h" },
+                    { value: 604800, label: "Cada 7 d" },
+                  ].map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      disabled={opt.value < minAllowedInterval}
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <CheckIntervalSelector
+                  value={interval}
+                  minAllowedInterval={minAllowedInterval}
+                  onChange={setInterval}
+                  variant="buttons"
+                />
+              )}
             </div>
 
-            {/* Alertas & Squad */}
+            {/* Alertas & Squad / Grace */}
             <div className="space-y-1.5">
               <label className="font-semibold text-xs text-text-main block">
-                Parámetros de alerta
+                {isHeartbeat ? "Margen de gracia y equipo" : "Parámetros de alerta"}
               </label>
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 text-[11px] text-text-muted whitespace-nowrap">
-                  <span>Alertar tras</span>
-                  <select
-                    value={alertAfterFailures}
-                    onChange={(e) =>
-                      setAlertAfterFailures(Number(e.target.value))
-                    }
-                    className="px-2 py-1.5 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main focus:outline-none"
-                  >
-                    <option value={1}>1 fallo</option>
-                    <option value={2}>2 fallos</option>
-                    <option value={3}>3 fallos</option>
-                    <option value={5}>5 fallos</option>
-                  </select>
-                </div>
+                {isHeartbeat ? (
+                  <div className="flex items-center gap-1.5 text-[11px] text-text-muted whitespace-nowrap">
+                    <span>Gracia (s)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={86400}
+                      value={heartbeatGraceSeconds}
+                      onChange={(e) => setHeartbeatGraceSeconds(Number(e.target.value))}
+                      className="w-20 px-2 py-1.5 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 text-[11px] text-text-muted whitespace-nowrap">
+                    <span>Alertar tras</span>
+                    <select
+                      value={alertAfterFailures}
+                      onChange={(e) =>
+                        setAlertAfterFailures(Number(e.target.value))
+                      }
+                      className="px-2 py-1.5 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main focus:outline-none"
+                    >
+                      <MonitorSettingOptions field="failures" saved={target?.alert_after_failures} />
+                    </select>
+                  </div>
+                )}
 
                 <div className="flex-1 min-w-0">
                   <select
@@ -842,12 +894,7 @@ export default function TargetForm({
                       onChange={(e) => setHttpMethod(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border-base bg-bg-dark text-xs text-text-main font-mono"
                     >
-                      <option value="GET">GET</option>
-                      <option value="POST">POST</option>
-                      <option value="HEAD">HEAD</option>
-                      <option value="PUT">PUT</option>
-                      <option value="PATCH">PATCH</option>
-                      <option value="DELETE">DELETE</option>
+                      {HTTP_METHODS.map(method => <option key={method}>{method}</option>)}
                     </select>
                   </div>
 
@@ -860,22 +907,7 @@ export default function TargetForm({
                       onChange={(e) => setExpectedStatus(Number(e.target.value))}
                       className="w-full px-2 py-1.5 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main focus:outline-none focus:border-accent-green cursor-pointer"
                     >
-                      {!COMMON_HTTP_STATUSES.some((g) =>
-                        g.codes.some((c) => c.code === expectedStatus),
-                      ) && (
-                        <option value={expectedStatus}>
-                          {expectedStatus} (Personalizado)
-                        </option>
-                      )}
-                      {COMMON_HTTP_STATUSES.map((group) => (
-                        <optgroup key={group.group} label={group.group}>
-                          {group.codes.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
+                      <MonitorSettingOptions field="status" saved={target?.expected_status} />
                     </select>
                   </div>
 
@@ -883,12 +915,49 @@ export default function TargetForm({
                     <label className="block text-[11px] text-text-muted mb-1 font-medium">
                       Límite latencia (ms)
                     </label>
-                    <input
-                      type="number"
+                    <select
+                      aria-label="Límite de latencia"
                       value={maxLatencyMs}
                       onChange={(e) => setMaxLatencyMs(Number(e.target.value))}
-                      placeholder="2000"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border-base bg-bg-dark font-mono text-xs text-text-main"
+                    >
+                      <MonitorSettingOptions field="latency" saved={target?.max_latency_ms} />
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {/* Keyword Verification (HTTP/HTTPS) */}
+              {isHttpType && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-text-muted mb-1 font-medium">
+                      Validación de contenido
+                    </label>
+                    <select
+                      value={keywordCondition}
+                      onChange={(e) =>
+                        setKeywordCondition(
+                          e.target.value === "not_contains" ? "not_contains" : "contains",
+                        )
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-border-base bg-bg-dark text-xs text-text-main"
+                    >
+                      <option value="contains">Debe contener</option>
+                      <option value="not_contains">No debe contener</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] text-text-muted mb-1 font-medium">
+                      Palabra clave o texto esperado (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={255}
+                      value={keywordText}
+                      onChange={(e) => setKeywordText(e.target.value)}
+                      placeholder="Vacío = solo valida código HTTP"
+                      className="w-full px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-xs text-text-main placeholder:text-text-dim"
                     />
                   </div>
                 </div>
@@ -1055,23 +1124,25 @@ export default function TargetForm({
 
           {/* Footer Actions */}
           <footer className="pt-3 border-t border-border-base flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={handleTestConnection}
-              disabled={testingConnection || runnerType === "agent"}
-              className="px-3.5 py-2 rounded-xl border border-border-base bg-bg-dark hover:bg-bg-card-hover text-text-muted hover:text-text-main transition-colors text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
-              title={
-                runnerType === "agent"
-                  ? "Las pruebas de red interna se ejecutan directamente en el agente Senti9"
-                  : "Probar conexión antes de guardar"
-              }
-            >
-              <Loader2
-                size={13}
-                className={testingConnection ? "animate-spin" : "hidden"}
-              />
-              <span>Probar configuración</span>
-            </button>
+            {!isHeartbeat && (
+              <button
+                type="button"
+                onClick={handleTestConnection}
+                disabled={testingConnection || runnerType === "agent"}
+                className="px-3.5 py-2 rounded-xl border border-border-base bg-bg-dark hover:bg-bg-card-hover text-text-muted hover:text-text-main transition-colors text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                title={
+                  runnerType === "agent"
+                    ? "Las pruebas de red interna se ejecutan directamente en el agente Senti9"
+                    : "Probar conexión antes de guardar"
+                }
+              >
+                <Loader2
+                  size={13}
+                  className={testingConnection ? "animate-spin" : "hidden"}
+                />
+                <span>Probar configuración</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-2 ml-auto">
               <button

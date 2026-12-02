@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bell,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Layers,
   Loader2,
   Pause,
@@ -25,7 +27,7 @@ import type {
 import DarkListbox, { type DarkListboxOption } from "../../shared/DarkListbox";
 import StatusPill from "../../shared/StatusPill";
 
-const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
+import { HTTP_METHODS, MonitorSettingOptions } from "../MonitorSettingOptions";
 
 type LinkableModule = Exclude<CoverageModuleKey, "uptime">;
 
@@ -72,7 +74,7 @@ function SectionShell({
           <Icon size={16} className="text-text-muted shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-text-main">{title}</h3>
-            <p className="text-[11px] text-text-dim truncate">{summary}</p>
+            <p className="text-xs text-text-muted truncate">{summary}</p>
           </div>
         </div>
         {open ? (
@@ -113,11 +115,11 @@ export default function EndpointConfigTab({
   onRequestDelete: () => void;
 }) {
   const navigate = useNavigate();
-  const [openMonitoring, setOpenMonitoring] = useState(true);
+  const [openMonitoring, setOpenMonitoring] = useState(false);
   const [openNotifications, setOpenNotifications] = useState(
     focusSection === "notifications",
   );
-  const [openCoverage, setOpenCoverage] = useState(true);
+  const [openCoverage, setOpenCoverage] = useState(false);
 
   useEffect(() => {
     if (focusSection === "notifications") setOpenNotifications(true);
@@ -130,6 +132,14 @@ export default function EndpointConfigTab({
   const [url, setUrl] = useState(endpoint.url);
   const [method, setMethod] = useState(endpoint.method || "GET");
   const [expectedStatus, setExpectedStatus] = useState(String(endpoint.expected_status ?? 200));
+  const [keywordText, setKeywordText] = useState(endpoint.keyword_text ?? "");
+  const [keywordCondition, setKeywordCondition] = useState<"contains" | "not_contains">(
+    endpoint.keyword_condition === "not_contains" ? "not_contains" : "contains",
+  );
+  const [heartbeatGraceSeconds, setHeartbeatGraceSeconds] = useState(
+    String(endpoint.heartbeat_grace_seconds ?? 60),
+  );
+  const [copiedPulseUrl, setCopiedPulseUrl] = useState(false);
   const [intervalS, setIntervalS] = useState(endpoint.interval_s);
   const [maxLatencyMs, setMaxLatencyMs] = useState(String(endpoint.max_latency_ms ?? 2000));
   const [alertAfterFailures, setAlertAfterFailures] = useState(
@@ -143,6 +153,11 @@ export default function EndpointConfigTab({
     setUrl(endpoint.url);
     setMethod(endpoint.method || "GET");
     setExpectedStatus(String(endpoint.expected_status ?? 200));
+    setKeywordText(endpoint.keyword_text ?? "");
+    setKeywordCondition(
+      endpoint.keyword_condition === "not_contains" ? "not_contains" : "contains",
+    );
+    setHeartbeatGraceSeconds(String(endpoint.heartbeat_grace_seconds ?? 60));
     setIntervalS(endpoint.interval_s);
     setMaxLatencyMs(String(endpoint.max_latency_ms ?? 2000));
     setAlertAfterFailures(String(endpoint.alert_after_failures ?? 2));
@@ -153,28 +168,43 @@ export default function EndpointConfigTab({
     resetForm();
   }, [endpoint]);
 
+  const isHeartbeat = endpoint.target_type === "heartbeat";
+  const isWebHttp = !["tcp", "dns", "heartbeat"].includes(endpoint.target_type);
+
   const isDirty = useMemo(() => {
+    if (name.trim() !== endpoint.name || intervalS !== endpoint.interval_s) {
+      return true;
+    }
+    if (isHeartbeat) {
+      return Number(heartbeatGraceSeconds) !== (endpoint.heartbeat_grace_seconds ?? 60);
+    }
     return (
-      name.trim() !== endpoint.name ||
       url.trim() !== endpoint.url ||
       method !== (endpoint.method || "GET") ||
       Number(expectedStatus) !== endpoint.expected_status ||
-      intervalS !== endpoint.interval_s ||
       Number(maxLatencyMs) !== endpoint.max_latency_ms ||
-      Number(alertAfterFailures) !== endpoint.alert_after_failures
+      Number(alertAfterFailures) !== endpoint.alert_after_failures ||
+      (isWebHttp &&
+        (keywordText.trim() !== (endpoint.keyword_text ?? "") ||
+          keywordCondition !== (endpoint.keyword_condition || "contains")))
     );
   }, [
     name,
     url,
     method,
     expectedStatus,
+    keywordText,
+    keywordCondition,
+    heartbeatGraceSeconds,
     intervalS,
     maxLatencyMs,
     alertAfterFailures,
     endpoint,
+    isHeartbeat,
+    isWebHttp,
   ]);
 
-  const urlChanged = url.trim() !== endpoint.url;
+  const urlChanged = !isHeartbeat && url.trim() !== endpoint.url;
 
   const intervalListboxOptions: DarkListboxOption[] = useMemo(() => {
     const serverIntervals = endpoint.allowed_intervals ?? [];
@@ -204,15 +234,28 @@ export default function EndpointConfigTab({
     setSavingForm(true);
     setFormFeedback(null);
     try {
-      await api.patch(`monitoring/${endpoint.id}/`, {
-        name: name.trim(),
-        endpoint: url.trim(),
-        http_method: method,
-        expected_status: Number(expectedStatus),
-        interval: intervalS,
-        max_latency_ms: Number(maxLatencyMs),
-        alert_after_failures: Number(alertAfterFailures),
-      });
+      const payload = isHeartbeat
+        ? {
+            name: name.trim(),
+            interval: intervalS,
+            heartbeat_grace_seconds: Math.max(0, Number(heartbeatGraceSeconds) || 0),
+          }
+        : {
+            name: name.trim(),
+            endpoint: url.trim(),
+            http_method: method,
+            expected_status: Number(expectedStatus),
+            interval: intervalS,
+            max_latency_ms: Number(maxLatencyMs),
+            alert_after_failures: Number(alertAfterFailures),
+            ...(isWebHttp
+              ? {
+                  keyword_text: keywordText.trim(),
+                  keyword_condition: keywordCondition,
+                }
+              : {}),
+          };
+      await api.patch(`monitoring/${endpoint.id}/`, payload);
       await onSaved();
       setFormFeedback({ ok: true, text: "Configuración guardada." });
     } catch {
@@ -299,24 +342,38 @@ export default function EndpointConfigTab({
     }
   };
 
-  const isWebHttp = !["tcp", "dns"].includes(endpoint.target_type);
   const originLabel =
     endpoint.origin === "agent"
       ? `Guardián ${endpoint.agent_probe_name || "Senti9"}`
       : "Cloud";
   const failCount = Math.max(1, Number(alertAfterFailures) || 1);
+  const keywordConditionOptions: DarkListboxOption[] = [
+    { value: "contains", label: "Debe contener texto" },
+    { value: "not_contains", label: "No debe contener texto" },
+  ];
+
+  const handleCopyPulseUrl = async () => {
+    if (!endpoint.heartbeat_url) return;
+    await navigator.clipboard.writeText(endpoint.heartbeat_url);
+    setCopiedPulseUrl(true);
+    window.setTimeout(() => setCopiedPulseUrl(false), 2000);
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {/* 1. Monitoreo */}
       <SectionShell
         title="Monitoreo"
-        summary={`${endpoint.method} · cada ${formatFrequencyUnit(endpoint.interval_s)} · umbral ${endpoint.max_latency_ms} ms`}
+        summary={
+          isHeartbeat
+            ? `Heartbeat pasivo · cada ${formatFrequencyUnit(endpoint.interval_s)} · margen ${endpoint.heartbeat_grace_seconds ?? 60} s`
+            : `${endpoint.method} · cada ${formatFrequencyUnit(endpoint.interval_s)} · umbral ${endpoint.max_latency_ms} ms`
+        }
         icon={Sliders}
         open={openMonitoring}
         onToggle={() => setOpenMonitoring((v) => !v)}
       >
-        <form onSubmit={handleSaveMonitoring} className="space-y-4">
+        <form onSubmit={handleSaveMonitoring} className="space-y-4 min-w-0 max-w-[45rem]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
             <label className="space-y-1">
               <span className="text-text-muted font-medium block">Nombre del sitio</span>
@@ -329,23 +386,48 @@ export default function EndpointConfigTab({
               />
             </label>
 
-            <div className="space-y-1">
-              <label className="block space-y-1">
-                <span className="text-text-muted font-medium block">URL o destino</span>
-                <input
-                  type="text"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  required
-                  className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
-                />
-              </label>
-              {urlChanged && (
-                <p className="text-[11px] text-amber-300">
-                  Cambiar la URL puede desvincular SSL, DNS, Dominio y Cabeceras asociados a este dominio.
-                </p>
-              )}
-            </div>
+            {isHeartbeat ? (
+              <div className="space-y-1 md:col-span-2">
+                <span className="text-text-muted font-medium block">URL de pulso (GET / POST / HEAD)</span>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 truncate rounded-lg border border-border-base bg-bg-dark px-3 py-2 font-mono text-xs text-emerald-300">
+                    {endpoint.heartbeat_url || "Sin URL generada"}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyPulseUrl}
+                    disabled={!endpoint.heartbeat_url}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border-base bg-bg-card px-3 py-2 text-xs font-medium text-text-main hover:bg-bg-card-hover cursor-pointer !min-h-0"
+                  >
+                    {copiedPulseUrl ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
+                    <span>{copiedPulseUrl ? "Copiada" : "Copiar"}</span>
+                  </button>
+                </div>
+                {endpoint.heartbeat_url && (
+                  <p className="text-[11px] font-mono text-text-dim break-all pt-1">
+                    curl -fsS -m 10 --retry 3 &quot;{endpoint.heartbeat_url}&quot;
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <label className="block space-y-1">
+                  <span className="text-text-muted font-medium block">URL o destino</span>
+                  <input
+                    type="text"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
+                  />
+                </label>
+                {urlChanged && (
+                  <p className="text-[11px] text-amber-300">
+                    Cambiar la URL puede desvincular SSL, DNS, Dominio y Cabeceras asociados a este dominio.
+                  </p>
+                )}
+              </div>
+            )}
 
             {isWebHttp && (
               <>
@@ -361,20 +443,21 @@ export default function EndpointConfigTab({
 
                 <label className="space-y-1">
                   <span className="text-text-muted font-medium block">Código HTTP esperado</span>
-                  <input
-                    type="number"
-                    min={100}
-                    max={599}
+                  <select
                     value={expectedStatus}
                     onChange={(e) => setExpectedStatus(e.target.value)}
                     className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
-                  />
+                  >
+                    <MonitorSettingOptions field="status" saved={endpoint.expected_status} />
+                  </select>
                 </label>
               </>
             )}
 
             <div className="space-y-1">
-              <span className="text-text-muted font-medium block">Frecuencia de comprobación</span>
+              <span className="text-text-muted font-medium block">
+                {isHeartbeat ? "Período esperado del pulso" : "Frecuencia de comprobación"}
+              </span>
               <DarkListbox
                 value={String(intervalS)}
                 onChange={(v) => setIntervalS(Number(v))}
@@ -383,42 +466,84 @@ export default function EndpointConfigTab({
               />
             </div>
 
-            <label className="space-y-1">
-              <span className="text-text-muted font-medium block">Umbral de lentitud (ms)</span>
-              <input
-                type="number"
-                min={50}
-                max={60000}
-                value={maxLatencyMs}
-                onChange={(e) => setMaxLatencyMs(e.target.value)}
-                className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
-              />
-            </label>
-
-            <div className="space-y-1">
-              <label className="block space-y-1">
-                <span className="text-text-muted font-medium block">Fallos seguidos antes de alertar</span>
+            {isHeartbeat ? (
+              <label className="space-y-1">
+                <span className="text-text-muted font-medium block">Margen de gracia (segundos)</span>
                 <input
                   type="number"
-                  min={1}
-                  max={10}
-                  value={alertAfterFailures}
-                  onChange={(e) => setAlertAfterFailures(e.target.value)}
+                  min={0}
+                  max={86400}
+                  value={heartbeatGraceSeconds}
+                  onChange={(e) => setHeartbeatGraceSeconds(e.target.value)}
                   className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
                 />
               </label>
-              <p className="text-[11px] text-text-dim">
-                Con {formatFrequencyUnit(intervalS)} de frecuencia, avisa tras {formatApproxWindow(intervalS * failCount)} de fallos consecutivos.
-              </p>
-            </div>
+            ) : (
+              <>
+                <label className="space-y-1">
+                  <span className="text-text-muted font-medium block">Umbral de lentitud (ms)</span>
+                  <select
+                    value={maxLatencyMs}
+                    onChange={(e) => setMaxLatencyMs(e.target.value)}
+                    className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
+                  >
+                    <MonitorSettingOptions field="latency" saved={endpoint.max_latency_ms} />
+                  </select>
+                </label>
 
-            <div className="space-y-1 flex flex-col justify-center">
-              <span className="text-text-muted font-medium block">Origen y timeout</span>
-              <p className="text-xs text-text-dim py-1">
-                Ejecución desde <span className="text-text-main font-medium">{originLabel}</span> · timeout fijo de{" "}
-                <span className="text-text-main tabular-nums">{endpoint.timeout_s} s</span>
-              </p>
-            </div>
+                <div className="space-y-1">
+                  <label className="block space-y-1">
+                    <span className="text-text-muted font-medium block">Fallos seguidos antes de alertar</span>
+                    <select
+                      value={alertAfterFailures}
+                      onChange={(e) => setAlertAfterFailures(e.target.value)}
+                      className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 font-mono text-text-main focus:border-border-subtle focus:outline-none"
+                    >
+                      <MonitorSettingOptions field="failures" saved={endpoint.alert_after_failures} />
+                    </select>
+                  </label>
+                  <p className="text-xs text-text-muted">
+                    Con {formatFrequencyUnit(intervalS)} de frecuencia, avisa tras {formatApproxWindow(intervalS * failCount)} de fallos consecutivos.
+                  </p>
+                </div>
+
+                {isWebHttp && (
+                  <>
+                    <div className="space-y-1">
+                      <span className="text-text-muted font-medium block">Verificación de contenido (opcional)</span>
+                      <DarkListbox
+                        value={keywordCondition}
+                        onChange={(v) =>
+                          setKeywordCondition(v === "not_contains" ? "not_contains" : "contains")
+                        }
+                        ariaLabel="Condición de palabra clave"
+                        options={keywordConditionOptions}
+                      />
+                    </div>
+
+                    <label className="space-y-1">
+                      <span className="text-text-muted font-medium block">Texto / palabra clave en HTML o JSON</span>
+                      <input
+                        type="text"
+                        maxLength={255}
+                        value={keywordText}
+                        onChange={(e) => setKeywordText(e.target.value)}
+                        placeholder="Vacío = solo valida código HTTP"
+                        className="w-full rounded-lg border border-border-base bg-bg-card px-3 py-2 text-text-main placeholder:text-text-dim focus:border-border-subtle focus:outline-none"
+                      />
+                    </label>
+                  </>
+                )}
+
+                <div className="space-y-1 flex flex-col justify-center">
+                  <span className="text-text-muted font-medium block">Origen y timeout</span>
+                  <p className="text-xs text-text-dim py-1">
+                    Ejecución desde <span className="text-text-main font-medium">{originLabel}</span> · timeout fijo de{" "}
+                    <span className="text-text-main tabular-nums">{endpoint.timeout_s} s</span>
+                  </p>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
@@ -500,7 +625,7 @@ export default function EndpointConfigTab({
                             {ch.channel_type}
                           </span>
                           {!ch.enabled && (
-                            <span className="text-[11px] text-text-dim">Deshabilitado</span>
+                            <span className="text-xs text-text-muted">Deshabilitado</span>
                           )}
                         </div>
                         {fb && (
@@ -581,7 +706,7 @@ export default function EndpointConfigTab({
                         </Link>
                       )}
                     </div>
-                    <p className="text-[11px] text-text-dim truncate">
+                    <p className="text-xs text-text-muted truncate">
                       {!row.applicable
                         ? "No aplica para este sitio"
                         : row.restricted

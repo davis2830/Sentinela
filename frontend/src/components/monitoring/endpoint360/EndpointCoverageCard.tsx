@@ -331,6 +331,7 @@ export default function EndpointCoverageCard({
           return (
             <ExpandableRow
               key={row.module}
+              responsive
               leading={<Icon size={15} className="text-text-muted" aria-hidden="true" />}
               title={row.label}
               subtitle={subtitle}

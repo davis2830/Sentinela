@@ -13,7 +13,19 @@ def check_presentation(check):
     expected = policy.get('expected_status', details.get('expected_status'))
     diagnostic = None
     if check.status in ('down', 'error'):
-        if isinstance(code, int) and not isinstance(code, bool) and 100 <= code <= 599:
+        source = details.get('source')
+        if source == 'heartbeat_timeout':
+            diagnostic = 'Pulso no recibido a tiempo'
+        elif source == 'heartbeat_ping':
+            diagnostic = 'Fallo reportado por el proceso'
+        elif details.get('keyword_checked') and details.get('keyword_matched') is False:
+            cond = details.get('keyword_condition')
+            diagnostic = (
+                'Texto prohibido encontrado'
+                if cond == 'not_contains'
+                else 'Texto esperado no encontrado'
+            )
+        elif isinstance(code, int) and not isinstance(code, bool) and 100 <= code <= 599:
             diagnostic = f'HTTP {code}'
             if isinstance(expected, int) and 100 <= expected <= 599:
                 diagnostic += f' · esperado {expected}'

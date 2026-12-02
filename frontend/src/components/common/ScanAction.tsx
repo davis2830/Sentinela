@@ -13,6 +13,7 @@ const messages = {
   disabled: "Monitoreo pausado",
   agent_managed: "Gestionado por Senti9",
   read_only: "Solo lectura",
+  passive: "Monitoreo pasivo",
 };
 const statuses = [
   "ready",
@@ -22,6 +23,7 @@ const statuses = [
   "disabled",
   "agent_managed",
   "read_only",
+  "passive",
 ];
 export default function ScanAction({
   resource,

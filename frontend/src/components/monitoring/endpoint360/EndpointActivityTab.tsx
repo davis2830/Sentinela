@@ -55,7 +55,7 @@ export default function EndpointActivityTab({
       >
         <div className="px-4 py-3 border-b border-border-base/80 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-text-main">Bitácora de actividad</h2>
-          <span className="text-[11px] text-text-dim">{timeline.length} eventos en el rango</span>
+          <span className="text-xs text-text-muted">{timeline.length} eventos en el rango</span>
         </div>
 
         {timeline.length === 0 ? (
@@ -70,26 +70,26 @@ export default function EndpointActivityTab({
               const hasExtra = Boolean(item.detail || item.secondary || item.href);
 
               return (
-                <div key={item.id} className="border-b border-border-base/70 last:border-b-0">
+                <div key={item.id} className="relative ml-5 border-l border-border-base before:absolute before:-left-1 before:top-5 before:h-2 before:w-2 before:rounded-full before:bg-text-dim">
                   <div className="flex items-center gap-3 min-h-[48px] px-4 py-2 hover:bg-bg-card-hover/60 transition-colors">
                     <button
                       type="button"
                       onClick={() => hasExtra && setExpandedId(isOpen ? null : item.id)}
                       aria-expanded={hasExtra ? isOpen : undefined}
-                      className={`flex-1 min-w-0 flex items-center gap-2.5 text-left !min-h-0 ${
+                      className={`flex-1 min-w-0 flex flex-wrap items-center gap-2.5 text-left !min-h-0 ${
                         hasExtra ? "cursor-pointer" : "cursor-default"
                       }`}
                     >
                       <EventIcon to={item.to} />
-                      <div className="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-medium text-text-main truncate">
+                      <div className="min-w-0 flex-1 basis-[8rem] flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-medium text-text-main break-words min-w-0">
                           {item.title}
                         </span>
-                        <span className="rounded border border-border-base bg-bg-dark/60 px-1.5 py-0.5 text-[10px] font-medium text-text-muted shrink-0">
+                        <span className="rounded border border-border-base bg-bg-dark/60 px-1.5 py-0.5 text-xs font-medium text-text-muted shrink-0">
                           {item.module_label}
                         </span>
                       </div>
-                      <span className="text-[11px] text-text-dim shrink-0">
+                      <span className="text-xs text-text-muted shrink-0">
                         <RelativeTime value={atIso} className="font-sans tabular-nums" />
                       </span>
                       {hasExtra &&
@@ -103,7 +103,7 @@ export default function EndpointActivityTab({
 
                   {isOpen && hasExtra && (
                     <div className="px-4 py-3 bg-bg-dark/45 border-t border-border-base/40 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-text-dim">
+                      <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
                         <span>{formatUtcTimestamp(item.at)}</span>
                         {item.href && (
                           <Link

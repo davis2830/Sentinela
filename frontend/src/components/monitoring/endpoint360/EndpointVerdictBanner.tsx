@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
-  CheckCircle2,
   Circle,
   Loader2,
   OctagonAlert,
@@ -43,35 +42,23 @@ export default function EndpointVerdictBanner({
   const [showAll, setShowAll] = useState(false);
 
   if (verdict.level === "healthy" && verdict.causes.length === 0) {
-    return (
-      <section
-        aria-label="Diagnóstico del sitio"
-        className="flex items-center justify-between gap-3 rounded-xl border border-border-base bg-bg-card px-4 py-3"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <CheckCircle2 size={16} className="text-emerald-400 shrink-0" aria-hidden="true" />
-          <p className="text-sm font-medium text-text-main truncate">
-            {verdict.headline || "Todo en orden"}
-          </p>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   const tone =
     verdict.level === "danger"
-      ? "border-rose-500/35 bg-rose-500/8"
+      ? "border-rose-500/35 bg-rose-500/10"
       : verdict.level === "warning"
-        ? "border-amber-500/35 bg-amber-500/8"
+        ? "border-amber-500/35 bg-amber-500/10"
         : "border-border-base bg-bg-card/80";
 
   const visibleCauses = showAll ? verdict.causes : verdict.causes.slice(0, 3);
   const hiddenCount = Math.max(0, verdict.causes.length - 3);
 
   return (
-    <section aria-label="Diagnóstico del sitio" className={`rounded-xl border px-4 py-3 space-y-2.5 ${tone}`}>
+    <section aria-label="Diagnóstico del sitio" className={`rounded-xl border px-3 py-2 ${tone}`}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="sr-only">
           {verdict.level === "danger" ? (
             <OctagonAlert size={17} className="text-rose-400 shrink-0" aria-hidden="true" />
           ) : verdict.level === "warning" ? (
@@ -94,7 +81,7 @@ export default function EndpointVerdictBanner({
       </div>
 
       {visibleCauses.length > 0 && (
-        <ul className="space-y-2 border-t border-border-base/50 pt-2">
+        <ul className="space-y-1">
           {visibleCauses.map((cause) => {
             const sinceIso = normalizeSinceIso(cause.since);
             const busyAck = acknowledgingId === cause.id;
@@ -105,7 +92,7 @@ export default function EndpointVerdictBanner({
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <CauseIcon shape={cause.shape} severity={cause.severity} />
-                  <span className="font-medium text-text-main truncate">{cause.text}</span>
+                  <span className="font-medium text-text-main break-words">{cause.text}</span>
                   {cause.badge && (
                     <span className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 shrink-0">
                       {cause.badge}

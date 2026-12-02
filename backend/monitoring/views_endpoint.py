@@ -32,6 +32,7 @@ class EndpointOverviewView(APIView):
             user=request.user,
             range_key=range_key,
             bypass_cache=bypass_cache,
+            request=request,
         )
         return success_response(data)
 

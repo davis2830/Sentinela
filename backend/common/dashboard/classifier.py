@@ -339,6 +339,16 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             state, reason = "paused", "pausado"
         elif _in_maintenance(global_maint, scoped_maint, "monitoring", rid):
             state, reason = "maintenance", "en mantenimiento"
+        elif t.target_type == "heartbeat":
+            grace = max(0, int(t.heartbeat_grace_seconds or 0))
+            if t.last_heartbeat_at is None and t.last_checked_at is None:
+                state, reason = "no_data", "esperando primer pulso"
+            elif (t.last_status or "").lower() in ("down", "error"):
+                state, reason = "down", "pulso vencido o fallido"
+            elif t.last_heartbeat_at and now > t.last_heartbeat_at + timedelta(seconds=cadence + grace):
+                state, reason = "down", "pulso vencido"
+            else:
+                state, reason = "healthy", "pulso activo"
         elif t.runner_type == "agent" and t.agent_probe_id and not probe_online_map.get(str(t.agent_probe_id), False):
             # Closed rule: targets on an offline Guardian -> no_data ('guardián desconectado'), NOT down.
             state, reason = "no_data", "guardián desconectado"
@@ -376,7 +386,7 @@ def classify_organization_resources(organization_id, now=None) -> dict[str, Any]
             cadence_seconds=cadence,
             impact=target_impact.get(rid, 1),
             link=f"/monitoring?target={rid}",
-            can_scan=t.enabled and t.runner_type != "agent",
+            can_scan=t.enabled and t.runner_type != "agent" and t.target_type != "heartbeat",
             group_key=f"uptime:{rid}",
             meta={
                 "endpoint": t.endpoint,

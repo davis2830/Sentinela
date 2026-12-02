@@ -24,6 +24,7 @@ import {
   Network,
   Waypoints,
   Webhook,
+  HeartPulse,
   Cloud,
 } from "lucide-react";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
@@ -52,6 +53,7 @@ const icons: Record<string, typeof Globe> = {
   dns: Waypoints,
   api: Webhook,
   ssl: Lock,
+  heartbeat: HeartPulse,
 };
 
 const states: Record<string, [string, string]> = {

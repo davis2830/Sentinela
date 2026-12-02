@@ -34,6 +34,8 @@ def availability(resource, user, lease=None, now=None, capabilities=None):
         status = "read_only"
     elif not getattr(resource, "enabled", True):
         status = "disabled"
+    elif getattr(resource, "target_type", None) == "heartbeat":
+        status = "passive"
     elif getattr(resource, "runner_type", None) == "agent":
         status = "agent_managed"
     elif lease and lease.pending_until and lease.pending_until > now:

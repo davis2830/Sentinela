@@ -6,6 +6,7 @@ export type ScanAvailability = {
     | "subscription_required"
     | "disabled"
     | "agent_managed"
+    | "passive"
     | "read_only";
   next_allowed_at: string | null;
   retry_after_seconds: number | null;

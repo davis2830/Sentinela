@@ -121,8 +121,23 @@ COMMERCIAL_CHECK_INTERVALS = (
     (300, "Cada 5 min", "5 min", "Starter"),
 )
 
+HEARTBEAT_INTERVALS = (
+    (60, "Cada 1 min", "1 min", "Pro"),
+    (300, "Cada 5 min", "5 min", "Starter"),
+    (900, "Cada 15 min", "15 min", "Starter"),
+    (1800, "Cada 30 min", "30 min", "Starter"),
+    (3600, "Cada 1 h", "1 h", "Starter"),
+    (21600, "Cada 6 h", "6 h", "Starter"),
+    (43200, "Cada 12 h", "12 h", "Starter"),
+    (86400, "Cada 24 h", "24 h", "Starter"),
+    (604800, "Cada 7 d", "7 d", "Starter"),
+)
+
 
 def _format_interval_label(seconds: int) -> tuple[str, str]:
+    if seconds >= 86400 and seconds % 86400 == 0:
+        d = seconds // 86400
+        return f"Cada {d} d", f"{d} d"
     if seconds >= 3600 and seconds % 3600 == 0:
         h = seconds // 3600
         return f"Cada {h} h", f"{h} h"
@@ -132,13 +147,8 @@ def _format_interval_label(seconds: int) -> tuple[str, str]:
     return f"Cada {seconds} s", f"{seconds} s"
 
 
-def check_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
-    """Canonical check intervals grounded in commercial plan limits (plus active legacy value if any)."""
+def _build_interval_list(catalog: list[tuple[int, str, str, str]], min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
     floor = max(10, int(min_check_interval_seconds or 300))
-    catalog = list(COMMERCIAL_CHECK_INTERVALS)
-    if floor <= 15:
-        catalog.insert(0, (15, "Cada 15 s", "15 s", "Enterprise"))
-
     options = [
         {
             "seconds": sec,
@@ -162,6 +172,20 @@ def check_interval_options(min_check_interval_seconds: int, current_interval: in
             }
         )
     return options
+
+
+def check_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+    """Canonical check intervals grounded in commercial plan limits (plus active legacy value if any)."""
+    floor = max(10, int(min_check_interval_seconds or 300))
+    catalog = list(COMMERCIAL_CHECK_INTERVALS)
+    if floor <= 15:
+        catalog.insert(0, (15, "Cada 15 s", "15 s", "Enterprise"))
+    return _build_interval_list(catalog, floor, current_interval)
+
+
+def heartbeat_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+    """Expected pulse periods for passive Heartbeat/Cron monitors."""
+    return _build_interval_list(list(HEARTBEAT_INTERVALS), min_check_interval_seconds, current_interval)
 
 
 def plan_catalog(*, beta=False):
