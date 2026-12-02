@@ -91,9 +91,9 @@ export default function SSLToolbar({
     !nextExp
       ? "text-text-dim"
       : nextExp.days <= thresholds.criticalDays
-        ? "text-rose-400 font-semibold"
+        ? "text-down font-semibold"
         : nextExp.days <= thresholds.warningDays
-          ? "text-amber-400 font-semibold"
+          ? "text-warn font-semibold"
           : "text-text-main";
 
   const statusChips: ToolbarStatusChip[] = [
@@ -317,7 +317,7 @@ export default function SSLToolbar({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-bg-dark border border-border-base text-[11px]">
-                <span className="text-amber-300 font-medium">Ámbar ≤</span>
+                <span className="text-warn font-medium">Ámbar ≤</span>
                 <input
                   type="number"
                   min={2}
@@ -336,7 +336,7 @@ export default function SSLToolbar({
                 />
               </label>
               <label className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-bg-dark border border-border-base text-[11px]">
-                <span className="text-rose-400 font-medium">Rojo ≤</span>
+                <span className="text-down font-medium">Rojo ≤</span>
                 <input
                   type="number"
                   min={1}

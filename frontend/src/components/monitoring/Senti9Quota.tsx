@@ -22,13 +22,13 @@ export default function Senti9Quota({
     <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border-base bg-bg-dark/80 text-xs text-text-muted select-none">
       <Server
         size={12}
-        className={nearOrAtLimit ? "text-amber-400 shrink-0" : "text-accent-green shrink-0"}
+        className={nearOrAtLimit ? "text-warn shrink-0" : "text-accent-green shrink-0"}
         aria-hidden="true"
       />
       <span>
         {planExcludesGuardians ? (
           <>
-            <strong className="font-mono font-semibold text-amber-300">
+            <strong className="font-mono font-semibold text-warn">
               No incluido
             </strong>{" "}
             en Starter

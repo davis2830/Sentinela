@@ -269,8 +269,8 @@ export default function DashboardPage() {
   if (!data) {
     return (
       <div className="pb-6 space-y-4" data-testid="dashboard-page">
-        <div className="rounded-2xl border border-rose-500/40 bg-bg-card p-6 space-y-3">
-          <div className="flex items-center gap-2 text-rose-400 text-sm font-semibold">
+        <div className="rounded-2xl border border-down/40 bg-bg-card p-6 space-y-3">
+          <div className="flex items-center gap-2 text-down text-sm font-semibold">
             <AlertTriangle size={16} />
             <span>No se pudo cargar el Panel principal</span>
           </div>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => void dashboardQuery.refetch()}
-            className="px-3.5 py-2 rounded-xl bg-accent-green text-black text-xs font-semibold cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-accent-green text-accent-fg text-xs font-semibold cursor-pointer"
           >
             Reintentar
           </button>
@@ -302,7 +302,7 @@ export default function DashboardPage() {
           className={`fixed right-5 top-5 z-[70] flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 shadow-2xl ${toast.type === "success"
             ? "border-accent-green/40 bg-bg-card text-accent-green"
             : toast.type === "error"
-              ? "border-rose-500/40 bg-bg-card text-rose-400"
+              ? "border-down/40 bg-bg-card text-down"
               : "border-border-accent bg-bg-card text-text-main"
             }`}
         >

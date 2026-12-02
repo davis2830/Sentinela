@@ -95,11 +95,11 @@ export default function NOCToolbar({
 
     switch (variant) {
       case "success":
-        return "bg-emerald-500/20 border-emerald-500 text-emerald-400 font-semibold shadow-sm";
+        return "bg-ok/20 border-ok text-ok font-semibold shadow-sm";
       case "warning":
-        return "bg-amber-500/20 border-amber-500 text-amber-400 font-semibold shadow-sm";
+        return "bg-warn/20 border-warn text-warn font-semibold shadow-sm";
       case "danger":
-        return "bg-rose-500/20 border-rose-500 text-rose-400 font-semibold shadow-sm";
+        return "bg-down/20 border-down text-down font-semibold shadow-sm";
       case "info":
         return "bg-sky-500/20 border-sky-500 text-sky-400 font-semibold shadow-sm";
       case "all":
@@ -155,7 +155,7 @@ export default function NOCToolbar({
               onClick={() => onViewModeChange("grid")}
               className={`p-1.5 rounded-full transition-all ${
                 viewMode === "grid"
-                  ? "bg-accent-green text-black font-semibold shadow-sm"
+                  ? "bg-accent-green text-accent-fg font-semibold shadow-sm"
                   : "text-text-muted hover:text-text-main"
               }`}
               title="Cuadrícula"
@@ -168,7 +168,7 @@ export default function NOCToolbar({
               onClick={() => onViewModeChange("table")}
               className={`p-1.5 rounded-full transition-all ${
                 viewMode === "table"
-                  ? "bg-accent-green text-black font-semibold shadow-sm"
+                  ? "bg-accent-green text-accent-fg font-semibold shadow-sm"
                   : "text-text-muted hover:text-text-main"
               }`}
               title="Lista"

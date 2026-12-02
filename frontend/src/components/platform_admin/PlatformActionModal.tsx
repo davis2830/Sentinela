@@ -30,7 +30,7 @@ export default function PlatformActionModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return createPortal(
-    <div className="platform-console fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4">
+    <div className="platform-console fixed inset-0 z-[70] flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] p-4">
       <ModalSurface
         label={title}
         onClose={() => {
@@ -65,7 +65,7 @@ export default function PlatformActionModal({
               className={
                 "grid h-12 w-12 shrink-0 place-items-center rounded-xl border " +
                 (destructive
-                  ? "border-rose-400/25 bg-rose-400/10 text-rose-300"
+                  ? "border-down/25 bg-down/10 text-down"
                   : "border-accent-green/25 bg-accent-green/10 text-accent-green")
               }
             >
@@ -87,7 +87,7 @@ export default function PlatformActionModal({
           <div
             className={
               "border-l-2 py-1 pl-4 " +
-              (destructive ? "border-rose-400/60" : "border-accent-green/40")
+              (destructive ? "border-down/60" : "border-accent-green/40")
             }
           >
             <p className="text-sm leading-relaxed whitespace-pre-line text-text-muted">

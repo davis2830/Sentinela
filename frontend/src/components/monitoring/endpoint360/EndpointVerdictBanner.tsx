@@ -17,7 +17,7 @@ import type {
 import { normalizeSinceIso } from "../../shared/StatusPill";
 
 function CauseIcon({ shape, severity }: { shape: VerdictCause["shape"]; severity: VerdictCause["severity"] }) {
-  const cls = severity === "down" ? "text-rose-400 shrink-0" : "text-amber-400 shrink-0";
+  const cls = severity === "down" ? "text-down shrink-0" : "text-warn shrink-0";
   if (shape === "octagon") return <OctagonAlert size={14} className={cls} aria-hidden="true" />;
   if (shape === "triangle") return <AlertTriangle size={14} className={cls} aria-hidden="true" />;
   return <Circle size={12} className={`${cls} fill-current`} aria-hidden="true" />;
@@ -47,9 +47,9 @@ export default function EndpointVerdictBanner({
 
   const tone =
     verdict.level === "danger"
-      ? "border-rose-500/35 bg-rose-500/10"
+      ? "border-down/35 bg-down/10"
       : verdict.level === "warning"
-        ? "border-amber-500/35 bg-amber-500/10"
+        ? "border-warn/35 bg-warn/10"
         : "border-border-base bg-bg-card/80";
 
   const visibleCauses = showAll ? verdict.causes : verdict.causes.slice(0, 3);
@@ -60,9 +60,9 @@ export default function EndpointVerdictBanner({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="sr-only">
           {verdict.level === "danger" ? (
-            <OctagonAlert size={17} className="text-rose-400 shrink-0" aria-hidden="true" />
+            <OctagonAlert size={17} className="text-down shrink-0" aria-hidden="true" />
           ) : verdict.level === "warning" ? (
-            <AlertTriangle size={17} className="text-amber-400 shrink-0" aria-hidden="true" />
+            <AlertTriangle size={17} className="text-warn shrink-0" aria-hidden="true" />
           ) : (
             <PauseCircle size={17} className="text-text-dim shrink-0" aria-hidden="true" />
           )}
@@ -94,7 +94,7 @@ export default function EndpointVerdictBanner({
                   <CauseIcon shape={cause.shape} severity={cause.severity} />
                   <span className="font-medium text-text-main break-words">{cause.text}</span>
                   {cause.badge && (
-                    <span className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 shrink-0">
+                    <span className="rounded border border-warn/35 bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium text-warn shrink-0">
                       {cause.badge}
                     </span>
                   )}

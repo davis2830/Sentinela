@@ -74,10 +74,10 @@ export default function UserActivityTab({ userId }: UserActivityTabProps) {
         return <Trash2 size={13} className="text-accent-red" />;
       case 'incident_created':
       case 'incident_resolved':
-        return <AlertTriangle size={13} className="text-rose-400" />;
+        return <AlertTriangle size={13} className="text-down" />;
       case 'alert_acknowledged':
       case 'alert_resolved':
-        return <Bell size={13} className="text-amber-400" />;
+        return <Bell size={13} className="text-warn" />;
       default:
         return <Activity size={13} className="text-text-dim" />;
     }

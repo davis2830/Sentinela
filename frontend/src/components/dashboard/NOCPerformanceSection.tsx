@@ -46,10 +46,10 @@ const number = (value: number) =>
   });
 
 const colors = {
-  latency: "#34d399",
-  volume: "#94a3b8",
-  grid: "rgb(var(--sentinel-border-base))",
-  text: "#94a3b8",
+  latency: "rgb(var(--accent))",
+  volume: "rgb(var(--nodata))",
+  grid: "rgb(var(--border) / 0.6)",
+  text: "rgb(var(--muted))",
 };
 
 function NOCPerformanceSection({
@@ -189,13 +189,13 @@ function NOCPerformanceSection({
             point.degraded_checks != null &&
             point.failed_checks != null && (
               <div className="flex flex-wrap gap-2 pt-0.5 text-[11px]">
-                <span className="text-emerald-400">
+                <span className="text-ok">
                   {point.operational_checks} saludables
                 </span>
-                <span className="text-amber-400">
+                <span className="text-warn">
                   {point.degraded_checks} degradadas
                 </span>
-                <span className="text-rose-400">
+                <span className="text-down">
                   {point.failed_checks} fallidas
                 </span>
               </div>
@@ -357,7 +357,7 @@ function NOCPerformanceSection({
                   Ejecución del monitoreo
                 </span>
                 {hasGaps && (
-                  <span className="rounded-full bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                  <span className="rounded-full bg-warn/15 border border-warn/35 px-2 py-0.5 text-[10px] font-medium text-warn">
                     {points.length - populatedCount} intervalos sin datos
                   </span>
                 )}
@@ -391,7 +391,7 @@ function NOCPerformanceSection({
                     />
                     <Tooltip
                       content={tooltip}
-                      cursor={{ fill: "#94a3b815" }}
+                      cursor={{ fill: "rgb(var(--muted) / 0.12)" }}
                     />
                     <Bar
                       dataKey="checks_per_minute"

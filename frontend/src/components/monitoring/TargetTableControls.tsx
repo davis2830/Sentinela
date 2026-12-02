@@ -40,8 +40,8 @@ export function TargetEnabledSwitch({
         <span
           className={`shrink-0 rounded-full shadow-sm transition-transform motion-reduce:transition-none ${
             isCompact
-              ? `h-3 w-3 ${enabled ? "translate-x-3 bg-black" : "translate-x-0 bg-text-dim"}`
-              : `h-4 w-4 ${enabled ? "translate-x-4 bg-black" : "translate-x-0 bg-text-dim"}`
+              ? `h-3 w-3 ${enabled ? "translate-x-3 bg-accent-fg" : "translate-x-0 bg-text-dim"}`
+              : `h-4 w-4 ${enabled ? "translate-x-4 bg-accent-fg" : "translate-x-0 bg-text-dim"}`
           }`}
         />
       </span>

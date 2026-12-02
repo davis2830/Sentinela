@@ -1,0 +1,149 @@
+/* Canonical multi-theme RGB channel tokens for Sentinela.
+ * Channels (R G B) keep Tailwind alpha modifiers working (e.g. bg-surface/60, bg-ok/15).
+ */
+
+:root {
+  accent-color: rgb(var(--accent));
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 10 14 20;
+  --surface: 17 24 33;
+  --surface-2: 23 32 43;
+  --border: 36 48 64;
+  --border-input: 88 106 128;
+  --fg: 230 237 243;
+  --muted: 147 161 176;
+  --accent: 45 212 191;
+  --accent-fg: 4 32 28;
+  --ok: 74 222 128;
+  --warn: 251 191 36;
+  --down: 248 113 113;
+  --nodata: 139 152 165;
+  --overlay-alpha: 0.6;
+
+  /* Compatibility aliases for existing --sentinel-* tokens */
+  --sentinel-bg-dark: var(--bg);
+  --sentinel-bg-card: var(--surface);
+  --sentinel-bg-card-hover: var(--surface-2);
+  --sentinel-border-base: var(--border);
+  --sentinel-border-subtle: var(--border);
+  --sentinel-border-accent: var(--border-input);
+  --sentinel-text-main: var(--fg);
+  --sentinel-text-muted: var(--muted);
+  --sentinel-text-dim: var(--muted);
+  --sentinel-accent-green: var(--accent);
+  --sentinel-accent-green-glow: var(--accent);
+  --sentinel-accent-cyan: 56 217 245;
+  --sentinel-accent-cyan-glow: 34 211 238;
+  --sentinel-accent-purple: 180 153 255;
+  --sentinel-accent-blue: 96 165 250;
+  --sentinel-accent-yellow: var(--warn);
+  --sentinel-accent-red: var(--down);
+  --monitoring-latency: rgb(var(--ok));
+  --monitoring-chart-grid: rgb(var(--border));
+  --monitoring-chart-label: rgb(var(--muted));
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: 245 247 250;
+  --surface: 255 255 255;
+  --surface-2: 238 242 246;
+  --border: 208 215 222;
+  --border-input: 120 134 149;
+  --fg: 27 36 48;
+  --muted: 91 104 119;
+  --accent: 15 118 110;
+  --accent-fg: 255 255 255;
+  --ok: 17 112 52;
+  --warn: 154 68 8;
+  --down: 185 28 28;
+  --nodata: 100 116 139;
+  --overlay-alpha: 0.4;
+
+  /* Compatibility aliases */
+  --sentinel-bg-dark: var(--bg);
+  --sentinel-bg-card: var(--surface);
+  --sentinel-bg-card-hover: var(--surface-2);
+  --sentinel-border-base: var(--border);
+  --sentinel-border-subtle: var(--border);
+  --sentinel-border-accent: var(--border-input);
+  --sentinel-text-main: var(--fg);
+  --sentinel-text-muted: var(--muted);
+  --sentinel-text-dim: var(--muted);
+  --sentinel-accent-green: var(--accent);
+  --sentinel-accent-green-glow: var(--accent);
+  --sentinel-accent-cyan: 14 116 144;
+  --sentinel-accent-cyan-glow: 14 116 144;
+  --sentinel-accent-purple: 109 40 217;
+  --sentinel-accent-blue: 29 78 216;
+  --sentinel-accent-yellow: var(--warn);
+  --sentinel-accent-red: var(--down);
+  --monitoring-latency: rgb(var(--ok));
+  --monitoring-chart-grid: rgb(var(--border));
+  --monitoring-chart-label: rgb(var(--muted));
+}
+
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: 11 14 26;
+  --surface: 19 24 41;
+  --surface-2: 26 32 54;
+  --border: 42 49 80;
+  --border-input: 94 106 148;
+  --fg: 232 234 246;
+  --muted: 154 163 196;
+  --accent: 139 156 255;
+  --accent-fg: 11 14 26;
+  --ok: 74 222 128;
+  --warn: 251 191 36;
+  --down: 248 113 113;
+  --nodata: 139 152 165;
+  --overlay-alpha: 0.6;
+
+  /* Compatibility aliases */
+  --sentinel-bg-dark: var(--bg);
+  --sentinel-bg-card: var(--surface);
+  --sentinel-bg-card-hover: var(--surface-2);
+  --sentinel-border-base: var(--border);
+  --sentinel-border-subtle: var(--border);
+  --sentinel-border-accent: var(--border-input);
+  --sentinel-text-main: var(--fg);
+  --sentinel-text-muted: var(--muted);
+  --sentinel-text-dim: var(--muted);
+  --sentinel-accent-green: var(--accent);
+  --sentinel-accent-green-glow: var(--accent);
+  --sentinel-accent-cyan: 125 211 252;
+  --sentinel-accent-cyan-glow: 125 211 252;
+  --sentinel-accent-purple: 165 180 252;
+  --sentinel-accent-blue: 129 140 248;
+  --sentinel-accent-yellow: var(--warn);
+  --sentinel-accent-red: var(--down);
+  --monitoring-latency: rgb(var(--ok));
+  --monitoring-chart-grid: rgb(var(--border));
+  --monitoring-chart-label: rgb(var(--muted));
+}
+
+/* Light theme elevation so cards and dialogs separate cleanly from the page surface. */
+[data-theme="light"] .ui-card,
+[data-theme="light"] .card,
+[data-theme="light"] .dashboard-panel,
+[data-theme="light"] .compact-resource-list,
+[data-theme="light"] .dashboard-kpi-strip,
+[data-theme="light"] .metric-panel {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+[data-theme="light"] [role="dialog"] {
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.14), 0 2px 8px rgb(15 23 42 / 0.08);
+}
+
+/* Suppress CSS transitions for a single frame during theme switches to avoid flicker. */
+html.no-transitions *,
+html.no-transitions *::before,
+html.no-transitions *::after {
+  transition: none !important;
+}

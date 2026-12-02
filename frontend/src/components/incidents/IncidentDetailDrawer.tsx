@@ -224,7 +224,7 @@ export default function IncidentDetailDrawer({
               capability="incidents.delete"
               type="button"
               onClick={() => onDelete(incident)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 rounded-lg text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-down/10 border border-down/30 text-down hover:bg-down/20 rounded-lg text-xs font-medium cursor-pointer"
             >
               <Trash2 size={13} />
               <span>Eliminar</span>
@@ -331,7 +331,7 @@ export default function IncidentDetailDrawer({
                 capability="incidents.update"
                 type="submit"
                 disabled={isAddingNote || !noteInput.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-accent-green text-black font-semibold rounded-lg text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-lg text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 {isAddingNote ? <Loader2 className="animate-spin" size={13} /> : <Check size={13} />}
                 Publicar nota
@@ -401,7 +401,7 @@ export default function IncidentDetailDrawer({
                 capability="incidents.update"
                 type="submit"
                 disabled={isSavingRca || !rcaRootCause.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded-lg text-xs disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-accent-fg font-semibold rounded-lg text-xs disabled:opacity-50 cursor-pointer"
               >
                 {isSavingRca ? <Loader2 className="animate-spin" size={13} /> : <Check size={13} />}
                 Guardar RCA
@@ -420,7 +420,7 @@ export default function IncidentDetailDrawer({
                 className="p-3.5 bg-bg-dark/80 border border-border-base rounded-2xl flex items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 shrink-0">
+                  <div className="p-2 rounded-xl bg-down/10 border border-down/20 text-down shrink-0">
                     <Bell size={14} />
                   </div>
                   <div className="min-w-0">
@@ -499,7 +499,7 @@ export default function IncidentDetailDrawer({
                 type="button"
                 onClick={onSaveAssignee}
                 disabled={isSavingAssignee}
-                className="px-4 py-1.5 bg-sky-500 hover:bg-sky-400 text-black font-semibold rounded-lg text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="px-4 py-1.5 bg-sky-500 hover:bg-sky-400 text-accent-fg font-semibold rounded-lg text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 {isSavingAssignee ? <Loader2 className="animate-spin" size={13} /> : <Check size={13} />}
                 Guardar asignaciones
@@ -509,7 +509,7 @@ export default function IncidentDetailDrawer({
 
           <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Server size={15} className="text-emerald-400 shrink-0" />
+              <Server size={15} className="text-ok shrink-0" />
               <div className="min-w-0">
                 <div className="font-semibold text-text-main truncate">
                   {incident.impacted_service || "Infraestructura general"}
@@ -559,7 +559,7 @@ export default function IncidentDetailDrawer({
               </div>
               <div className="p-2.5 bg-bg-card rounded-xl border border-border-base/50">
                 <span className="text-[11px] text-text-dim font-sans block">Mitigación</span>
-                <span className="text-teal-400 font-semibold">
+                <span className="text-accent font-semibold">
                   {incident.mitigated_at
                     ? new Date(incident.mitigated_at).toLocaleString("es-ES")
                     : "Pendiente"}

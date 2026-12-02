@@ -265,7 +265,7 @@ export default function Senti9Page() {
                       ? "Tu plan Starter no incluye guardianes Senti9. Mejora a Pro o Business para registrar guardianes privados."
                       : `Alcanzaste el límite de tu plan (${quota?.current} de ${quota?.limit} ${quota?.limit === 1 ? "guardián" : "guardianes"}). Mejora tu plan para registrar otro.`
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-warn/15 hover:bg-warn/25 text-warn border border-warn/40 transition-all cursor-pointer"
                 >
                   <Sparkles size={15} className="shrink-0" />
                   <span className="hidden md:inline">
@@ -280,7 +280,7 @@ export default function Senti9Page() {
                 <button
                   type="button"
                   onClick={() => setPanel("create")}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-accent-green hover:bg-accent-green/90 text-black transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-accent-green hover:bg-accent-green/90 text-accent-fg transition-all shadow-md shadow-accent-green/20 cursor-pointer"
                 >
                   <Plus size={16} />
                   <span>Registrar guardián</span>
@@ -328,7 +328,7 @@ export default function Senti9Page() {
           className={`w-full max-w-[1400px] mx-auto rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
             allRevoked
               ? "border-border-base bg-bg-card text-text-muted"
-              : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+              : "border-warn/35 bg-warn/10 text-warn"
           }`}
         >
           <div className="flex items-start gap-2.5 min-w-0">
@@ -337,7 +337,7 @@ export default function Senti9Page() {
               className={
                 allRevoked
                   ? "text-text-dim shrink-0 mt-0.5"
-                  : "text-amber-400 shrink-0 mt-0.5"
+                  : "text-warn shrink-0 mt-0.5"
               }
             />
             <div className="space-y-0.5 min-w-0">
@@ -365,7 +365,7 @@ export default function Senti9Page() {
             <button
               type="button"
               onClick={() => setPanel("create")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-black border border-accent-green/35 transition-colors cursor-pointer shrink-0 !min-h-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-accent-fg border border-accent-green/35 transition-colors cursor-pointer shrink-0 !min-h-0"
             >
               <Plus size={13} />
               <span>Registrar nuevo guardián</span>
@@ -556,7 +556,7 @@ export default function Senti9Page() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-xs p-4 animate-in fade-in duration-150"
             onClick={() => !toggleMutation.isPending && setPauseConfirm(null)}
           >
             <ModalSurface
@@ -572,7 +572,7 @@ export default function Senti9Page() {
                 return (
                   <>
                     <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 shrink-0">
+                      <div className="p-2 rounded-xl bg-warn/15 border border-warn/35 text-warn shrink-0">
                         <AlertTriangle size={18} />
                       </div>
                       <div className="space-y-1 min-w-0">
@@ -604,7 +604,7 @@ export default function Senti9Page() {
                         type="button"
                         disabled={toggleMutation.isPending}
                         onClick={confirmPauseProbe}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black transition-colors cursor-pointer disabled:opacity-50 !min-h-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-warn hover:bg-warn text-accent-fg transition-colors cursor-pointer disabled:opacity-50 !min-h-0"
                       >
                         {toggleMutation.isPending && (
                           <Loader2 size={12} className="animate-spin" />

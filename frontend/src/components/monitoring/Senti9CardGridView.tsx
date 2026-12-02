@@ -98,7 +98,7 @@ export default function Senti9CardGridView({
                     {group.probes.length === 1 ? "guardián" : "guardianes"}
                   </span>
                   {group.problemCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down shrink-0">
                       {group.problemCount} con alerta
                     </span>
                   )}
@@ -143,7 +143,7 @@ export default function Senti9CardGridView({
             <button
               type="button"
               onClick={() => onCreateMonitor(primaryEmptyGuardian.id)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-black border border-accent-green/35 transition-colors cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-accent-fg border border-accent-green/35 transition-colors cursor-pointer !min-h-0"
             >
               <Plus size={14} />
               <span>Crear primer monitor</span>

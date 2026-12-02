@@ -101,7 +101,7 @@ export default function AlertInspectionDrawer({
             </span>
           )}
           {alert.is_flapping && (
-            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-down/15 border border-down/40 text-down text-[11px] font-semibold">
               Flapping
             </span>
           )}
@@ -161,7 +161,7 @@ export default function AlertInspectionDrawer({
                 type="button"
                 onClick={() => onUpdateStatus(alert.id, "acknowledged")}
                 disabled={isUpdatingStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-warn/15 border border-warn/40 text-warn hover:bg-warn/25 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Eye size={13} />
                 <span>Reconocer</span>
@@ -173,7 +173,7 @@ export default function AlertInspectionDrawer({
                 type="button"
                 onClick={() => onUpdateStatus(alert.id, "resolved")}
                 disabled={isUpdatingStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ok/15 border border-ok/40 text-ok hover:bg-ok/25 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle size={13} />
                 <span>Resolver</span>
@@ -202,18 +202,18 @@ export default function AlertInspectionDrawer({
           <div
             className={`rounded-2xl p-4 border space-y-2 ${
               alert.is_flapping
-                ? "bg-rose-500/10 border-rose-500/30"
+                ? "bg-down/10 border-down/30"
                 : "bg-bg-dark/60 border-border-base/60"
             }`}
           >
             <div className="flex items-center gap-2">
               <Activity
                 size={15}
-                className={alert.is_flapping ? "text-rose-400" : "text-emerald-400"}
+                className={alert.is_flapping ? "text-down" : "text-ok"}
               />
               <span
                 className={`font-semibold text-xs ${
-                  alert.is_flapping ? "text-rose-400" : "text-text-main"
+                  alert.is_flapping ? "text-down" : "text-text-main"
                 }`}
               >
                 Estabilidad & Anti-Flapping
@@ -265,7 +265,7 @@ export default function AlertInspectionDrawer({
         <div className="space-y-5 font-sans">
           <div className="relative pl-6 space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-[2px] before:bg-border-base">
             <div className="relative">
-              <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-rose-500 border-4 border-bg-card" />
+              <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-down border-4 border-bg-card" />
               <div className="text-xs font-mono text-text-dim">
                 <RelativeTime value={alert.triggered_at} />
               </div>
@@ -277,7 +277,7 @@ export default function AlertInspectionDrawer({
 
             {alert.last_seen_at && (
               <div className="relative">
-                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-amber-400 border-4 border-bg-card" />
+                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-warn border-4 border-bg-card" />
                 <div className="text-xs font-mono text-text-dim">
                   <RelativeTime value={alert.last_seen_at} />
                 </div>
@@ -292,11 +292,11 @@ export default function AlertInspectionDrawer({
 
             {isItemSnoozed(alert.snoozed_until) && alert.snoozed_until && (
               <div className="relative">
-                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-amber-500 border-4 border-bg-card" />
-                <div className="text-xs font-mono text-amber-400">
+                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-warn border-4 border-bg-card" />
+                <div className="text-xs font-mono text-warn">
                   Hasta {new Date(alert.snoozed_until).toLocaleString("es-ES")}
                 </div>
-                <h4 className="text-sm font-semibold text-amber-400 mt-0.5">Silencio activo</h4>
+                <h4 className="text-sm font-semibold text-warn mt-0.5">Silencio activo</h4>
                 <p className="text-xs text-text-muted mt-0.5">
                   Notificaciones externas pausadas temporalmente.
                 </p>
@@ -305,11 +305,11 @@ export default function AlertInspectionDrawer({
 
             {alert.resolved_at ? (
               <div className="relative">
-                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-emerald-500 border-4 border-bg-card" />
-                <div className="text-xs font-mono text-emerald-400">
+                <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-ok border-4 border-bg-card" />
+                <div className="text-xs font-mono text-ok">
                   <RelativeTime value={alert.resolved_at} />
                 </div>
-                <h4 className="text-sm font-semibold text-emerald-400 mt-0.5">
+                <h4 className="text-sm font-semibold text-ok mt-0.5">
                   {alert.auto_resolved ? "Auto-resuelta al recuperarse" : "Marcada como resuelta"}
                 </h4>
               </div>
@@ -355,7 +355,7 @@ export default function AlertInspectionDrawer({
                   onNavigate(`/incidents?selected=${alert.incident_id}`);
                   onClose();
                 }}
-                className="w-full flex items-center justify-between gap-2 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-semibold hover:bg-rose-500/15 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 p-3 bg-down/10 border border-down/30 rounded-xl text-down text-xs font-semibold hover:bg-down/15 transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Flame size={14} className="shrink-0" />
@@ -373,7 +373,7 @@ export default function AlertInspectionDrawer({
                   type="button"
                   onClick={() => onCreateIncident(alert.id)}
                   disabled={isCreatingIncident}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 bg-rose-500 text-white font-semibold rounded-xl text-xs hover:bg-rose-600 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 bg-down text-accent-fg font-semibold rounded-xl text-xs hover:bg-down transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <Flame size={14} />
                   <span>{isCreatingIncident ? "Creando..." : "Elevar a incidente"}</span>
@@ -388,7 +388,7 @@ export default function AlertInspectionDrawer({
                 Silenciado (Snooze)
               </span>
               {isItemSnoozed(alert.snoozed_until) && alert.snoozed_until && (
-                <span className="text-xs text-amber-400 font-semibold flex items-center gap-1">
+                <span className="text-xs text-warn font-semibold flex items-center gap-1">
                   <Moon size={11} />
                   Hasta{" "}
                   {new Date(alert.snoozed_until).toLocaleTimeString("es-ES", {
@@ -406,7 +406,7 @@ export default function AlertInspectionDrawer({
                   type="button"
                   onClick={() => onSnoozeAlert(alert.id, mins)}
                   disabled={isSnoozing}
-                  className="px-3 py-2 bg-bg-card border border-border-base hover:border-amber-400/50 text-text-main hover:text-amber-400 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer"
+                  className="px-3 py-2 bg-bg-card border border-border-base hover:border-warn/50 text-text-main hover:text-warn rounded-xl text-xs font-mono font-medium transition-all cursor-pointer"
                 >
                   {mins === 30 ? "30m" : mins === 60 ? "1h" : mins === 240 ? "4h" : "24h"}
                 </AdminButton>

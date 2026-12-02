@@ -41,15 +41,15 @@ export default function IncidentCard({
   const getModuleIcon = (targetType?: string) => {
     switch (targetType) {
       case 'monitoring':
-        return <Globe size={13} className="text-emerald-400" />;
+        return <Globe size={13} className="text-ok" />;
       case 'ssl':
-        return <Lock size={13} className="text-rose-400" />;
+        return <Lock size={13} className="text-down" />;
       case 'dns':
         return <Activity size={13} className="text-sky-400" />;
       case 'domain':
         return <Globe size={13} className="text-blue-400" />;
       case 'api_check':
-        return <Plug size={13} className="text-amber-400" />;
+        return <Plug size={13} className="text-warn" />;
       case 'security_headers':
         return <Shield size={13} className="text-purple-400" />;
       default:

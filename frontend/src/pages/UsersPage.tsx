@@ -516,7 +516,7 @@ export default function UsersPage() {
             <AdminButton
               type="button"
               onClick={() => setUserModal({ isOpen: true, mode: 'invite', member: null })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
             >
               <Send size={13} />
               Invitar por Correo (SMTP)

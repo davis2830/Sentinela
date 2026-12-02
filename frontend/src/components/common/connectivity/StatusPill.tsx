@@ -19,11 +19,11 @@ export type StatusIconShape =
   | "unknown";
 
 const TONE_CLASSES: Record<StatusTone, string> = {
-  success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  warning: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  danger: "bg-rose-500/15 text-rose-400 border-rose-500/40",
-  neutral: "bg-zinc-800/80 text-slate-300 border-zinc-700",
-  muted: "bg-zinc-800/50 text-slate-400 border-zinc-700/70",
+  success: "bg-ok/10 text-ok border-ok/30",
+  warning: "bg-warn/10 text-warn border-warn/30",
+  danger: "bg-down/15 text-down border-down/40",
+  neutral: "bg-surface-2/80 text-muted border-border",
+  muted: "bg-surface-2/50 text-muted border-border/70",
 };
 
 export function StatusShapeIcon({

@@ -33,11 +33,11 @@ interface Props {
 }
 
 const palette = {
-  success: "#4ade80",
-  warning: "#fbbf24",
-  danger: "#ff7384",
-  muted: "#cbd5e1",
-  info: "#cbd5e1",
+  success: "rgb(var(--ok))",
+  warning: "rgb(var(--warn))",
+  danger: "rgb(var(--down))",
+  muted: "rgb(var(--muted))",
+  info: "rgb(var(--muted))",
 };
 
 const scopeOptions: Array<{ key: PerformanceScope; label: string }> = [
@@ -263,7 +263,7 @@ function NOCExecutiveKpis({
           <span className="hidden w-20 shrink-0 sm:block">
             {sparkline(
               telemetryPoints.map((p) => p.p95_latency ?? p.latency),
-              "#cbd5e1",
+              "rgb(var(--muted))",
               "Tendencia de latencia p95",
             )}
           </span>
@@ -297,10 +297,10 @@ function NOCExecutiveKpis({
               size={14}
               className={
                 criticalAttentionCount
-                  ? "text-rose-400"
+                  ? "text-down"
                   : attentionCount
-                    ? "text-amber-400"
-                    : "text-emerald-400"
+                    ? "text-warn"
+                    : "text-ok"
               }
             />
             <span>Pendientes</span>
@@ -311,16 +311,16 @@ function NOCExecutiveKpis({
           <strong
             className={`text-[26px] leading-tight font-bold tabular-nums ${
               criticalAttentionCount
-                ? "text-rose-400"
+                ? "text-down"
                 : attentionCount
-                  ? "text-amber-400"
-                  : "text-emerald-400"
+                  ? "text-warn"
+                  : "text-ok"
             }`}
           >
             {attentionCount}
           </strong>
           {attentionCount > 0 && activeIncidentsCount === 0 && (
-            <span className="text-[11px] font-medium text-amber-300">
+            <span className="text-[11px] font-medium text-warn">
               Sin incidente
             </span>
           )}

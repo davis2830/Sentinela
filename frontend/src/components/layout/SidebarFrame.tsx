@@ -91,8 +91,8 @@ function AttentionDot({
         aria-label={tooltip}
         className={`h-2 w-2 rounded-full shrink-0 ${
           isCritical
-            ? "bg-rose-500 animate-pulse motion-reduce:animate-none"
-            : "bg-amber-400"
+            ? "bg-down animate-pulse motion-reduce:animate-none"
+            : "bg-warn"
         }`}
       />
     );
@@ -107,8 +107,8 @@ function AttentionDot({
       <span
         className={`h-2 w-2 rounded-full ${
           isCritical
-            ? "bg-rose-500 animate-pulse motion-reduce:animate-none"
-            : "bg-amber-400"
+            ? "bg-down animate-pulse motion-reduce:animate-none"
+            : "bg-warn"
         }`}
       />
     </span>
@@ -193,7 +193,7 @@ function CollapsedGroupFlyout({
               <span className="truncate">{item.label}</span>
               <span className="flex items-center gap-1.5 shrink-0">
                 {item.planHint && (
-                  <span title={item.planHint} className="text-amber-400/80">
+                  <span title={item.planHint} className="text-warn/80">
                     <Lock size={11} />
                   </span>
                 )}
@@ -203,10 +203,10 @@ function CollapsedGroupFlyout({
           );
           const cls = `flex h-9 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-1 focus-visible:ring-offset-bg-dark ${
             item.active
-              ? "bg-accent-green/10 text-white"
+              ? "bg-accent-green/10 text-fg"
               : item.planHint
-                ? "text-slate-500 hover:bg-white/[0.05] hover:text-slate-200"
-                : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+                ? "text-muted hover:bg-white/[0.05] hover:text-fg"
+                : "text-muted hover:bg-white/[0.05] hover:text-fg"
           }`;
 
           if (isExternal) {
@@ -436,10 +436,10 @@ export default function SidebarFrame({
           : ""
     } ${
       item.active
-        ? "bg-accent-green/10 text-white"
+        ? "bg-accent-green/10 text-fg"
         : isPlanGated
-          ? "text-slate-500 hover:bg-white/[0.05] hover:text-slate-200"
-          : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+          ? "text-muted hover:bg-white/[0.05] hover:text-fg"
+          : "text-muted hover:bg-white/[0.05] hover:text-fg"
     }`;
 
     const inner = nested ? (
@@ -450,7 +450,7 @@ export default function SidebarFrame({
             <span
               title={item.planHint}
               aria-label={item.planHint}
-              className="text-amber-400/80"
+              className="text-warn/80"
             >
               <Lock size={11} />
             </span>
@@ -467,7 +467,7 @@ export default function SidebarFrame({
             className={`shrink-0 transition-colors duration-150 ${
               item.active
                 ? "text-accent-green"
-                : "text-slate-400 group-hover:text-slate-100"
+                : "text-muted group-hover:text-fg"
             }`}
           />
           {!collapsed && (
@@ -611,7 +611,7 @@ export default function SidebarFrame({
                               className={`group relative flex h-10 w-full items-center justify-center rounded-lg transition-colors duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 ${
                                 hasActiveChild
                                   ? "bg-accent-green/10 text-accent-green"
-                                  : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+                                  : "text-muted hover:bg-white/[0.05] hover:text-fg"
                               }`}
                             >
                               <GroupIcon size={18} aria-hidden="true" />
@@ -620,8 +620,8 @@ export default function SidebarFrame({
                                 <span
                                   className={`absolute right-2 top-2 h-2 w-2 rounded-full ${
                                     group.attention.critical > 0
-                                      ? "bg-rose-500 animate-pulse motion-reduce:animate-none"
-                                      : "bg-amber-400"
+                                      ? "bg-down animate-pulse motion-reduce:animate-none"
+                                      : "bg-warn"
                                   }`}
                                 />
                               ) : null}
@@ -645,7 +645,7 @@ export default function SidebarFrame({
                             className={`group flex h-10 w-full items-center justify-between rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 ${
                               hasActiveChild
                                 ? "text-accent-green/90 hover:bg-white/[0.04]"
-                                : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+                                : "text-muted hover:bg-white/[0.05] hover:text-fg"
                             }`}
                           >
                             <span className="flex items-center gap-3 min-w-0">
@@ -655,7 +655,7 @@ export default function SidebarFrame({
                                 className={`shrink-0 transition-colors duration-150 ${
                                   hasActiveChild
                                     ? "text-accent-green"
-                                    : "text-slate-400 group-hover:text-slate-100"
+                                    : "text-muted group-hover:text-fg"
                                 }`}
                               />
                               <span className="truncate">{group.title}</span>
@@ -722,7 +722,7 @@ export default function SidebarFrame({
               }
               onMouseLeave={hideTooltip}
               aria-label="Expandir menú lateral"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-base bg-bg-card text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 !min-w-0"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-base bg-bg-card text-muted hover:bg-white/[0.06] hover:text-fg transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 !min-w-0"
             >
               <ChevronRight size={15} />
             </button>
@@ -776,7 +776,7 @@ export default function SidebarFrame({
               }}
               title="Contraer menú lateral"
               aria-label="Contraer menú lateral"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-base/80 bg-bg-card/80 text-slate-400 hover:bg-white/[0.06] hover:text-white transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 !min-w-0"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-base/80 bg-bg-card/80 text-muted hover:bg-white/[0.06] hover:text-fg transition-colors duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark cursor-pointer !min-h-0 !min-w-0"
             >
               <ChevronLeft size={15} />
             </button>

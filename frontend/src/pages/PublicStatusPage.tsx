@@ -57,12 +57,12 @@ export default function PublicStatusPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-bg-dark text-[#F8FAFC] flex flex-col items-center justify-center p-4 font-sans">
+      <div className="min-h-screen bg-bg-dark text-fg flex flex-col items-center justify-center p-4 font-sans">
         <div className="relative mb-4">
-          <div className="w-12 h-12 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" />
-          <Activity size={22} className="text-emerald-400 absolute inset-0 m-auto" />
+          <div className="w-12 h-12 rounded-full border-2 border-ok/30 border-t-ok animate-spin" />
+          <Activity size={22} className="text-ok absolute inset-0 m-auto" />
         </div>
-        <p className="text-[#94A3B8] font-mono text-xs tracking-wider uppercase">
+        <p className="text-muted font-mono text-xs tracking-wider uppercase">
           Consultando telemetría de servicios...
         </p>
       </div>
@@ -71,14 +71,14 @@ export default function PublicStatusPage() {
 
   if (isError || !statusData) {
     return (
-      <div className="min-h-screen bg-bg-dark text-[#F8FAFC] flex flex-col items-center justify-center p-4 font-sans">
+      <div className="min-h-screen bg-bg-dark text-fg flex flex-col items-center justify-center p-4 font-sans">
         <div className="bg-bg-card border border-border-base rounded-3xl p-8 max-w-md text-center shadow-2xl space-y-4">
-          <div className="w-14 h-14 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-full bg-down/10 border border-down/30 text-down flex items-center justify-center mx-auto">
             <XCircle size={32} />
           </div>
           <div>
             <h2 className="text-xl font-bold">Status Page No Disponible</h2>
-            <p className="text-[#94A3B8] text-xs mt-1.5 leading-relaxed">
+            <p className="text-muted text-xs mt-1.5 leading-relaxed">
               {apiFailure(error).response?.data.message ||
                 apiFailure(error).message ||
                 'La página de estado solicitada no existe, es privada o ha sido suspendida.'}
@@ -86,7 +86,7 @@ export default function PublicStatusPage() {
           </div>
           <a
             href="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-bg-card-hover hover:bg-bg-card-hover border border-border-base text-xs text-[#94A3B8] hover:text-[#F8FAFC] transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-bg-card-hover hover:bg-bg-card-hover border border-border-base text-xs text-muted hover:text-fg transition-colors"
           >
             Volver al Inicio
           </a>
@@ -118,16 +118,16 @@ export default function PublicStatusPage() {
   const getServiceTypeIcon = (type: string) => {
     switch (type) {
       case 'uptime':
-        return <Globe size={14} className="text-emerald-400 shrink-0" />;
+        return <Globe size={14} className="text-ok shrink-0" />;
       case 'api':
-        return <Plug size={14} className="text-amber-400 shrink-0" />;
+        return <Plug size={14} className="text-warn shrink-0" />;
       default:
-        return <Server size={14} className="text-[#94A3B8] shrink-0" />;
+        return <Server size={14} className="text-muted shrink-0" />;
     }
   };
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-bg-dark text-[#F8FAFC] font-sans selection:bg-emerald-500 selection:text-black">
+    <div className="h-full w-full overflow-y-auto bg-bg-dark text-fg font-sans selection:bg-ok selection:text-accent-fg">
       {/* 1. Header Navigation Bar */}
       <header className="border-b border-border-base/80 bg-bg-card backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -140,17 +140,17 @@ export default function PublicStatusPage() {
                 className="h-9 w-auto max-w-[140px] rounded-xl object-contain border border-border-base bg-bg-dark p-1"
               />
             ) : (
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold text-sm">
+              <div className="w-9 h-9 rounded-xl bg-ok/10 border border-ok/30 text-ok flex items-center justify-center font-bold text-sm">
                 <Activity size={18} />
               </div>
             )}
 
             <div>
-              <h1 className="text-base font-bold text-[#F8FAFC] tracking-tight">
+              <h1 className="text-base font-bold text-fg tracking-tight">
                 {statusData.company_name}
               </h1>
               {statusData.description && (
-                <p className="text-xs text-[#94A3B8] line-clamp-1">{statusData.description}</p>
+                <p className="text-xs text-muted line-clamp-1">{statusData.description}</p>
               )}
             </div>
           </div>
@@ -162,7 +162,7 @@ export default function PublicStatusPage() {
                 href={statusData.website_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-dark border border-border-base text-xs text-[#94A3B8] hover:text-[#F8FAFC] hover:border-emerald-500/40 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-dark border border-border-base text-xs text-muted hover:text-fg hover:border-ok/40 transition-colors"
                 title="Visitar sitio oficial"
               >
                 <span>Sitio Oficial</span>
@@ -173,7 +173,7 @@ export default function PublicStatusPage() {
             {statusData.support_email && (
               <a
                 href={`mailto:${statusData.support_email}`}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-dark border border-border-base text-xs text-[#94A3B8] hover:text-[#F8FAFC] hover:border-emerald-500/40 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-bg-dark border border-border-base text-xs text-muted hover:text-fg hover:border-ok/40 transition-colors"
                 title="Contactar soporte técnico"
               >
                 <Mail size={12} />
@@ -184,7 +184,7 @@ export default function PublicStatusPage() {
             <button
               type="button"
               onClick={() => setShowSubscribeModal(true)}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 text-black font-semibold text-xs hover:bg-emerald-400 transition-all shadow-sm shadow-emerald-500/20 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent text-accent-fg font-semibold text-xs hover:bg-accent/90 transition-all shadow-sm cursor-pointer"
             >
               <Bell size={13} />
               <span>Suscribirse</span>
@@ -200,9 +200,9 @@ export default function PublicStatusPage() {
           <div
             className={`p-4 rounded-2xl border shadow-lg flex items-start gap-3 text-xs animate-in fade-in duration-300 ${
               statusData.announcement_type === 'critical'
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                ? 'bg-down/10 border-down/30 text-down'
                 : statusData.announcement_type === 'warning'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                ? 'bg-warn/10 border-warn/30 text-warn'
                 : 'bg-sky-500/10 border-sky-500/30 text-sky-400'
             }`}
           >
@@ -211,7 +211,7 @@ export default function PublicStatusPage() {
               <span className="font-bold uppercase tracking-wider text-xs block mb-0.5">
                 Comunicado Oficial en Vivo
               </span>
-              <p className="text-[#F8FAFC] leading-relaxed text-xs">
+              <p className="text-fg leading-relaxed text-xs">
                 {statusData.custom_announcement}
               </p>
             </div>
@@ -222,20 +222,20 @@ export default function PublicStatusPage() {
         <div
           className={`p-6 rounded-3xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl transition-all ${
             isOperational
-              ? 'bg-emerald-500/[0.07] border-emerald-500/30 text-emerald-400 ring-1 ring-emerald-500/20'
+              ? 'bg-ok/[0.07] border-ok/30 text-ok ring-1 ring-ok/20'
               : isDegraded
-              ? 'bg-amber-500/[0.07] border-amber-500/30 text-amber-400 ring-1 ring-amber-500/20'
-              : isUnknown ? 'bg-slate-500/[0.07] border-slate-500/30 text-slate-300' : 'bg-rose-500/[0.07] border-rose-500/30 text-rose-400 ring-1 ring-rose-500/20'
+              ? 'bg-warn/[0.07] border-warn/30 text-warn ring-1 ring-warn/20'
+              : isUnknown ? 'bg-nodata/[0.07] border-border-input/30 text-muted' : 'bg-down/[0.07] border-down/30 text-down ring-1 ring-down/20'
           }`}
         >
           <div className="flex items-center gap-4">
             <div
               className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border ${
                 isOperational
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  ? 'bg-ok/10 border-ok/30 text-ok'
                   : isDegraded
-                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                  : isUnknown ? 'bg-slate-500/10 border-slate-500/30 text-slate-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                  ? 'bg-warn/10 border-warn/30 text-warn'
+                  : isUnknown ? 'bg-nodata/10 border-border-input/30 text-muted' : 'bg-down/10 border-down/30 text-down'
               }`}
             >
               {isOperational ? (
@@ -249,22 +249,22 @@ export default function PublicStatusPage() {
 
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-[#F8FAFC] tracking-tight">
+                <h2 className="text-xl font-bold text-fg tracking-tight">
                   {statusData.system_status_label}
                 </h2>
                 {isOperational && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-ok animate-ping inline-block" />
                 )}
               </div>
-              <p className="text-xs text-[#94A3B8] mt-1">
+              <p className="text-xs text-muted mt-1">
                 Monitoreo continuo en tiempo real &bull; Auto-refresco cada 30 segundos
               </p>
             </div>
           </div>
 
-          <div className="text-right text-xs text-[#64748B] sm:border-l sm:border-border-base sm:pl-6">
+          <div className="text-right text-xs text-muted sm:border-l sm:border-border-base sm:pl-6">
             <span>Última consulta:</span>
-            <div className="text-[#F8FAFC] font-mono font-bold mt-0.5 text-xs">
+            <div className="text-fg font-mono font-bold mt-0.5 text-xs">
               {new Date(statusData.updated_at).toLocaleTimeString('es-ES', {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -278,12 +278,12 @@ export default function PublicStatusPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* KPI 1: Uptime 90d */}
           <div className="bg-bg-card border border-border-base rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-ok/10 border border-ok/20 text-ok flex items-center justify-center shrink-0">
               <ShieldCheck size={18} />
             </div>
             <div>
-              <span className="text-xs font-medium text-[#94A3B8] block">Disponibilidad 90d</span>
-              <div className="text-base font-bold text-emerald-400 font-mono">
+              <span className="text-xs font-medium text-muted block">Disponibilidad 90d</span>
+              <div className="text-base font-bold text-ok font-mono">
                 {statusData.global_uptime_pct == null ? 'Sin mediciones' : `${statusData.global_uptime_pct}%`}
               </div>
             </div>
@@ -295,7 +295,7 @@ export default function PublicStatusPage() {
               <Clock size={18} />
             </div>
             <div>
-              <span className="text-xs font-medium text-[#94A3B8] block">Latencia Media 24h</span>
+              <span className="text-xs font-medium text-muted block">Latencia Media 24h</span>
               <div className="text-base font-bold text-sky-400 font-mono">
                 {statusData.global_avg_latency_ms == null ? 'Sin mediciones' : `${statusData.global_avg_latency_ms}ms`}
               </div>
@@ -308,8 +308,8 @@ export default function PublicStatusPage() {
               <Activity size={18} />
             </div>
             <div>
-              <span className="text-xs font-medium text-[#94A3B8] block">Servicios Activos</span>
-              <div className="text-base font-bold text-[#F8FAFC] font-mono">
+              <span className="text-xs font-medium text-muted block">Servicios Activos</span>
+              <div className="text-base font-bold text-fg font-mono">
                 {statusData.operational_services_count} / {statusData.total_services_count}
               </div>
             </div>
@@ -317,12 +317,12 @@ export default function PublicStatusPage() {
 
           {/* KPI 4: Maintenances */}
           <div className="bg-bg-card border border-border-base rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-warn/10 border border-warn/20 text-warn flex items-center justify-center shrink-0">
               <Calendar size={18} />
             </div>
             <div>
-              <span className="text-xs font-medium text-[#94A3B8] block">Mantenimientos</span>
-              <div className="text-base font-bold text-[#F8FAFC] font-mono">
+              <span className="text-xs font-medium text-muted block">Mantenimientos</span>
+              <div className="text-base font-bold text-fg font-mono">
                 {statusData.maintenances?.length || 0} Registrados
               </div>
             </div>
@@ -331,13 +331,13 @@ export default function PublicStatusPage() {
 
         {/* Active Incidents Section */}
         {statusData.active_incidents && statusData.active_incidents.length > 0 && (
-          <div className="bg-bg-card border border-rose-500/40 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="bg-bg-card border border-down/40 rounded-3xl p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-border-base pb-3">
-              <h3 className="text-base font-bold text-rose-400 flex items-center gap-2">
+              <h3 className="text-base font-bold text-down flex items-center gap-2">
                 <AlertTriangle size={18} />
                 Incidentes Operativos en Curso ({statusData.active_incidents.length})
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 animate-pulse">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-down/10 text-down border border-down/30 animate-pulse">
                 Investigación Activa
               </span>
             </div>
@@ -350,9 +350,9 @@ export default function PublicStatusPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h4 className="font-bold text-[#F8FAFC] text-sm">{inc.title}</h4>
+                      <h4 className="font-bold text-fg text-sm">{inc.title}</h4>
                       {inc.impacted_service && (
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-bg-card text-xs text-[#94A3B8] border border-border-base mt-1">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-bg-card text-xs text-muted border border-border-base mt-1">
                           Servicio: {inc.impacted_service}
                         </span>
                       )}
@@ -360,11 +360,11 @@ export default function PublicStatusPage() {
                     <StatusBadge status={inc.status} />
                   </div>
 
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  <p className="text-xs text-muted leading-relaxed">
                     {inc.description || 'El equipo de operaciones está conteniendo la incidencia.'}
                   </p>
 
-                  <div className="text-xs font-mono text-[#64748B] pt-2 border-t border-border-base/60">
+                  <div className="text-xs font-mono text-muted pt-2 border-t border-border-base/60">
                     Reportado: {new Date(inc.opened_at).toLocaleString('es-ES')}
                   </div>
                 </div>
@@ -375,13 +375,13 @@ export default function PublicStatusPage() {
 
         {/* Scheduled Maintenances Section */}
         {statusData.maintenances && statusData.maintenances.length > 0 && (
-          <div className="bg-bg-card border border-amber-500/40 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="bg-bg-card border border-warn/40 rounded-3xl p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-border-base pb-3">
-              <h3 className="text-base font-bold text-amber-400 flex items-center gap-2">
+              <h3 className="text-base font-bold text-warn flex items-center gap-2">
                 <Calendar size={18} />
                 Ventanas de Mantenimiento Programadas ({statusData.maintenances.length})
               </h3>
-              <span className="text-xs text-[#94A3B8]">Intervención planificada</span>
+              <span className="text-xs text-muted">Intervención planificada</span>
             </div>
 
             <div className="space-y-4">
@@ -391,11 +391,11 @@ export default function PublicStatusPage() {
                   className="bg-bg-dark border border-border-base rounded-2xl p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <h4 className="font-bold text-[#F8FAFC] text-sm">{m.title}</h4>
+                    <h4 className="font-bold text-fg text-sm">{m.title}</h4>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                         m.status === 'in_progress'
-                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 animate-pulse'
+                          ? 'bg-warn/10 text-warn border-warn/30 animate-pulse'
                           : 'bg-sky-500/10 text-sky-400 border-sky-500/30'
                       }`}
                     >
@@ -404,20 +404,20 @@ export default function PublicStatusPage() {
                   </div>
 
                   {m.description && (
-                    <p className="text-xs text-[#94A3B8] leading-relaxed">{m.description}</p>
+                    <p className="text-xs text-muted leading-relaxed">{m.description}</p>
                   )}
 
-                  <div className="flex items-center gap-4 text-xs font-mono text-[#64748B] pt-2 border-t border-border-base/60 flex-wrap">
+                  <div className="flex items-center gap-4 text-xs font-mono text-muted pt-2 border-t border-border-base/60 flex-wrap">
                     <span>
                       Inicio:{' '}
-                      <strong className="text-[#F8FAFC]">
+                      <strong className="text-fg">
                         {new Date(m.start_time).toLocaleString('es-ES')}
                       </strong>
                     </span>
                     <span>&bull;</span>
                     <span>
                       Fin estimado:{' '}
-                      <strong className="text-[#F8FAFC]">
+                      <strong className="text-fg">
                         {new Date(m.end_time).toLocaleString('es-ES')}
                       </strong>
                     </span>
@@ -426,7 +426,7 @@ export default function PublicStatusPage() {
                   {/* Nested Live Updates */}
                   {m.updates && m.updates.length > 0 && (
                     <div className="pt-2 border-t border-border-base/40 space-y-2">
-                      <span className="text-xs uppercase tracking-wider font-semibold text-[#64748B] block">
+                      <span className="text-xs uppercase tracking-wider font-semibold text-muted block">
                         Bitácora de Avance en Vivo:
                       </span>
                       <div className="space-y-1.5">
@@ -435,13 +435,13 @@ export default function PublicStatusPage() {
                             key={up.id}
                             className="bg-bg-card rounded-xl p-2.5 border border-border-base/60 text-xs"
                           >
-                            <div className="flex items-center justify-between text-xs text-[#64748B] font-mono mb-0.5">
+                            <div className="flex items-center justify-between text-xs text-muted font-mono mb-0.5">
                               <span className="text-purple-400 font-semibold uppercase">
                                 {up.status}
                               </span>
                               <span>{new Date(up.posted_at).toLocaleTimeString('es-ES')}</span>
                             </div>
-                            <p className="text-[#94A3B8] text-xs leading-relaxed">
+                            <p className="text-muted text-xs leading-relaxed">
                               {up.message}
                             </p>
                           </div>
@@ -459,38 +459,38 @@ export default function PublicStatusPage() {
         <div className="bg-bg-card border border-border-base rounded-3xl p-6 shadow-xl space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-base pb-4">
             <div>
-              <h3 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2">
-                <Layers size={18} className="text-emerald-400" />
+              <h3 className="text-base font-bold text-fg flex items-center gap-2">
+                <Layers size={18} className="text-ok" />
                 Estado por Servicios & Disponibilidad Histórica
               </h3>
-              <p className="text-xs text-[#94A3B8] mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Desglose en tiempo real y porcentaje de disponibilidad acumulado en los últimos 90 días.
               </p>
             </div>
 
             {/* Quick Search */}
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-2.5 text-[#64748B]" size={14} />
+              <Search className="absolute left-3 top-2.5 text-muted" size={14} />
               <input
                 type="text"
                 placeholder="Buscar servicio..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-bg-dark border border-border-base rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-emerald-500 font-sans"
+                className="w-full bg-bg-dark border border-border-base rounded-xl pl-9 pr-3 py-1.5 text-xs text-fg placeholder:text-muted focus:outline-none focus:border-accent font-sans"
               />
             </div>
           </div>
 
           {/* Color Legend */}
-          <div className="flex flex-wrap items-center gap-4 bg-bg-dark p-3 rounded-2xl border border-border-base text-xs font-mono text-[#94A3B8]">
+          <div className="flex flex-wrap items-center gap-4 bg-bg-dark p-3 rounded-2xl border border-border-base text-xs font-mono text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Operacional (&ge;99%)
+              <span className="w-2.5 h-2.5 rounded-full bg-ok inline-block" /> Operacional (&ge;99%)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Latencia / Degradado (80%-98%)
+              <span className="w-2.5 h-2.5 rounded-full bg-warn inline-block" /> Latencia / Degradado (80%-98%)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Interrupción (&lt;80%)
+              <span className="w-2.5 h-2.5 rounded-full bg-down inline-block" /> Interrupción (&lt;80%)
             </span>
           </div>
 
@@ -513,15 +513,15 @@ export default function PublicStatusPage() {
                       className="w-full bg-bg-dark px-5 py-3.5 flex items-center justify-between border-b border-border-base/70 text-left hover:bg-bg-card-hover/40 transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="font-bold text-[#F8FAFC] text-sm">{category}</span>
-                        <span className="text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-semibold">
+                        <span className="font-bold text-fg text-sm">{category}</span>
+                        <span className="text-xs font-mono bg-ok/10 text-ok border border-ok/30 px-2.5 py-0.5 rounded-full font-semibold">
                           {catUpCount} de {servicesList.length} Operacionales
                         </span>
                       </div>
                       {isCollapsed ? (
-                        <ChevronDown size={16} className="text-[#64748B]" />
+                        <ChevronDown size={16} className="text-muted" />
                       ) : (
-                        <ChevronUp size={16} className="text-[#64748B]" />
+                        <ChevronUp size={16} className="text-muted" />
                       )}
                     </button>
 
@@ -533,7 +533,7 @@ export default function PublicStatusPage() {
                             <div className="flex items-center justify-between gap-4 flex-wrap">
                               <div className="flex items-center gap-2">
                                 {getServiceTypeIcon(service.type)}
-                                <span className="font-bold text-[#F8FAFC] text-sm">
+                                <span className="font-bold text-fg text-sm">
                                   {service.name}
                                 </span>
                               </div>
@@ -541,18 +541,18 @@ export default function PublicStatusPage() {
                               <span
                                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
                                   service.current_status === 'up'
-                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                                    : service.current_status === 'degraded' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : service.current_status === 'unknown' ? 'bg-slate-500/10 text-slate-300 border-slate-500/30' : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                    ? 'bg-ok/10 text-ok border-ok/30'
+                                    : service.current_status === 'degraded' ? 'bg-warn/10 text-warn border-warn/30' : service.current_status === 'unknown' ? 'bg-nodata/10 text-muted border-border-input/30' : 'bg-down/10 text-down border-down/30'
                                 }`}
                               >
                                 {service.current_status === 'up' ? (
                                   <>
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-ok" />
                                     Operacional
                                   </>
                                 ) : (
                                   <>
-                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-down" />
                                     {service.current_status === 'degraded' ? 'Servicio lento' : service.current_status === 'unknown' ? 'Sin mediciones' : 'Interrupción'}
                                   </>
                                 )}
@@ -575,7 +575,7 @@ export default function PublicStatusPage() {
                 );
               })
             ) : (
-              <div className="py-8 text-center text-[#64748B] text-xs font-mono">
+              <div className="py-8 text-center text-muted text-xs font-mono">
                 No se encontraron servicios que coincidan con la búsqueda.
               </div>
             )}
@@ -585,7 +585,7 @@ export default function PublicStatusPage() {
         {/* Past Resolved Incidents History (Last 30 Days) */}
         {statusData.past_incidents && statusData.past_incidents.length > 0 && (
           <div className="bg-bg-card border border-border-base rounded-3xl p-6 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2 border-b border-border-base pb-3">
+            <h3 className="text-base font-bold text-fg flex items-center gap-2 border-b border-border-base pb-3">
               <History size={18} className="text-sky-400" />
               Historial de Incidentes Resueltos (Últimos 30 días)
             </h3>
@@ -596,20 +596,20 @@ export default function PublicStatusPage() {
                   className="bg-bg-dark border border-border-base rounded-2xl p-4 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-[#F8FAFC] text-sm">{pInc.title}</h4>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <h4 className="font-bold text-fg text-sm">{pInc.title}</h4>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ok/10 text-ok border border-ok/30">
                       Resuelto
                     </span>
                   </div>
                   {pInc.impacted_service && (
-                    <span className="text-xs text-[#94A3B8]">
+                    <span className="text-xs text-muted">
                       Servicio: {pInc.impacted_service}
                     </span>
                   )}
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  <p className="text-xs text-muted leading-relaxed">
                     {pInc.description || 'Incidente resuelto satisfactoriamente.'}
                   </p>
-                  <div className="flex items-center justify-between text-xs text-[#64748B] border-t border-border-base/60 pt-2 font-mono">
+                  <div className="flex items-center justify-between text-xs text-muted border-t border-border-base/60 pt-2 font-mono">
                     <span>Abierto: {new Date(pInc.opened_at).toLocaleDateString('es-ES')}</span>
                     {pInc.closed_at && (
                       <span>Resuelto: {new Date(pInc.closed_at).toLocaleDateString('es-ES')}</span>
@@ -623,11 +623,11 @@ export default function PublicStatusPage() {
       </main>
 
       {/* 3. Public Footer */}
-      <footer className="border-t border-border-base py-8 mt-12 bg-bg-dark text-center text-xs font-mono text-[#64748B] space-y-2">
+      <footer className="border-t border-border-base py-8 mt-12 bg-bg-dark text-center text-xs font-mono text-muted space-y-2">
         <p>
-          Powered by <strong className="text-[#F8FAFC]">Sentinel Observability</strong> &bull; Monitorización continua
+          Powered by <strong className="text-fg">Sentinel Observability</strong> &bull; Monitorización continua
         </p>
-        <p className="text-xs text-[#64748B]/80">
+        <p className="text-xs text-muted/80">
           Los datos de disponibilidad se actualizan cada 30 segundos automáticamente.
         </p>
       </footer>

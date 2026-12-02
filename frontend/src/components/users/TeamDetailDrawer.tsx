@@ -330,7 +330,7 @@ export default function TeamDetailDrawer({
                 type="button"
                 onClick={handleAddMember}
                 disabled={!selectedNewMemberId || isUpdatingMembers}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
               >
                 {isUpdatingMembers ? <Loader2 size={13} className="animate-spin" /> : <UserPlus size={13} />}
                 Añadir

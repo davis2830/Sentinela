@@ -7,7 +7,7 @@ interface AuthLayoutProps {
 
 export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <div className="h-full w-full bg-bg-dark text-text-main flex flex-col relative overflow-x-hidden overflow-y-auto selection:bg-accent-green selection:text-black font-sans">
+    <div className="h-full w-full bg-bg-dark text-text-main flex flex-col relative overflow-x-hidden overflow-y-auto selection:bg-accent-green selection:text-accent-fg font-sans">
 
       {/* ── Decorative Diagonal Bars (top-left corner) ── */}
       <div className="absolute top-0 left-0 pointer-events-none z-10 hidden lg:block">

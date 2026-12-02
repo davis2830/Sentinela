@@ -127,7 +127,7 @@ export default function CheckIntervalSelector({
                   ? "bg-bg-dark border-border-base/50 text-text-muted cursor-not-allowed"
                   : active
                     ? "bg-accent-green/15 border-accent-green text-accent-green shadow-sm cursor-pointer"
-                    : "bg-bg-dark border-border-base text-text-muted hover:border-zinc-700 cursor-pointer"
+                    : "bg-bg-dark border-border-base text-text-muted hover:border-border cursor-pointer"
               }`}
             >
               <span className="font-mono text-xs">{opt.shortLabel}</span>
@@ -137,7 +137,7 @@ export default function CheckIntervalSelector({
                 </span>
               )}
               {locked && (
-                <span className="text-[11px] text-amber-400 font-mono mt-0.5 font-bold">
+                <span className="text-[11px] text-warn font-mono mt-0.5 font-bold">
                   Plan {opt.planLabel}
                 </span>
               )}
@@ -175,7 +175,7 @@ export default function CheckIntervalSelector({
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1.5">
-              {locked && <Lock size={11} className="text-amber-400 shrink-0" />}
+              {locked && <Lock size={11} className="text-warn shrink-0" />}
               <span>{opt.shortLabel}</span>
             </span>
           </button>

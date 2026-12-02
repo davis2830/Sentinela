@@ -91,10 +91,10 @@ const moduleOrder: Array<{
 ];
 
 const states = [
-  { name: "Saludables", color: "#4ade80" },
-  { name: "Degradados", color: "#fbbf24" },
-  { name: "Caídos", color: "#fb7185" },
-  { name: "Sin datos", color: "#64748b" },
+  { name: "Saludables", color: "rgb(var(--ok))" },
+  { name: "Degradados", color: "rgb(var(--warn))" },
+  { name: "Caídos", color: "rgb(var(--down))" },
+  { name: "Sin datos", color: "rgb(var(--nodata))" },
 ];
 
 function NOCServicesBar({ services, selectedModule, onModuleSelect }: Props) {
@@ -167,9 +167,9 @@ function NOCServicesBar({ services, selectedModule, onModuleSelect }: Props) {
             absent || empty
               ? "text-text-dim"
               : item.down > 0
-                ? "text-rose-400 font-medium"
+                ? "text-down font-medium"
                 : item.attention > 0 || item.degraded > 0
-                  ? "text-amber-400 font-medium"
+                  ? "text-warn font-medium"
                   : "text-text-muted";
 
           if (empty) {

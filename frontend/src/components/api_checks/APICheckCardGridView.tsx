@@ -87,7 +87,7 @@ export default function APICheckCardGridView({
                 ({group.targets.length})
               </span>
               {group.problemCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-mono text-[10px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded-full bg-down/15 text-down font-mono text-[10px] font-semibold">
                   {group.problemCount}{" "}
                   {group.problemCount === 1 ? "alerta" : "alertas"}
                 </span>

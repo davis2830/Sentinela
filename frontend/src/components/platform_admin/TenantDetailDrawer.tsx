@@ -146,7 +146,7 @@ export default function TenantDetailDrawer({
       ? resources.data?.has_next
       : section.data?.has_next;
   return createPortal(
-    <div className="platform-console fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/75">
+    <div className="platform-console fixed inset-0 z-50 flex justify-end overflow-hidden bg-[rgb(0_0_0/var(--overlay-alpha))]">
       <ModalSurface
         label="Ficha de organización"
         onClose={onClose}
@@ -590,7 +590,7 @@ export default function TenantDetailDrawer({
                           </span>
                         </span>
                         <span
-                          className="mt-2 block h-1 overflow-hidden rounded-full bg-white/5"
+                          className="mt-2 block h-1 overflow-hidden rounded-full bg-surface-2"
                           aria-hidden="true"
                         >
                           <span
@@ -600,7 +600,7 @@ export default function TenantDetailDrawer({
                                 ? "bg-accent-yellow"
                                 : module === row.module
                                   ? "bg-accent-green"
-                                  : "bg-slate-500")
+                                  : "bg-nodata")
                             }
                             style={{ width: percent + "%" }}
                           />

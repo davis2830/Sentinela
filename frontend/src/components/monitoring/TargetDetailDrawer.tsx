@@ -328,7 +328,7 @@ export default function TargetDetailDrawer({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-150"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
@@ -434,7 +434,7 @@ export default function TargetDetailDrawer({
               <span className="inline-flex items-center gap-1">
                 {target.runner_type === "agent" ? (
                   <>
-                    <Server size={11} className="text-emerald-400 shrink-0" />
+                    <Server size={11} className="text-ok shrink-0" />
                     <span>Senti9: {target.agent_probe_name || "Agente"}</span>
                   </>
                 ) : (
@@ -477,7 +477,7 @@ export default function TargetDetailDrawer({
                       setShowMoreMenu(false);
                     }}
                     disabled={isScanning}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-bg-card-hover transition-colors text-left text-emerald-400 font-medium disabled:opacity-50"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-bg-card-hover transition-colors text-left text-ok font-medium disabled:opacity-50"
                   >
                     <RefreshCw
                       size={14}
@@ -512,7 +512,7 @@ export default function TargetDetailDrawer({
                     className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-bg-card-hover transition-colors text-left"
                   >
                     {copiedUrl ? (
-                      <Check size={14} className="text-emerald-400" />
+                      <Check size={14} className="text-ok" />
                     ) : (
                       <Copy size={14} className="text-text-muted" />
                     )}
@@ -530,12 +530,12 @@ export default function TargetDetailDrawer({
                     >
                       {target.enabled ? (
                         <>
-                          <Pause size={14} className="text-amber-400" />
+                          <Pause size={14} className="text-warn" />
                           <span>Pausar monitoreo</span>
                         </>
                       ) : (
                         <>
-                          <Play size={14} className="text-emerald-400" />
+                          <Play size={14} className="text-ok" />
                           <span>Reanudar monitoreo</span>
                         </>
                       )}
@@ -587,13 +587,13 @@ export default function TargetDetailDrawer({
         <div className="p-4 space-y-4 flex-1">
           {/* 2. Banner de incidente como elemento principal */}
           {failedCurrent && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-300 space-y-1.5 shadow-sm">
-              <div className="flex items-center gap-2 font-semibold text-rose-400 text-sm">
-                <AlertTriangle size={16} className="shrink-0 text-rose-400" />
+            <div className="rounded-xl border border-down/30 bg-down/10 p-3.5 text-xs text-down space-y-1.5 shadow-sm">
+              <div className="flex items-center gap-2 font-semibold text-down text-sm">
+                <AlertTriangle size={16} className="shrink-0 text-down" />
                 <span>Caído desde hace {getDownSinceDuration(target)}</span>
               </div>
               <p className="text-text-dim text-xs pl-6 flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-rose-300 font-semibold">
+                <span className="font-mono text-down font-semibold">
                   {statusCode
                     ? `HTTP ${statusCode} (esperado ${expectedStatus})`
                     : diagnosticMsg || "Comprobación fallida"}
@@ -605,9 +605,9 @@ export default function TargetDetailDrawer({
           )}
 
           {isSlow && !failedCurrent && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300 space-y-1 shadow-sm">
-              <div className="flex items-center gap-2 font-semibold text-amber-400 text-sm">
-                <AlertTriangle size={16} className="shrink-0 text-amber-400" />
+            <div className="rounded-xl border border-warn/30 bg-warn/10 p-3.5 text-xs text-warn space-y-1 shadow-sm">
+              <div className="flex items-center gap-2 font-semibold text-warn text-sm">
+                <AlertTriangle size={16} className="shrink-0 text-warn" />
                 <span>Respuesta lenta registrada</span>
               </div>
               <p className="text-text-dim text-xs pl-6">
@@ -634,10 +634,10 @@ export default function TargetDetailDrawer({
                 <span
                   className={`text-lg font-bold font-mono ${summary?.uptime_percentage != null
                     ? summary.uptime_percentage >= 99
-                      ? "text-emerald-400"
+                      ? "text-ok"
                       : summary.uptime_percentage >= 95
-                        ? "text-amber-400"
-                        : "text-rose-400"
+                        ? "text-warn"
+                        : "text-down"
                     : "text-text-muted"
                     }`}
                 >
@@ -689,7 +689,7 @@ export default function TargetDetailDrawer({
               <div className="mt-1">
                 <span
                   className={`text-lg font-bold font-mono ${summary?.incidents_count || failedCurrent
-                    ? "text-rose-400"
+                    ? "text-down"
                     : "text-text-main"
                     }`}
                 >
@@ -720,14 +720,14 @@ export default function TargetDetailDrawer({
               open={true}
               className="rounded-xl border border-border-base bg-bg-dark/60 p-3.5 text-xs group"
             >
-              <summary className="font-semibold text-sm cursor-pointer select-none flex items-center justify-between text-text-main hover:text-white transition-colors">
+              <summary className="font-semibold text-sm cursor-pointer select-none flex items-center justify-between text-text-main hover:text-fg transition-colors">
                 <span className="flex items-center gap-2">
                   <span className="text-text-muted group-open:rotate-90 transition-transform">
                     ▸
                   </span>
                   <span>Diagnóstico del último fallo</span>
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-down/20 text-down border border-down/30">
                   {statusCode ? `${statusCode} ≠ ${expectedStatus}` : "Fallo"}
                 </span>
               </summary>
@@ -738,7 +738,7 @@ export default function TargetDetailDrawer({
                     <span className="block text-[10px] text-text-muted">
                       Código HTTP
                     </span>
-                    <strong className="text-rose-400 font-mono text-sm">
+                    <strong className="text-down font-mono text-sm">
                       {statusCode || "—"}
                     </strong>
                   </div>
@@ -763,11 +763,11 @@ export default function TargetDetailDrawer({
                 </div>
 
                 {diagnosticMsg && (
-                  <div className="rounded-lg bg-rose-950/20 border border-rose-900/30 p-2.5">
-                    <span className="text-[10px] text-rose-400 block font-semibold mb-1">
+                  <div className="rounded-lg bg-down/20 border border-down/30 p-2.5">
+                    <span className="text-[10px] text-down block font-semibold mb-1">
                       Mensaje / Diagnóstico
                     </span>
-                    <p className="font-mono text-xs text-rose-300 break-words">
+                    <p className="font-mono text-xs text-down break-words">
                       {diagnosticMsg}
                     </p>
                   </div>
@@ -818,10 +818,10 @@ export default function TargetDetailDrawer({
 
             <div className="space-y-2">
               {failedCurrent && (
-                <div className="rounded-xl border border-rose-500/25 bg-rose-500/5 p-3 text-xs space-y-1">
+                <div className="rounded-xl border border-down/25 bg-down/5 p-3 text-xs space-y-1">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-down/20 text-down border border-down/30">
                         Actual
                       </span>
                       <span className="text-text-main font-medium">
@@ -831,13 +831,13 @@ export default function TargetDetailDrawer({
                         )}
                       </span>
                     </div>
-                    <strong className="text-rose-400 font-mono text-xs">
+                    <strong className="text-down font-mono text-xs">
                       {getDownSinceDuration(target)}
                     </strong>
                   </div>
                   <p className="text-text-muted text-[11px]">
                     Causa:{" "}
-                    <span className="text-rose-300 font-mono">
+                    <span className="text-down font-mono">
                       {formatShortDiagnostic(diagnosticMsg) || "Sin respuesta"}
                     </span>
                   </p>
@@ -871,17 +871,17 @@ export default function TargetDetailDrawer({
               {!failedCurrent && previousIncidents.length === 0 && (
                 !target.enabled ? (
                   <div className="rounded-xl border border-border-base bg-bg-dark/40 p-3 text-xs text-text-dim flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
+                    <div className="w-2 h-2 rounded-full bg-nodata shrink-0" />
                     <span>Monitor en pausa · sin comprobaciones activas</span>
                   </div>
                 ) : (target.checks_24h ?? 0) === 0 ? (
                   <div className="rounded-xl border border-border-base bg-bg-dark/40 p-3 text-xs text-text-dim flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-500 shrink-0" />
+                    <div className="w-2 h-2 rounded-full bg-nodata shrink-0" />
                     <span>Sin comprobaciones registradas en las últimas 24 h</span>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300 flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                  <div className="rounded-xl border border-ok/20 bg-ok/5 p-3 text-xs text-ok flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-ok shrink-0" />
                     <span>
                       Sin incidentes en las últimas 24 horas · {target.checks_24h} comprobaciones
                     </span>

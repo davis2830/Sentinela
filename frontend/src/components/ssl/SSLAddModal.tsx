@@ -271,14 +271,14 @@ export default function SSLAddModal({
       <div
         className={`rounded-xl border px-3 py-2 text-xs animate-in fade-in duration-150 ${
           testResult.is_valid
-            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-            : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+            ? "border-ok/35 bg-ok/10 text-ok"
+            : "border-down/40 bg-down/10 text-down"
         }`}
       >
         {testResult.is_valid ? (
           <div className="flex items-center gap-1.5 font-mono text-[11px] flex-wrap">
-            <Check size={13} className="text-emerald-400 shrink-0" />
-            <span className="font-sans font-semibold text-emerald-300">
+            <Check size={13} className="text-ok shrink-0" />
+            <span className="font-sans font-semibold text-ok">
               {parseIssuerOrganization(testResult.issuer)}
             </span>
             {testResult.tls_version && (
@@ -299,7 +299,7 @@ export default function SSLAddModal({
         ) : (
           <div className="space-y-1">
             <div className="flex items-start gap-2">
-              <XCircle size={14} className="text-rose-400 shrink-0 mt-0.5" />
+              <XCircle size={14} className="text-down shrink-0 mt-0.5" />
               <span className="font-medium leading-snug">
                 {testResult.days_remaining != null &&
                 testResult.days_remaining <= 0
@@ -308,7 +308,7 @@ export default function SSLAddModal({
                     "No se pudo completar la conexión TLS"}
               </span>
             </div>
-            <p className="text-[11px] text-rose-200/80 pl-5">
+            <p className="text-[11px] text-down/80 pl-5">
               Puedes agregarlo igual para vigilar este problema y recibir
               alertas.
             </p>
@@ -478,7 +478,7 @@ export default function SSLAddModal({
                       </span>
                     </span>
                     {dnsAlreadyWatched && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ok shrink-0">
                         <Check size={11} />
                         <span>Ya vigilado</span>
                       </span>
@@ -511,7 +511,7 @@ export default function SSLAddModal({
                         </span>
                       </span>
                       {domainAlreadyWatched && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-ok shrink-0">
                           <Check size={11} />
                           <span>Ya vigilado</span>
                         </span>
@@ -538,7 +538,7 @@ export default function SSLAddModal({
                 htmlFor="ssl-host-input"
                 className="block text-xs font-semibold text-text-muted mb-1.5"
               >
-                Dominio o host <span className="text-rose-400">*</span>
+                Dominio o host <span className="text-down">*</span>
               </label>
               <input
                 id="ssl-host-input"
@@ -550,7 +550,7 @@ export default function SSLAddModal({
                 onChange={(e) => handleDomainChange(e.target.value)}
                 className={`w-full bg-bg-dark border rounded-xl px-3.5 py-2 text-sm text-text-main placeholder:text-text-dim/45 focus:outline-none font-mono ${
                   domainInput.trim() && !hostValid
-                    ? "border-rose-500/70 focus:border-rose-400"
+                    ? "border-down/70 focus:border-down"
                     : "border-border-base focus:border-accent-green"
                 }`}
               />
@@ -576,7 +576,7 @@ export default function SSLAddModal({
                 }}
                 className={`w-full bg-bg-dark border rounded-xl px-2.5 py-2 text-sm text-text-main focus:outline-none font-mono text-center ${
                   !portValid
-                    ? "border-rose-500/70 focus:border-rose-400"
+                    ? "border-down/70 focus:border-down"
                     : "border-border-base focus:border-accent-green"
                 }`}
               />
@@ -622,12 +622,12 @@ export default function SSLAddModal({
           )}
 
           {domainInput.trim() && !hostValid && (
-            <p className="text-[11px] text-rose-400">
+            <p className="text-[11px] text-down">
               Ingresa un dominio o host válido (ej. api.tuempresa.com).
             </p>
           )}
           {!portValid && (
-            <p className="text-[11px] text-rose-400">
+            <p className="text-[11px] text-down">
               El puerto debe estar entre 1 y 65535.
             </p>
           )}
@@ -657,17 +657,17 @@ export default function SSLAddModal({
           {batchEntries.length > 0 && (
             <div className="space-y-1 text-[11px] font-mono">
               <div className="flex items-center gap-2">
-                <span className="text-emerald-400">
+                <span className="text-ok">
                   {validBatchEntries.length} válidos
                 </span>
                 {invalidBatchEntries.length > 0 && (
-                  <span className="text-rose-400">
+                  <span className="text-down">
                     · {invalidBatchEntries.length} con error
                   </span>
                 )}
               </div>
               {invalidBatchEntries.slice(0, 3).map((inv, idx) => (
-                <div key={idx} className="text-rose-300 truncate">
+                <div key={idx} className="text-down truncate">
                   {inv.raw} — {inv.reason}
                 </div>
               ))}
@@ -678,9 +678,9 @@ export default function SSLAddModal({
 
       {/* Duplicate warning */}
       {duplicateCert && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-amber-200 font-medium">
-            <AlertTriangle size={13} className="text-amber-400 shrink-0" />
+        <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-warn font-medium">
+            <AlertTriangle size={13} className="text-warn shrink-0" />
             <span>Ya vigilas este certificado</span>
           </span>
           <button

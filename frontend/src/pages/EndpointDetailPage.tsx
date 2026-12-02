@@ -250,8 +250,8 @@ export default function EndpointDetailPage() {
 
   if (error && !data) {
     return (
-      <div className="rounded-xl border border-rose-500/30 bg-rose-500/8 p-6 max-w-xl mx-auto my-8 space-y-3 text-xs">
-        <p className="text-rose-200 font-medium">{error}</p>
+      <div className="rounded-xl border border-down/30 bg-down/8 p-6 max-w-xl mx-auto my-8 space-y-3 text-xs">
+        <p className="text-down font-medium">{error}</p>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -388,12 +388,12 @@ export default function EndpointDetailPage() {
                     {data.activity.timeline.slice(0, 6).map((item) => {
                       const dotCls =
                         item.to === "down"
-                          ? "bg-rose-400"
+                          ? "bg-down"
                           : item.to === "degraded"
-                            ? "bg-amber-400"
+                            ? "bg-warn"
                             : item.to === "healthy"
-                              ? "bg-emerald-400"
-                              : "bg-slate-400";
+                              ? "bg-ok"
+                              : "bg-nodata";
                       return (
                         <li key={item.id} className="px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
@@ -459,7 +459,7 @@ export default function EndpointDetailPage() {
             · origen {originFooterLabel}
           </span>
           {data.state.is_stale && (
-            <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+            <span className="rounded border border-warn/35 bg-warn/10 px-1.5 py-0.5 text-[10px] font-medium text-warn">
               Sin actualizar
             </span>
           )}
@@ -472,7 +472,7 @@ export default function EndpointDetailPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-endpoint-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] p-4 backdrop-blur-xs"
         >
           <div className="w-full max-w-md rounded-xl border border-border-base bg-bg-card p-5 space-y-4 shadow-2xl">
             <div className="space-y-1.5">
@@ -492,8 +492,8 @@ export default function EndpointDetailPage() {
             </div>
 
             {linkedDependencies.length > 0 && (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/8 p-3 space-y-1.5 text-xs">
-                <p className="font-medium text-amber-200">
+              <div className="rounded-lg border border-warn/30 bg-warn/8 p-3 space-y-1.5 text-xs">
+                <p className="font-medium text-warn">
                   Se desvincularán {linkedDependencies.length} módulos asociados:
                 </p>
                 <ul className="list-disc pl-4 space-y-0.5 text-text-muted">
@@ -522,7 +522,7 @@ export default function EndpointDetailPage() {
                 type="button"
                 disabled={deleting}
                 onClick={handleDelete}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer !min-h-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-down px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-down disabled:opacity-50 cursor-pointer !min-h-0"
               >
                 {deleting && <Loader2 size={13} className="animate-spin" />}
                 <span>Eliminar definitivamente</span>

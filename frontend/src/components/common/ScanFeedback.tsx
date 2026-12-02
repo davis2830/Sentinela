@@ -25,16 +25,16 @@ const EMPTY_FEEDBACK = (identity: string | undefined): ActiveFeedback => ({
 });
 
 const TONE_DOT: Record<ScanFeedbackTone, string> = {
-  success: "bg-emerald-400",
-  warning: "bg-amber-400",
-  danger: "bg-rose-400",
+  success: "bg-ok",
+  warning: "bg-warn",
+  danger: "bg-down",
   info: "bg-sky-400",
 };
 
 const TONE_BORDER: Record<ScanFeedbackTone, string> = {
-  success: "border-emerald-500/35",
-  warning: "border-amber-400/35",
-  danger: "border-rose-500/40",
+  success: "border-ok/35",
+  warning: "border-warn/35",
+  danger: "border-down/40",
   info: "border-border-accent/80",
 };
 
@@ -140,7 +140,7 @@ export default function ScanFeedback() {
       )}
       <button
         type="button"
-        className="h-6 w-6 grid shrink-0 place-items-center rounded-md text-text-dim hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+        className="h-6 w-6 grid shrink-0 place-items-center rounded-md text-text-dim hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
         aria-label="Cerrar aviso"
         onClick={() => setFeedback(EMPTY_FEEDBACK(identity))}
       >

@@ -284,10 +284,10 @@ export default function LatencyBand({
   const activeEvent = activeEvents[0] ?? null;
 
   const eventColor = (to: string) => {
-    if (to === "down") return "#fb7185";
-    if (to === "degraded") return "#fbbf24";
-    if (to === "healthy") return "#34d399";
-    return "#94a3b8";
+    if (to === "down") return "rgb(var(--down))";
+    if (to === "degraded") return "rgb(var(--warn))";
+    if (to === "healthy") return "rgb(var(--ok))";
+    return "rgb(var(--muted))";
   };
 
   const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -314,29 +314,29 @@ export default function LatencyBand({
             <h2 className="text-xs font-semibold text-text-main">
               Latencia (p50 / p95) · {RANGE_TITLES[range]}
             </h2>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
-              <span className="inline-block h-0.5 w-3 rounded bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+              <span className="inline-block h-0.5 w-3 rounded bg-accent" />
               <span className="font-mono">p50</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
-              <span className="inline-block h-2.5 w-3 rounded-sm bg-emerald-400/20 border-t border-dashed border-emerald-400/70" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+              <span className="inline-block h-2.5 w-3 rounded-sm bg-accent/20 border-t border-dashed border-accent/70" />
               <span className="font-mono">p95</span>
             </span>
             {latencyLimitMs ? (
-              <span className="inline-flex items-center px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-[11px] font-mono text-amber-300">
+              <span className="inline-flex items-center px-1.5 py-px rounded border border-warn/35 bg-warn/15 text-[11px] font-mono text-warn">
                 Umbral {latencyLimitMs.toLocaleString("en-US")} ms
                 {thresholdOffScale ? " ↑" : ""}
               </span>
             ) : null}
           </div>
           {coverageSummary && (
-            <p className="text-[11px] text-text-dim truncate">{coverageSummary}</p>
+            <p className="text-[11px] text-muted truncate">{coverageSummary}</p>
           )}
         </div>
 
         {(hoverCluster || hovered) && (
         <div
-          className={`pointer-events-none absolute top-full z-10 mt-2 w-max max-w-[min(26rem,calc(100%-1.5rem))] rounded-lg border border-border-base bg-bg-card px-3 py-2 shadow-lg text-xs font-mono text-text-muted tabular-nums flex items-center gap-x-2 gap-y-1 flex-wrap [overflow-wrap:anywhere] ${(hoverCluster ? hoverCluster.x > W / 2 : (hoverIdx ?? 0) >= buckets.length / 2) ? "left-3" : "right-3"}`}
+          className={`pointer-events-none absolute top-full z-10 mt-2 w-max max-w-[min(26rem,calc(100%-1.5rem))] rounded-lg border border-border bg-surface-2 px-3 py-2 shadow-lg text-xs font-mono text-muted tabular-nums flex items-center gap-x-2 gap-y-1 flex-wrap [overflow-wrap:anywhere] ${(hoverCluster ? hoverCluster.x > W / 2 : (hoverIdx ?? 0) >= buckets.length / 2) ? "left-3" : "right-3"}`}
         >
           {hoverCluster ? (
             <span className="inline-flex items-center gap-2 font-sans">
@@ -344,24 +344,24 @@ export default function LatencyBand({
                 className="h-2 w-2 rounded-full shrink-0"
                 style={{ backgroundColor: eventColor(hoverCluster.primary.to) }}
               />
-              <span className="font-medium text-text-main">
+              <span className="font-medium text-fg">
                 {hoverCluster.events.length > 1
                   ? `${hoverCluster.events.length} eventos: ${hoverCluster.events.map((e) => `${e.label} (${formatUtcHhMm(e.at)})`).join(" · ")}`
                   : hoverCluster.primary.title}
               </span>
               {hoverCluster.events.length === 1 && (
-                <span className="font-mono text-[11px] text-text-dim">
+                <span className="font-mono text-[11px] text-muted">
                   {formatUtcHhMm(hoverCluster.primary.at)} UTC
                 </span>
               )}
             </span>
           ) : hovered ? (
             <>
-              <span className="text-text-main font-semibold">
+              <span className="text-fg font-semibold">
                 {formatUtcFull(hovered.ts)}
               </span>
               {hovered.n === 0 ? (
-                <span className="text-slate-300">
+                <span className="text-nodata">
                   Sin datos ·{" "}
                   {hovered.gap_from_ts && hovered.gap_to_ts
                     ? formatGapUtcLabel(hovered.gap_from_ts, hovered.gap_to_ts)
@@ -369,33 +369,33 @@ export default function LatencyBand({
                 </span>
               ) : (
                 <>
-                  <span className="text-emerald-400">ok {hovered.ok}</span>
+                  <span className="text-ok">ok {hovered.ok}</span>
                   {hovered.degraded > 0 && (
-                    <span className="text-amber-400">lento {hovered.degraded}</span>
+                    <span className="text-warn">lento {hovered.degraded}</span>
                   )}
                   {hovered.fail > 0 && (
-                    <span className="text-rose-400">fallo {hovered.fail}</span>
+                    <span className="text-down">fallo {hovered.fail}</span>
                   )}
                   {hovered.p50 !== null && (
-                    <span className="text-text-main">
+                    <span className="text-fg">
                       · p50 {Math.round(hovered.p50)} ms
                     </span>
                   )}
                   {hovered.p95 !== null && (
-                    <span className="text-emerald-300/90">
+                    <span className="text-accent">
                       p95 {Math.round(hovered.p95)} ms
                     </span>
                   )}
                 </>
               )}
               {hoveredSpike && (
-                <span className="text-amber-300 font-semibold">
+                <span className="text-warn font-semibold">
                   · pico {Math.round(hoveredSpike.peakMs).toLocaleString("en-US")} ms ·{" "}
                   {formatUtcHhMm(hoveredSpike.ts)} UTC
                 </span>
               )}
               {activeEvent && (
-                <span className="basis-full border-t border-border-base/70 pt-1 font-sans text-sky-300">
+                <span className="basis-full border-t border-border/70 pt-1 font-sans text-accent">
                   {activeEvent.title}
                 </span>
               )}
@@ -407,7 +407,7 @@ export default function LatencyBand({
 
       <div ref={containerRef} className="w-full px-3 pt-3 pb-3 space-y-3">
         {!hasAnyLatency && !gaps.length ? (
-          <div className="h-[180px] rounded-xl border border-dashed border-border-base/70 bg-bg-dark/30 grid place-items-center text-xs text-text-dim">
+          <div className="h-[180px] rounded-xl border border-dashed border-border bg-surface-2/40 grid place-items-center text-xs text-muted">
             Sin mediciones de latencia en este rango ({range} · UTC)
           </div>
         ) : (
@@ -431,14 +431,14 @@ export default function LatencyBand({
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <rect width="8" height="8" fill="rgba(71,85,105,0.10)" />
+                <rect width="8" height="8" style={{ fill: "rgb(var(--surface-2) / 0.45)" }} />
                 <line
                   x1="0"
                   y1="0"
                   x2="0"
                   y2="8"
-                  stroke="rgba(148,163,184,0.22)"
-                  strokeWidth="2"
+                  style={{ stroke: "rgb(var(--border))" }}
+                  strokeWidth="1.5"
                 />
               </pattern>
             </defs>
@@ -472,14 +472,14 @@ export default function LatencyBand({
                     y1={y}
                     x2={W - PAD_R}
                     y2={y}
-                    stroke="rgba(148,163,184,0.16)"
+                    style={{ stroke: "rgb(var(--border) / 0.6)" }}
                     strokeWidth="1"
                   />
                   <text
                     x={PAD_L - 8}
                     y={y + 4}
                     textAnchor="end"
-                    fill="rgba(203,213,225,0.85)"
+                    style={{ fill: "rgb(var(--muted))" }}
                     fontSize="11"
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >
@@ -496,7 +496,7 @@ export default function LatencyBand({
                 y1={yForMsClamped(latencyLimitMs)}
                 x2={W - PAD_R}
                 y2={yForMsClamped(latencyLimitMs)}
-                stroke="rgba(251,191,36,0.75)"
+                style={{ stroke: "rgb(var(--warn) / 0.8)" }}
                 strokeWidth="1"
                 strokeDasharray="4 4"
               />
@@ -508,7 +508,12 @@ export default function LatencyBand({
               y1={LAT_TOP}
               x2={W - PAD_R}
               y2={LAT_TOP}
-              stroke={thresholdOffScale && latencyLimitMs ? "rgba(251,191,36,0.3)" : "rgba(148,163,184,0.14)"}
+              style={{
+                stroke:
+                  thresholdOffScale && latencyLimitMs
+                    ? "rgb(var(--warn) / 0.45)"
+                    : "rgb(var(--border) / 0.6)",
+              }}
               strokeWidth="1"
               strokeDasharray={thresholdOffScale && latencyLimitMs ? "3 3" : undefined}
             />
@@ -523,8 +528,8 @@ export default function LatencyBand({
                   y1={LAT_TOP}
                   x2={ce.x}
                   y2={LAT_H - LAT_BOT}
-                  stroke={col}
-                  strokeOpacity="0.45"
+                  style={{ stroke: col }}
+                  strokeOpacity="0.55"
                   strokeWidth="1.2"
                   strokeDasharray="3 3"
                 />
@@ -564,16 +569,15 @@ export default function LatencyBand({
                     width={pillW}
                     height={18}
                     rx={9}
-                    fill="rgba(15,23,42,0.92)"
-                    stroke={col}
-                    strokeOpacity="0.65"
+                    style={{ fill: "rgb(var(--surface-2) / 0.96)", stroke: col }}
+                    strokeOpacity="0.7"
                     strokeWidth="1"
                   />
                   <text
                     x={cx}
                     y={16}
                     textAnchor="middle"
-                    fill={col}
+                    style={{ fill: col }}
                     fontSize="10"
                     fontWeight="600"
                   >
@@ -583,8 +587,7 @@ export default function LatencyBand({
                     cx={cl.x}
                     cy={LAT_H - LAT_BOT}
                     r="4"
-                    fill={col}
-                    stroke="#090d14"
+                    style={{ fill: col, stroke: "rgb(var(--bg))" }}
                     strokeWidth="1.2"
                   />
                 </g>
@@ -603,7 +606,7 @@ export default function LatencyBand({
                       y1={yForMsClamped(pt.p50)}
                       x2={cx}
                       y2={yForMsClamped(pt.p95)}
-                      stroke="rgba(52,211,153,0.5)"
+                      style={{ stroke: "rgb(var(--accent) / 0.55)" }}
                       strokeWidth="3"
                       strokeLinecap="round"
                     />
@@ -611,7 +614,7 @@ export default function LatencyBand({
                       cx={cx}
                       cy={yForMsClamped(pt.p50)}
                       r="3"
-                      fill="#34d399"
+                      style={{ fill: "rgb(var(--accent))" }}
                     />
                   </g>
                 );
@@ -634,12 +637,12 @@ export default function LatencyBand({
                 <g key={rIdx}>
                   <polygon
                     points={`${topPts} ${botPts}`}
-                    fill="rgba(52,211,153,0.16)"
+                    style={{ fill: "rgb(var(--accent) / 0.18)" }}
                   />
                   <polyline
                     points={topPts}
                     fill="none"
-                    stroke="rgba(52,211,153,0.55)"
+                    style={{ stroke: "rgb(var(--accent) / 0.6)" }}
                     strokeWidth="1.2"
                     strokeDasharray="3 3"
                   />
@@ -651,7 +654,7 @@ export default function LatencyBand({
                       )
                       .join(" ")}
                     fill="none"
-                    stroke="#34d399"
+                    style={{ stroke: "rgb(var(--accent))" }}
                     strokeWidth="2"
                   />
                 </g>
@@ -665,7 +668,7 @@ export default function LatencyBand({
                 <g key={`spike-${sp.i}`}>
                   <polygon
                     points={`${cx},${LAT_TOP + 1} ${cx - 4.5},${LAT_TOP + 9} ${cx + 4.5},${LAT_TOP + 9}`}
-                    fill="#fbbf24"
+                    style={{ fill: "rgb(var(--warn))" }}
                   >
                     <title>{`pico ${Math.round(sp.peakMs)} ms · ${formatUtcHhMm(sp.ts)} UTC`}</title>
                   </polygon>
@@ -681,7 +684,7 @@ export default function LatencyBand({
                   y1={LAT_TOP}
                   x2={xCenterForIdx(hoverIdx)}
                   y2={LAT_H - LAT_BOT}
-                  stroke="rgba(241,245,249,0.65)"
+                  style={{ stroke: "rgb(var(--fg) / 0.55)" }}
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
@@ -691,8 +694,10 @@ export default function LatencyBand({
                       cx={xCenterForIdx(hoverIdx)}
                       cy={yForMsClamped(buckets[hoverIdx].p50 as number)}
                       r="4"
-                      fill="#34d399"
-                      stroke="#090d14"
+                      style={{
+                        fill: "rgb(var(--accent))",
+                        stroke: "rgb(var(--bg))",
+                      }}
                       strokeWidth="1.5"
                     />
                   )}
@@ -710,13 +715,13 @@ export default function LatencyBand({
                     y1={LAT_H - LAT_BOT}
                     x2={x}
                     y2={LAT_H - LAT_BOT + 4}
-                    stroke="rgba(148,163,184,0.4)"
+                    style={{ stroke: "rgb(var(--border))" }}
                   />
                   <text
                     x={x}
                     y={LAT_H - 8}
                     textAnchor="middle"
-                    fill="rgba(203,213,225,0.85)"
+                    style={{ fill: "rgb(var(--muted))" }}
                     fontSize="11"
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >

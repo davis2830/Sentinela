@@ -51,7 +51,7 @@ export default function PlatformLoginPage() {
   const inputClass = 'w-full bg-bg-dark border border-border-base focus:border-accent-green rounded-xl px-4 py-3.5 pl-11 text-base text-text-main placeholder:text-text-dim/60 focus:outline-none focus:ring-2 focus:ring-accent-green/20 transition-all font-sans disabled:opacity-60';
   return <AuthLayout>
     <AuthCard title={challenge ? 'Verificación 2FA' : 'Acceso administrativo'} subtitle={challenge ? 'Ingresa los seis dígitos de tu aplicación autenticadora.' : 'Consola de plataforma de Sentinel. Acceso exclusivo para superadmins con 2FA.'}>
-      {location.state?.expired && <p role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">La sesión administrativa terminó. Inicia sesión de nuevo con tu autenticador.</p>}
+      {location.state?.expired && <p role="status" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">La sesión administrativa terminó. Inicia sesión de nuevo con tu autenticador.</p>}
       {error && <div role="alert" className="mb-5 flex items-center gap-3 rounded-xl border border-accent-red/40 bg-accent-red/10 px-4 py-3 text-sm text-accent-red"><AlertCircle size={18} className="shrink-0" /><span>{error}</span></div>}
       <form className="space-y-5" onSubmit={submit} aria-busy={pending}>
         {challenge ? <>
@@ -68,7 +68,7 @@ export default function PlatformLoginPage() {
             <button type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'} aria-pressed={showPassword} disabled={pending} onClick={()=>setShowPassword(value=>!value)} className="absolute right-2 top-1/2 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-lg text-text-dim transition-colors hover:text-text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
           </div></div>
         </>}
-        <button type="submit" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-accent-green px-6 py-4 font-sans text-base font-bold text-black shadow-xl shadow-accent-green/20 transition-all duration-200 hover:bg-accent-green-glow disabled:cursor-not-allowed disabled:opacity-60" disabled={pending}>
+        <button type="submit" className="mt-2 flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-accent-green px-6 py-4 font-sans text-base font-bold text-accent-fg shadow-xl shadow-accent-green/20 transition-all duration-200 hover:bg-accent-green-glow disabled:cursor-not-allowed disabled:opacity-60" disabled={pending}>
           {pending ? <Loader2 size={20} className="animate-spin" /> : challenge ? <ShieldCheck size={20} /> : <LogIn size={20} />}
           {pending ? 'Verificando…' : challenge ? 'Entrar a la consola' : 'Continuar'}
         </button>

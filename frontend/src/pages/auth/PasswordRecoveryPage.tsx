@@ -100,13 +100,13 @@ export default function PasswordRecoveryPage({ reset = false }: { reset?: boolea
               </div>
               {siteKey !== null && <Turnstile key={epoch} siteKey={siteKey} action="password_reset" onToken={setCaptcha} />}
             </>}
-            <button className="flex min-h-12 w-full items-center justify-center rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-black transition-colors hover:bg-accent-green/90 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (!reset && (siteKey === null || (!!siteKey && !captcha)))}>
+            <button className="flex min-h-12 w-full items-center justify-center rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-green/90 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (!reset && (siteKey === null || (!!siteKey && !captcha)))}>
               {busy ? 'Procesando…' : reset ? 'Guardar contraseña' : 'Solicitar enlace'}
             </button>
           </form>}
         {reset && <Link className="mt-3 flex min-h-11 items-center text-sm text-accent-green" to="/forgot-password">Solicitar otro enlace</Link>}
       </>}
-      <Link className={done ? 'mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-black hover:bg-accent-green/90'
+      <Link className={done ? 'mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-accent-fg hover:bg-accent-green/90'
         : 'mt-5 inline-flex min-h-11 items-center gap-2 text-sm text-accent-green hover:underline'} to="/login">
         {!done && <ArrowLeft size={16} aria-hidden="true" />}Volver a iniciar sesión
       </Link>

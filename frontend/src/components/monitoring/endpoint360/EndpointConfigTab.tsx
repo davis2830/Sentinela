@@ -390,7 +390,7 @@ export default function EndpointConfigTab({
               <div className="space-y-1 md:col-span-2">
                 <span className="text-text-muted font-medium block">URL de pulso (GET / POST / HEAD)</span>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 truncate rounded-lg border border-border-base bg-bg-dark px-3 py-2 font-mono text-xs text-emerald-300">
+                  <code className="flex-1 truncate rounded-lg border border-border-base bg-bg-dark px-3 py-2 font-mono text-xs text-ok">
                     {endpoint.heartbeat_url || "Sin URL generada"}
                   </code>
                   <button
@@ -399,7 +399,7 @@ export default function EndpointConfigTab({
                     disabled={!endpoint.heartbeat_url}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border-base bg-bg-card px-3 py-2 text-xs font-medium text-text-main hover:bg-bg-card-hover cursor-pointer !min-h-0"
                   >
-                    {copiedPulseUrl ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
+                    {copiedPulseUrl ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
                     <span>{copiedPulseUrl ? "Copiada" : "Copiar"}</span>
                   </button>
                 </div>
@@ -422,7 +422,7 @@ export default function EndpointConfigTab({
                   />
                 </label>
                 {urlChanged && (
-                  <p className="text-[11px] text-amber-300">
+                  <p className="text-[11px] text-warn">
                     Cambiar la URL puede desvincular SSL, DNS, Dominio y Cabeceras asociados a este dominio.
                   </p>
                 )}
@@ -549,7 +549,7 @@ export default function EndpointConfigTab({
           <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
             <div className="text-xs">
               {formFeedback && (
-                <span className={formFeedback.ok ? "text-emerald-300" : "text-rose-300"}>
+                <span className={formFeedback.ok ? "text-ok" : "text-down"}>
                   {formFeedback.text}
                 </span>
               )}
@@ -570,8 +570,8 @@ export default function EndpointConfigTab({
                 disabled={!isDirty || savingForm}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors !min-h-0 ${
                   isDirty
-                    ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400 cursor-pointer"
-                    : "border border-border-base bg-bg-card text-text-dim opacity-70 cursor-not-allowed"
+                    ? "bg-accent text-accent-fg hover:bg-accent/90 cursor-pointer"
+                    : "border border-border bg-surface text-muted opacity-70 cursor-not-allowed"
                 }`}
               >
                 {savingForm && <Loader2 size={13} className="animate-spin" />}
@@ -629,7 +629,7 @@ export default function EndpointConfigTab({
                           )}
                         </div>
                         {fb && (
-                          <p className={`text-[11px] mt-0.5 ${fb.ok ? "text-emerald-300" : "text-rose-300"}`}>
+                          <p className={`text-[11px] mt-0.5 ${fb.ok ? "text-ok" : "text-down"}`}>
                             {fb.text}
                           </p>
                         )}
@@ -755,9 +755,9 @@ export default function EndpointConfigTab({
       </SectionShell>
 
       {/* Zona de peligro */}
-      <section className="rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
+      <section className="rounded-xl border border-down/30 bg-down/5 px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <AlertTriangle size={16} className="text-rose-400 shrink-0" aria-hidden="true" />
+          <AlertTriangle size={16} className="text-down shrink-0" aria-hidden="true" />
           <div className="text-xs">
             <h3 className="font-semibold text-text-main">Zona de peligro</h3>
             <p className="text-text-dim">
@@ -778,7 +778,7 @@ export default function EndpointConfigTab({
           <button
             type="button"
             onClick={onRequestDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer !min-h-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-down px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-down cursor-pointer !min-h-0"
           >
             <Trash2 size={13} />
             <span>Eliminar sitio</span>

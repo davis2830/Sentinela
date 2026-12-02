@@ -67,27 +67,27 @@ export default function Senti9AgentCard({
   const cardSurfaceClass = isMuted
     ? "bg-bg-card/60 border-border-base/60 hover:bg-bg-card/85 hover:border-border-base"
     : isDisconnected
-      ? "bg-[#1c1217] border-rose-500/45 hover:bg-[#25161e] hover:border-rose-400/70"
+      ? "bg-down/10 border-down/45 hover:bg-down/15 hover:border-down/70"
       : isStale || isPending
-        ? "bg-bg-card border-amber-500/40 hover:border-amber-400/70"
+        ? "bg-bg-card border-warn/40 hover:border-warn/70"
         : "bg-bg-card border-border-base/80 hover:border-text-dim/60";
 
   const iconColorClass =
     meta.tone === "success"
-      ? "text-emerald-400"
+      ? "text-ok"
       : meta.tone === "danger"
-        ? "text-rose-400"
+        ? "text-down"
         : meta.tone === "warning"
-          ? "text-amber-400"
-          : "text-slate-400";
+          ? "text-warn"
+          : "text-muted";
 
   const platform = getGuardianPlatform(probe);
   const deliverySummary = getGuardianDeliverySummary(probe);
   const deliveryToneClass =
     deliverySummary.tone === "danger"
-      ? "text-rose-400 font-semibold"
+      ? "text-down font-semibold"
       : deliverySummary.tone === "warning"
-        ? "text-amber-400 font-semibold"
+        ? "text-warn font-semibold"
         : deliverySummary.tone === "ok"
           ? "text-text-muted"
           : "text-text-dim";
@@ -127,7 +127,7 @@ export default function Senti9AgentCard({
                 isCompact ? "text-[13px]" : "text-sm"
               } ${
                 isMuted
-                  ? "text-slate-400"
+                  ? "text-muted"
                   : "text-text-main group-hover:text-accent-green transition-colors"
               }`}
               title={`${probe.name} · ${detailTooltip}`}
@@ -151,7 +151,7 @@ export default function Senti9AgentCard({
         {/* Single Metadata Line: IP · Version (hash & queue live in tooltip and detail drawer) */}
         <div
           className={`${isCompact ? "pl-[24px] text-[11px]" : "pl-[26px] text-xs"} font-mono flex items-center gap-1.5 min-w-0 truncate ${
-            isMuted ? "text-slate-500" : "text-text-dim"
+            isMuted ? "text-muted" : "text-text-dim"
           }`}
           title={detailTooltip}
         >
@@ -170,7 +170,7 @@ export default function Senti9AgentCard({
                 <span>v{probe.version}</span>
                 {outdated && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-warn shrink-0"
                     aria-label="Actualización disponible"
                   />
                 )}
@@ -181,8 +181,8 @@ export default function Senti9AgentCard({
 
         {/* Optional Status Alert Line (only on abnormal states so card stays slim like Uptime) */}
         {isDisconnected && (
-          <div className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-rose-300 truncate`}>
-            <AlertTriangle size={11} className="text-rose-400 shrink-0" />
+          <div className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-down truncate`}>
+            <AlertTriangle size={11} className="text-down shrink-0" />
             <span className="truncate">
               {activeAssigned > 0
                 ? `${activeAssigned} ${activeAssigned === 1 ? "monitor afectado" : "monitores afectados"}`
@@ -193,8 +193,8 @@ export default function Senti9AgentCard({
           </div>
         )}
         {isStale && (
-          <div className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-amber-300 truncate`}>
-            <AlertTriangle size={11} className="text-amber-400 shrink-0" />
+          <div className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-warn truncate`}>
+            <AlertTriangle size={11} className="text-warn shrink-0" />
             <span className="truncate">
               Sin señal reciente
               {activeAssigned > 0 ? ` · ${activeAssigned} afectados` : ""}
@@ -209,7 +209,7 @@ export default function Senti9AgentCard({
                 e.stopPropagation();
                 onSelect(probe, "install");
               }}
-              className="text-amber-300 hover:underline truncate cursor-pointer !min-h-0"
+              className="text-warn hover:underline truncate cursor-pointer !min-h-0"
             >
               Esperando señal · ver instalación
             </button>
@@ -231,11 +231,11 @@ export default function Senti9AgentCard({
             }}
           >
             {isRevoked ? (
-              <span className="font-mono text-xs font-medium text-slate-400 leading-none">
+              <span className="font-mono text-xs font-medium text-muted leading-none">
                 Revocado
               </span>
             ) : isPaused ? (
-              <span className="font-mono text-xs font-medium text-slate-400 leading-none">
+              <span className="font-mono text-xs font-medium text-muted leading-none">
                 Pausado
                 {assigned > 0
                   ? ` · ${assigned} ${assigned === 1 ? "monitor" : "monitores"}`
@@ -249,12 +249,12 @@ export default function Senti9AgentCard({
                   title="Ver monitores LAN de este guardián en Uptime"
                   className={`font-mono font-bold leading-none hover:text-accent-green hover:underline transition-colors ${
                     isCompact ? "text-base" : "text-xl"
-                  } ${isDisconnected ? "text-rose-400" : "text-text-main"}`}
+                  } ${isDisconnected ? "text-down" : "text-text-main"}`}
                 >
                   {assigned} {assigned === 1 ? "monitor" : "monitores"}
                 </Link>
                 {!isDisconnected && downAssigned > 0 && (
-                  <span className="text-[11px] font-mono font-semibold text-rose-400 leading-none">
+                  <span className="text-[11px] font-mono font-semibold text-down leading-none">
                     · {downAssigned} {downAssigned === 1 ? "caído" : "caídos"}
                   </span>
                 )}
@@ -272,37 +272,37 @@ export default function Senti9AgentCard({
               size={12}
               className={
                 isDisconnected
-                  ? "text-rose-400 shrink-0"
+                  ? "text-down shrink-0"
                   : isStale || isPending
-                    ? "text-amber-400 shrink-0"
+                    ? "text-warn shrink-0"
                     : "text-text-dim shrink-0"
               }
             />
             {isPending ? (
               <RelativeTime
                 value={probe.created_at}
-                className="text-amber-300"
+                className="text-warn"
               />
             ) : isRevoked ? (
               <RelativeTime
                 value={probe.revoked_at}
                 emptyLabel="Revocado"
-                className="text-slate-500"
+                className="text-muted"
               />
             ) : isPaused ? (
               <RelativeTime
                 value={probe.last_heartbeat}
                 emptyLabel="Pausado"
-                className="text-slate-400"
+                className="text-muted"
               />
             ) : (
               <RelativeTime
                 value={probe.last_heartbeat}
                 className={
                   isDisconnected
-                    ? "text-rose-400 font-semibold"
+                    ? "text-down font-semibold"
                     : isStale
-                      ? "text-amber-400 font-semibold"
+                      ? "text-warn font-semibold"
                       : "text-text-muted"
                 }
               />

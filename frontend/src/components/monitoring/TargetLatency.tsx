@@ -121,9 +121,9 @@ export function TargetDiagnostic({
     return (
       <span
         title={message}
-        className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-rose-400 truncate max-w-[280px]"
+        className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-down truncate max-w-[280px]"
       >
-        <AlertTriangle size={11} className="shrink-0 text-rose-400" />
+        <AlertTriangle size={11} className="shrink-0 text-down" />
         <span>{shortText}</span>
       </span>
     );
@@ -134,7 +134,7 @@ export function TargetDiagnostic({
       title={message}
       className="text-xs mt-0.5 text-accent-red font-mono truncate max-w-[320px] flex items-center gap-1.5"
     >
-      <AlertTriangle size={12} className="shrink-0 text-rose-400" />
+      <AlertTriangle size={12} className="shrink-0 text-down" />
       <span>{message}</span>
     </p>
   );
@@ -175,7 +175,7 @@ export default function TargetLatency({
       return (
         <div data-testid="target-latency" className="inline-flex items-center whitespace-nowrap">
           <span
-            className="font-mono text-slate-400 text-[11px] font-medium"
+            className="font-mono text-muted text-[11px] font-medium"
             title={`Pausado: guardián detenido (${target.agent_probe_name || "LAN"})`}
           >
             Pausado
@@ -189,7 +189,7 @@ export default function TargetLatency({
       return (
         <div data-testid="target-latency" className="inline-flex items-center whitespace-nowrap">
           <span
-            className="font-mono text-slate-400 text-[11px] font-medium"
+            className="font-mono text-muted text-[11px] font-medium"
             title={formatPausedSince(target, true)}
           >
             {pausedText}
@@ -208,7 +208,7 @@ export default function TargetLatency({
       return (
         <div data-testid="target-latency" className="inline-flex items-center whitespace-nowrap">
           <span
-            className="font-mono text-amber-400 text-[11px] font-medium"
+            className="font-mono text-warn text-[11px] font-medium"
             title={`Sin datos: guardián Senti9 (${target.agent_probe_name || "LAN"}) desconectado`}
           >
             Sin datos
@@ -222,7 +222,7 @@ export default function TargetLatency({
       return (
         <div data-testid="target-latency" className="inline-flex items-center whitespace-nowrap">
           <span
-            className="font-mono text-rose-400 text-xs font-semibold"
+            className="font-mono text-down text-xs font-semibold"
             title={`Servicio caído (${downSince}) • Última latencia registrada: ${lastKnownLat || 'N/A'}`}
           >
             Caído

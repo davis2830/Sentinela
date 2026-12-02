@@ -170,7 +170,7 @@ export default function AcceptInvitationPage() {
                   {confirmPassword && (
                     <span
                       className={`text-xs font-medium flex items-center gap-1 ${
-                        password === confirmPassword ? 'text-accent-green' : 'text-amber-400'
+                        password === confirmPassword ? 'text-accent-green' : 'text-warn'
                       }`}
                     >
                       {password === confirmPassword ? (
@@ -194,7 +194,7 @@ export default function AcceptInvitationPage() {
                       confirmPassword && password === confirmPassword
                         ? 'text-accent-green'
                         : confirmPassword
-                        ? 'text-amber-400'
+                        ? 'text-warn'
                         : 'text-text-dim'
                     }`}
                   />
@@ -208,7 +208,7 @@ export default function AcceptInvitationPage() {
                       confirmPassword && password === confirmPassword
                         ? 'border-accent-green/60'
                         : confirmPassword
-                        ? 'border-amber-500/60'
+                        ? 'border-warn/60'
                         : 'border-border-base focus:border-accent-green'
                     }`}
                   />
@@ -231,7 +231,7 @@ export default function AcceptInvitationPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 bg-accent-green text-black font-semibold text-sm rounded-full hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-lg"
+                className="w-full py-3 bg-accent-green text-accent-fg font-semibold text-sm rounded-full hover:opacity-90 transition-opacity flex items-center justify-center gap-2 shadow-lg"
               >
                 {submitting ? (
                   <Loader2 size={16} className="animate-spin" />

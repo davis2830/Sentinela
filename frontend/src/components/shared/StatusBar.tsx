@@ -114,31 +114,31 @@ export default function StatusBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-[11px] text-text-muted">
+      <div className="flex items-center justify-between gap-2 flex-wrap px-1 text-[11px] text-muted">
         <span>Estado del periodo</span>
-        <div className="flex items-center gap-3 flex-wrap text-[11px] text-text-dim">
+        <div className="flex items-center gap-3 flex-wrap text-[11px] text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/80" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-ok/85" />
             <span>Saludable</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-amber-400/90" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-warn/90" />
             <span>Degradado</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-rose-500/90" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-down/90" />
             <span>Caído</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-slate-500/20 border border-slate-500/30" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-nodata/20 border border-border" />
             <span>Sin datos</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="h-2.5 w-2.5 rounded-sm border border-slate-500/40"
+              className="h-2.5 w-2.5 rounded-sm border border-border"
               style={{
                 backgroundImage:
-                  "repeating-linear-gradient(135deg, rgba(148,163,184,0.35) 0 2px, transparent 2px 4px)",
+                  "repeating-linear-gradient(45deg, rgb(var(--border)) 0 1px, transparent 1px 6px)",
               }}
             />
             <span>Monitoreo detenido</span>
@@ -163,14 +163,14 @@ export default function StatusBar({
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(45)"
           >
-            <rect width="6" height="6" fill="rgba(71,85,105,0.22)" />
+            <rect width="6" height="6" style={{ fill: "rgb(var(--surface-2) / 0.55)" }} />
             <line
               x1="0"
               y1="0"
               x2="0"
               y2="6"
-              stroke="rgba(148,163,184,0.45)"
-              strokeWidth="2"
+              style={{ stroke: "rgb(var(--border))" }}
+              strokeWidth="1.5"
             />
           </pattern>
           <pattern
@@ -180,14 +180,14 @@ export default function StatusBar({
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(-45)"
           >
-            <rect width="6" height="6" fill="rgba(100,116,139,0.28)" />
+            <rect width="6" height="6" style={{ fill: "rgb(var(--nodata) / 0.22)" }} />
             <line
               x1="0"
               y1="0"
               x2="0"
               y2="6"
-              stroke="rgba(203,213,225,0.55)"
-              strokeWidth="2"
+              style={{ stroke: "rgb(var(--nodata) / 0.65)" }}
+              strokeWidth="1.5"
             />
           </pattern>
         </defs>
@@ -216,9 +216,9 @@ export default function StatusBar({
                   fill={
                     seg.gapType === "stopped"
                       ? "url(#shared-sb-stopped)"
-                      : "rgba(100,116,139,0.16)"
+                      : "rgb(var(--nodata) / 0.16)"
                   }
-                  stroke="rgba(100,116,139,0.28)"
+                  style={{ stroke: "rgb(var(--border))" }}
                   strokeWidth="0.75"
                 >
                   <title>{spanTxt}</title>
@@ -231,15 +231,17 @@ export default function StatusBar({
                       width={pillW}
                       height={18}
                       rx={9}
-                      fill="rgba(11,16,24,0.88)"
-                      stroke="rgba(100,116,139,0.35)"
+                      style={{
+                        fill: "rgb(var(--surface-2) / 0.94)",
+                        stroke: "rgb(var(--border))",
+                      }}
                       strokeWidth="0.75"
                     />
                     <text
                       x={x + totalW / 2}
                       y={top + 20.5}
                       textAnchor="middle"
-                      fill="rgba(203,213,225,0.9)"
+                      style={{ fill: "rgb(var(--fg))" }}
                       fontSize="10.5"
                       fontFamily="ui-sans-serif, system-ui, sans-serif"
                     >
@@ -272,11 +274,11 @@ export default function StatusBar({
           let curY = top;
           const segs: Array<{ y: number; h: number; fill: string }> = [];
           if (hFail > 0.3) {
-            segs.push({ y: curY, h: hFail, fill: "rgba(244,63,94,0.88)" });
+            segs.push({ y: curY, h: hFail, fill: "rgb(var(--down) / 0.88)" });
             curY += hFail;
           }
           if (hDeg > 0.3) {
-            segs.push({ y: curY, h: hDeg, fill: "rgba(251,191,36,0.88)" });
+            segs.push({ y: curY, h: hDeg, fill: "rgb(var(--warn) / 0.88)" });
             curY += hDeg;
           }
           if (hMaint > 0.3) {
@@ -287,7 +289,7 @@ export default function StatusBar({
             segs.push({
               y: curY,
               h: Math.max(0, top + barH - curY),
-              fill: "rgba(16,185,129,0.78)",
+              fill: "rgb(var(--ok) / 0.82)",
             });
           }
 
@@ -325,7 +327,7 @@ export default function StatusBar({
             y1={0}
             x2={padLeft + (hoverIdx + 0.5) * segW}
             y2={H}
-            stroke="rgba(241,245,249,0.65)"
+            style={{ stroke: "rgb(var(--fg) / 0.55)" }}
             strokeWidth="1"
             strokeDasharray="2 2"
             pointerEvents="none"

@@ -317,10 +317,10 @@ export default function DashboardCharts({
   };
 
   const eventColor = (to: string) => {
-    if (to === "down") return "#fb7185";
-    if (to === "degraded") return "#fbbf24";
-    if (to === "healthy") return "#34d399";
-    return "#94a3b8";
+    if (to === "down") return "rgb(var(--down))";
+    if (to === "degraded") return "rgb(var(--warn))";
+    if (to === "healthy") return "rgb(var(--accent))";
+    return "rgb(var(--nodata))";
   };
 
   return (
@@ -367,7 +367,7 @@ export default function DashboardCharts({
                 hovered.gap_type === "stopped" &&
                 hovered.gap_from_ts &&
                 hovered.gap_to_ts ? (
-                  <span className="text-slate-300">
+                  <span className="text-muted">
                     sin mediciones de {formatUtcHhMm(hovered.gap_from_ts)} a{" "}
                     {formatUtcHhMm(hovered.gap_to_ts)} UTC
                   </span>
@@ -376,11 +376,11 @@ export default function DashboardCharts({
                 )
               ) : (
                 <>
-                  <span className="text-emerald-400">ok {hovered.ok}</span>
-                  <span className="text-amber-400">
+                  <span className="text-ok">ok {hovered.ok}</span>
+                  <span className="text-warn">
                     degradado {hovered.degraded}
                   </span>
-                  <span className="text-rose-400">caído {hovered.fail}</span>
+                  <span className="text-down">caído {hovered.fail}</span>
                   <span className="text-text-dim">· n = {hovered.n}</span>
                   {hovered.p50 !== null && (
                     <span className="text-text-main">
@@ -388,14 +388,14 @@ export default function DashboardCharts({
                     </span>
                   )}
                   {hovered.p95 !== null && (
-                    <span className="text-emerald-300/90">
+                    <span className="text-ok/90">
                       p95 {Math.round(hovered.p95)} ms
                     </span>
                   )}
                 </>
               )}
               {hoveredSpike && (
-                <span className="text-amber-300 font-semibold">
+                <span className="text-warn font-semibold">
                   · pico {formatNumberEs(hoveredSpike.peakMs)} ms
                   {hoveredSpike.resource ? ` · ${hoveredSpike.resource}` : ""} ·{" "}
                   {formatUtcHhMm(hoveredSpike.ts)} UTC
@@ -430,27 +430,27 @@ export default function DashboardCharts({
               <span>Estado del periodo</span>
               <div className="flex items-center gap-3 flex-wrap text-[11px] text-text-dim">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/80" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-ok/80" />
                   <span>Saludable</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-amber-400/90" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-warn/90" />
                   <span>Degradado</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-rose-500/90" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-down/90" />
                   <span>Caído</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-slate-500/20 border border-slate-500/30" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-nodata/20 border border-border-input/30" />
                   <span>Sin datos</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="h-2.5 w-2.5 rounded-sm border border-slate-500/40"
+                    className="h-2.5 w-2.5 rounded-sm border border-border-input/40"
                     style={{
                       backgroundImage:
-                        "repeating-linear-gradient(135deg, rgba(148,163,184,0.35) 0 2px, transparent 2px 4px)",
+                        "repeating-linear-gradient(135deg, rgb(var(--muted) / 0.35) 0 2px, transparent 2px 4px)",
                     }}
                   />
                   <span>Monitoreo detenido</span>
@@ -478,13 +478,13 @@ export default function DashboardCharts({
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(45)"
                 >
-                  <rect width="6" height="6" fill="rgba(71,85,105,0.22)" />
+                  <rect width="6" height="6" fill="rgb(var(--surface-2) / 0.22)" />
                   <line
                     x1="0"
                     y1="0"
                     x2="0"
                     y2="6"
-                    stroke="rgba(148,163,184,0.45)"
+                    stroke="rgb(var(--muted) / 0.45)"
                     strokeWidth="2"
                   />
                 </pattern>
@@ -564,7 +564,7 @@ export default function DashboardCharts({
                   segments.push({
                     y: curY,
                     h: hDeg,
-                    fill: "rgba(251,191,36,0.88)",
+                    fill: "rgb(var(--warn) / 0.88)",
                   });
                   curY += hDeg;
                 }
@@ -605,7 +605,7 @@ export default function DashboardCharts({
                         height={STATUS_BAR_H - 1}
                         rx={2}
                         fill="none"
-                        stroke="rgba(241,245,249,0.72)"
+                        stroke="rgb(var(--fg) / 0.72)"
                         strokeWidth="1"
                       />
                     )}
@@ -619,7 +619,7 @@ export default function DashboardCharts({
                   y1={0}
                   x2={xCenterForIdx(hoverIdx)}
                   y2={STATUS_H}
-                  stroke="rgba(241,245,249,0.75)"
+                  stroke="rgb(var(--fg) / 0.75)"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
@@ -633,17 +633,17 @@ export default function DashboardCharts({
               <span>Latencia (solo respuestas correctas)</span>
               <div className="flex items-center gap-3 text-[11px] text-text-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3.5 rounded bg-emerald-400" />
+                  <span className="inline-block h-0.5 w-3.5 rounded bg-ok" />
                   <span className="font-mono">p50</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-3.5 rounded-sm bg-emerald-400/20 border-t border-dashed border-emerald-400/70" />
+                  <span className="inline-block h-2.5 w-3.5 rounded-sm bg-ok/20 border-t border-dashed border-ok/70" />
                   <span className="font-mono">p95</span>
                 </span>
                 {clippedSpikes.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-warn">
                     <svg width="10" height="8" viewBox="0 0 10 8">
-                      <polygon points="5,0 10,8 0,8" fill="#fbbf24" />
+                      <polygon points="5,0 10,8 0,8" fill="rgb(var(--warn))" />
                     </svg>
                     <span>pico recortado</span>
                   </span>
@@ -679,7 +679,7 @@ export default function DashboardCharts({
                         y1={y}
                         x2={W - PAD_R}
                         y2={y}
-                        stroke="rgba(148,163,184,0.16)"
+                        stroke="rgb(var(--muted) / 0.16)"
                         strokeWidth="1"
                       />
                       <text
@@ -704,7 +704,7 @@ export default function DashboardCharts({
                       y1={yForMsClamped(latencyLimitMs)}
                       x2={W - PAD_R}
                       y2={yForMsClamped(latencyLimitMs)}
-                      stroke="rgba(251,191,36,0.8)"
+                      stroke="rgb(var(--warn) / 0.8)"
                       strokeWidth="1"
                       strokeDasharray="4 4"
                     />
@@ -715,7 +715,7 @@ export default function DashboardCharts({
                         yForMsClamped(latencyLimitMs) - 5,
                       )}
                       textAnchor="end"
-                      fill="rgba(251,191,36,0.95)"
+                      fill="rgb(var(--warn) / 0.95)"
                       fontSize="11"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >
@@ -753,7 +753,7 @@ export default function DashboardCharts({
                         cy={LAT_H - LAT_BOT}
                         r="4"
                         fill={col}
-                        stroke="#090d14"
+                        stroke="rgb(var(--bg))"
                         strokeWidth="1.2"
                       >
                         <title>
@@ -776,7 +776,7 @@ export default function DashboardCharts({
                           y1={yForMsClamped(pt.p50)}
                           x2={cx}
                           y2={yForMsClamped(pt.p95)}
-                          stroke="rgba(52,211,153,0.5)"
+                          stroke="rgb(var(--accent) / 0.5)"
                           strokeWidth="3"
                           strokeLinecap="round"
                         />
@@ -784,7 +784,7 @@ export default function DashboardCharts({
                           cx={cx}
                           cy={yForMsClamped(pt.p50)}
                           r="3"
-                          fill="#34d399"
+                          fill="rgb(var(--accent))"
                         />
                       </g>
                     );
@@ -820,19 +820,19 @@ export default function DashboardCharts({
                     <g key={rIdx}>
                       <polygon
                         points={`${topPts} ${botPtsReversed}`}
-                        fill="rgba(52,211,153,0.18)"
+                        fill="rgb(var(--accent) / 0.18)"
                       />
                       <path
                         d={p95Path}
                         fill="none"
-                        stroke="rgba(52,211,153,0.58)"
+                        stroke="rgb(var(--accent) / 0.58)"
                         strokeWidth="1.2"
                         strokeDasharray="3 3"
                       />
                       <path
                         d={p50Path}
                         fill="none"
-                        stroke="#34d399"
+                        stroke="rgb(var(--accent))"
                         strokeWidth="2"
                         strokeLinejoin="round"
                         strokeLinecap="round"
@@ -850,8 +850,8 @@ export default function DashboardCharts({
                     <g key={`spike:${sp.i}`}>
                       <polygon
                         points={`${cx},${tipY} ${cx + 5},${baseY} ${cx - 5},${baseY}`}
-                        fill="#fbbf24"
-                        stroke="#090d14"
+                        fill="rgb(var(--warn))"
+                        stroke="rgb(var(--bg))"
                         strokeWidth="0.8"
                       >
                         <title>
@@ -870,7 +870,7 @@ export default function DashboardCharts({
                       y1={LAT_TOP}
                       x2={xCenterForIdx(hoverIdx)}
                       y2={LAT_H - LAT_BOT}
-                      stroke="rgba(241,245,249,0.75)"
+                      stroke="rgb(var(--fg) / 0.75)"
                       strokeWidth="1"
                       strokeDasharray="2 2"
                     />
@@ -879,8 +879,8 @@ export default function DashboardCharts({
                         cx={xCenterForIdx(hoverIdx)}
                         cy={yForMsClamped(hovered.p95)}
                         r="3.5"
-                        fill="#6ee7b7"
-                        stroke="#090d14"
+                        fill="rgb(var(--accent))"
+                        stroke="rgb(var(--bg))"
                         strokeWidth="1.2"
                       />
                     )}
@@ -889,8 +889,8 @@ export default function DashboardCharts({
                         cx={xCenterForIdx(hoverIdx)}
                         cy={yForMsClamped(hovered.p50)}
                         r="4"
-                        fill="#34d399"
-                        stroke="#090d14"
+                        fill="rgb(var(--accent))"
+                        stroke="rgb(var(--bg))"
                         strokeWidth="1.2"
                       />
                     )}
@@ -908,7 +908,7 @@ export default function DashboardCharts({
                         y1={LAT_H - LAT_BOT}
                         x2={x}
                         y2={LAT_H - LAT_BOT + 4}
-                        stroke="rgba(148,163,184,0.4)"
+                        stroke="rgb(var(--muted) / 0.4)"
                         strokeWidth="1"
                       />
                       <text

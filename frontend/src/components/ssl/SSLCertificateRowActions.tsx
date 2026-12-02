@@ -63,7 +63,7 @@ export default function SSLCertificateRowActions({
     {
       id: "view-chain",
       label: "Ver cadena",
-      icon: <GitBranch size={13} className="text-emerald-400 shrink-0" />,
+      icon: <GitBranch size={13} className="text-ok shrink-0" />,
       onClick: () => onViewChain(cert),
     },
     ...(cert.fingerprint
@@ -126,7 +126,7 @@ export default function SSLCertificateRowActions({
             }}
             title="Comprobar certificado ahora"
             aria-label={`Comprobar ${cert.domain} ahora`}
-            className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-green hover:bg-white/10 disabled:opacity-60`}
+            className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-green hover:bg-fg/10 disabled:opacity-60`}
           >
             <RefreshCw
               size={16}

@@ -21,6 +21,7 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "phone_number",
             "timezone",
+            "theme_preference",
             "notification_preferences",
             "is_active",
             "is_staff",
@@ -80,6 +81,10 @@ class UserUpdateSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False)
     phone_number = serializers.CharField(max_length=50, required=False, allow_blank=True)
     timezone = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    theme_preference = serializers.ChoiceField(
+        choices=User.ThemePreference.choices,
+        required=False,
+    )
     notification_preferences = serializers.DictField(required=False)
 
     def validate_email(self, value):

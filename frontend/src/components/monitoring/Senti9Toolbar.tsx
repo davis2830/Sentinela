@@ -118,7 +118,7 @@ export default function Senti9Toolbar({
     <div className="hidden lg:flex items-center gap-2 pl-2 ml-1 border-l border-border-base/80 font-mono text-[11px] text-text-dim whitespace-nowrap shrink-0">
       <span title="Mediciones pendientes de enviar a Sentinel en todos los guardianes activos">
         Cola total{" "}
-        <strong className={queueWarn ? "text-amber-400" : "text-text-main"}>
+        <strong className={queueWarn ? "text-warn" : "text-text-main"}>
           {summary.totalQueue}
         </strong>
       </span>
@@ -126,7 +126,7 @@ export default function Senti9Toolbar({
         <>
           <span aria-hidden="true">·</span>
           <span
-            className="text-rose-400 font-semibold"
+            className="text-down font-semibold"
             title="Monitores LAN activos cuyo guardián no está enviando señal"
           >
             {summary.impactedMonitors}{" "}

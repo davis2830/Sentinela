@@ -172,7 +172,7 @@ export default function ReportDetailDrawer({
                 <button
                   type="button"
                   onClick={(e) => onExportCSV(report.id, e)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ok/10 border border-ok/30 text-ok hover:bg-ok/20 text-xs font-medium cursor-pointer"
                 >
                   <FileSpreadsheet size={13} />
                   CSV
@@ -199,7 +199,7 @@ export default function ReportDetailDrawer({
       }
     >
       {report.status === "failed" && report.error_message && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+        <div className="mb-4 p-3 rounded-xl bg-down/10 border border-down/30 text-down text-xs">
           Error de generación: {report.error_message}
         </div>
       )}
@@ -226,11 +226,11 @@ export default function ReportDetailDrawer({
                     {overallSla == null ? (
                       <span className="text-text-dim">Sin muestras suficientes</span>
                     ) : overallSla >= targetSla ? (
-                      <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                      <span className="flex items-center gap-1 text-ok font-medium">
                         <CheckCircle2 size={13} /> Muestras dentro del objetivo
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-rose-400 font-medium">
+                      <span className="flex items-center gap-1 text-down font-medium">
                         <XCircle size={13} /> Muestras debajo del objetivo
                       </span>
                     )}
@@ -287,13 +287,13 @@ export default function ReportDetailDrawer({
                   </div>
                   <div>
                     <span className="text-[11px] text-text-dim block">Alertas activas</span>
-                    <span className="text-lg font-bold font-mono text-amber-400">
+                    <span className="text-lg font-bold font-mono text-warn">
                       {data.summary.active_alerts ?? 0}
                     </span>
                   </div>
                   <div>
                     <span className="text-[11px] text-text-dim block">Incidentes abiertos</span>
-                    <span className="text-lg font-bold font-mono text-rose-400">
+                    <span className="text-lg font-bold font-mono text-down">
                       {data.summary.open_incidents ?? 0}
                     </span>
                   </div>
@@ -313,19 +313,19 @@ export default function ReportDetailDrawer({
               </div>
               <div className="p-3.5 rounded-xl bg-bg-dark/70 border border-border-base">
                 <span className="text-[11px] text-text-dim uppercase block">Válidos</span>
-                <span className="text-xl font-bold font-mono text-emerald-400">
+                <span className="text-xl font-bold font-mono text-ok">
                   {data.valid ?? 0}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-bg-dark/70 border border-border-base">
                 <span className="text-[11px] text-text-dim uppercase block">Por vencer (≤15d)</span>
-                <span className="text-xl font-bold font-mono text-amber-400">
+                <span className="text-xl font-bold font-mono text-warn">
                   {data.expiring_soon ?? 0}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-bg-dark/70 border border-border-base">
                 <span className="text-[11px] text-text-dim uppercase block">Expirados</span>
-                <span className="text-xl font-bold font-mono text-rose-400">
+                <span className="text-xl font-bold font-mono text-down">
                   {data.expired ?? 0}
                 </span>
               </div>
@@ -336,7 +336,7 @@ export default function ReportDetailDrawer({
           {(isSlaOrSummary || isIncidents) && (
             <div className="p-4 rounded-xl bg-bg-dark/70 border border-border-base space-y-3">
               <h4 className="text-xs font-semibold text-text-main flex items-center gap-2">
-                <Clock size={14} className="text-amber-400" />
+                <Clock size={14} className="text-warn" />
                 Métricas de Incidentes
               </h4>
               <div className="grid grid-cols-2 gap-3">
@@ -433,7 +433,7 @@ export default function ReportDetailDrawer({
                       <tr key={`${cert.domain}-${idx}`}>
                         <td className="py-2 px-3">
                           <div className="font-semibold text-text-main flex items-center gap-1.5">
-                            <Lock size={11} className="text-amber-400 shrink-0" />
+                            <Lock size={11} className="text-warn shrink-0" />
                             {cert.domain}
                           </div>
                           <div className="text-[11px] text-text-dim truncate max-w-[220px]">
@@ -536,7 +536,7 @@ export default function ReportDetailDrawer({
                           ) : (
                             <span
                               className={
-                                pct >= Number(targetSla) ? "text-emerald-400" : "text-rose-400"
+                                pct >= Number(targetSla) ? "text-ok" : "text-down"
                               }
                             >
                               {pct.toFixed(2)}%
@@ -565,7 +565,7 @@ export default function ReportDetailDrawer({
               <button
                 type="button"
                 onClick={(e) => onExportCSV(report.id, e)}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl font-medium cursor-pointer"
+                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-ok/10 hover:bg-ok/20 text-ok border border-ok/30 rounded-xl font-medium cursor-pointer"
               >
                 <FileSpreadsheet size={15} />
                 Exportar CSV

@@ -316,7 +316,7 @@ export default function UserTableView({
                           onClick={() => onResendInvite(m)}
                           disabled={resendingId === m.id}
                           title="Reenviar invitación por correo (SMTP)"
-                          className="p-1.5 text-text-dim hover:text-amber-400 hover:bg-bg-main rounded-lg transition-colors"
+                          className="p-1.5 text-text-dim hover:text-warn hover:bg-bg-main rounded-lg transition-colors"
                         >
                           <Send size={15} className={resendingId === m.id ? 'animate-spin' : ''} />
                         </AdminButton>

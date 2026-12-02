@@ -59,10 +59,10 @@ export interface APICheckTableViewProps {
 
 function getBarColorClass(status: string): string {
   const s = status.toLowerCase();
-  if (s === "pass") return "bg-emerald-400";
-  if (s === "slow" || s === "rate_limited") return "bg-amber-400";
-  if (s === "fail" || s === "error") return "bg-rose-500";
-  return "bg-zinc-700";
+  if (s === "pass") return "bg-ok";
+  if (s === "slow" || s === "rate_limited") return "bg-warn";
+  if (s === "fail" || s === "error") return "bg-down";
+  return "bg-surface-2";
 }
 
 function formatBarTooltip(item: APICheckRecentResult): string {
@@ -129,9 +129,9 @@ export default function APICheckTableView({
       : "hover:bg-bg-card-hover/70";
 
     const accentBorderClass = isFail
-      ? "border-l-2 border-l-rose-500/85"
+      ? "border-l-2 border-l-down/85"
       : isWarn
-        ? "border-l-2 border-l-amber-400/75"
+        ? "border-l-2 border-l-warn/75"
         : "border-l-2 border-l-transparent";
 
     const statusTooltip = stale
@@ -180,7 +180,7 @@ export default function APICheckTableView({
             {!stale && shortReason ? (
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-mono whitespace-nowrap ${
-                  isFail ? "text-rose-300/90" : "text-amber-300/90"
+                  isFail ? "text-down/90" : "text-warn/90"
                 }`}
                 title={failureReason || shortReason}
               >
@@ -301,9 +301,9 @@ export default function APICheckTableView({
             <span
               className={`inline-flex items-center gap-1 ${
                 schemaSummary.valid === true
-                  ? "text-emerald-400"
+                  ? "text-ok"
                   : schemaSummary.valid === false
-                    ? "text-rose-400 font-semibold"
+                    ? "text-down font-semibold"
                     : "text-text-muted"
               }`}
               title={
@@ -337,7 +337,7 @@ export default function APICheckTableView({
             {Array.from({ length: emptySlots }).map((_, idx) => (
               <span
                 key={`empty-${idx}`}
-                className="w-[4px] h-3 rounded-full bg-zinc-800/90"
+                className="w-[4px] h-3 rounded-full bg-surface-2/90"
                 title="Sin ejecución"
               />
             ))}
@@ -356,7 +356,7 @@ export default function APICheckTableView({
         {/* 8. Último check */}
         <td
           className={`${TABLE_CELL} whitespace-nowrap font-mono text-[11px] ${
-            stale ? "text-amber-400 font-semibold" : "text-text-dim"
+            stale ? "text-warn font-semibold" : "text-text-dim"
           }`}
           title={
             stale
@@ -520,7 +520,7 @@ export default function APICheckTableView({
                               ({group.targets.length})
                             </span>
                             {group.problemCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-mono text-[10px]">
+                              <span className="px-1.5 py-0.5 rounded-full bg-down/15 text-down font-mono text-[10px]">
                                 {group.problemCount}
                               </span>
                             )}

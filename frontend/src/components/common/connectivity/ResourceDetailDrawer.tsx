@@ -143,7 +143,7 @@ export default function ResourceDetailDrawer({
                   }}
                   title={`${prevLabel} (↑)`}
                   aria-label={prevLabel}
-                  className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 disabled:opacity-30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
+                  className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
                 >
                   <ChevronUp size={15} />
                 </button>
@@ -158,7 +158,7 @@ export default function ResourceDetailDrawer({
                   }}
                   title={`${nextLabel} (↓)`}
                   aria-label={nextLabel}
-                  className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 disabled:opacity-30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
+                  className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
                 >
                   <ChevronDown size={15} />
                 </button>
@@ -172,7 +172,7 @@ export default function ResourceDetailDrawer({
                   }}
                   title={expanded ? "Contraer panel" : "Expandir panel"}
                   aria-label={expanded ? "Contraer panel" : "Expandir panel"}
-                  className="hidden sm:grid h-7 w-7 place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
+                  className="hidden sm:grid h-7 w-7 place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
                 >
                   {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>
@@ -185,7 +185,7 @@ export default function ResourceDetailDrawer({
                 }}
                 title="Cerrar panel (Esc)"
                 aria-label="Cerrar panel"
-                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
+                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
               >
                 <X size={16} />
               </button>

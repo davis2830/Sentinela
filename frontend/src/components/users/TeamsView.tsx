@@ -67,7 +67,7 @@ export default function TeamsView({
           <AdminButton
             type="button"
             onClick={onCreateTeam}
-            className="inline-flex items-center gap-2 bg-accent-green text-black font-semibold px-5 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+            className="inline-flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-5 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
           >
             <Plus size={15} />
             Crear Primer Equipo Manualmente
@@ -99,7 +99,7 @@ export default function TeamsView({
           <AdminButton
             type="button"
             onClick={onCreateTeam}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-black text-xs font-bold rounded-full hover:bg-accent-green/90 transition-all shadow-sm shadow-accent-green/20"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-accent-fg text-xs font-bold rounded-full hover:bg-accent-green/90 transition-all shadow-sm shadow-accent-green/20"
           >
             <Plus size={14} />
             Nuevo Equipo

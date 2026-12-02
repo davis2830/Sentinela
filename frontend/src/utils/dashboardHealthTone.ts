@@ -6,5 +6,5 @@ export function dashboardHealthTone({ total, down, degraded, unknown, score, una
   if (down > 0) return 'text-accent-red';
   if (degraded > 0) return 'text-accent-yellow';
   if (unknown > 0) return 'text-text-muted';
-  return 'text-emerald-400';
+  return 'text-ok';
 }

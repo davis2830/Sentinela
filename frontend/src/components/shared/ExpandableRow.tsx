@@ -31,7 +31,7 @@ export default function ExpandableRow({
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 rounded-lg !min-h-0"
+          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg rounded-lg !min-h-0"
         >
           {leading ? <span className="shrink-0">{leading}</span> : null}
           <span className="min-w-0 flex-1 expandable-row-label">

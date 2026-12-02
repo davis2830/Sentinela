@@ -343,13 +343,13 @@ function LatencyThresholdChart({
   const seriesTone = useMemo(() => {
     const measured = data.filter((pt) => pt.n > 0);
     if (measured.length === 0) {
-      return { id: "emerald", color: "#34d399" };
+      return { id: "ok", color: "rgb(var(--ok))" };
     }
     const totalFails = measured.reduce((acc, pt) => acc + pt.fail, 0);
     const totalDegraded = measured.reduce((acc, pt) => acc + pt.degraded, 0);
     const latest = measured[measured.length - 1];
     if (latest.fail > 0 || totalFails >= (metrics?.total_checks || 1) / 2) {
-      return { id: "rose", color: "#fb7185" };
+      return { id: "down", color: "rgb(var(--down))" };
     }
     if (
       latest.degraded > 0 ||
@@ -357,17 +357,17 @@ function LatencyThresholdChart({
       totalFails > 0 ||
       totalDegraded > 0
     ) {
-      return { id: "amber", color: "#fbbf24" };
+      return { id: "warn", color: "rgb(var(--warn))" };
     }
-    return { id: "emerald", color: "#34d399" };
+    return { id: "ok", color: "rgb(var(--ok))" };
   }, [data, limitMs, metrics?.total_checks]);
 
   const getPointColor = (pt: LatencyChartPoint): string => {
-    if (pt.fail > 0) return "#fb7185";
+    if (pt.fail > 0) return "rgb(var(--down))";
     if (pt.degraded > 0 || (pt.p95 ?? 0) > limitMs) {
-      return "#fbbf24";
+      return "rgb(var(--warn))";
     }
-    return "#34d399";
+    return "rgb(var(--ok))";
   };
 
   const gradientId = `apiLatGrad-${seriesTone.id}`;
@@ -377,7 +377,7 @@ function LatencyThresholdChart({
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="font-medium text-text-main">Latencia p95 / p50</span>
-          <span className="font-mono text-amber-300/80 truncate">
+          <span className="font-mono text-warn/80 truncate">
             Lento si supera {limitMs} ms
           </span>
         </div>
@@ -448,26 +448,26 @@ function LatencyThresholdChart({
               </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="rgba(255,255,255,0.06)"
+                stroke="rgb(var(--border) / 0.6)"
               />
               <XAxis
                 dataKey="time"
-                tick={{ fontSize: 10, fill: "#71717a" }}
+                tick={{ fontSize: 10, fill: "rgb(var(--muted))" }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={26}
               />
               <YAxis
                 domain={[0, maxY]}
-                tick={{ fontSize: 10, fill: "#71717a" }}
+                tick={{ fontSize: 10, fill: "rgb(var(--muted))" }}
                 axisLine={false}
                 tickLine={false}
               />
               <ReferenceLine
                 y={limitMs}
-                stroke="#fbbf24"
+                stroke="rgb(var(--warn))"
                 strokeDasharray="4 4"
-                strokeOpacity={0.65}
+                strokeOpacity={0.7}
               />
               <Tooltip
                 content={({ active, payload }) => {
@@ -476,18 +476,18 @@ function LatencyThresholdChart({
                   if (pt.n === 0) return null;
                   const ptToneClass =
                     pt.fail > 0
-                      ? "text-rose-300"
+                      ? "text-down"
                       : pt.degraded > 0 || (pt.p95 ?? 0) > limitMs
-                        ? "text-amber-300"
-                        : "text-emerald-300";
+                        ? "text-warn"
+                        : "text-ok";
                   return (
-                    <div className="rounded-lg border border-border-accent/80 bg-bg-dark/95 px-2.5 py-1.5 text-[11px] font-mono shadow-xl space-y-0.5">
-                      <div className="text-text-dim">{pt.fullTime}</div>
+                    <div className="rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] font-mono shadow-xl space-y-0.5">
+                      <div className="text-muted">{pt.fullTime}</div>
                       <div className={`font-semibold ${ptToneClass}`}>
                         {pt.p95 !== null ? `p95 ${pt.p95} ms` : "Sin latencia"}
                         {pt.p50 !== null ? ` · p50 ${pt.p50} ms` : ""}
                       </div>
-                      <div className="text-[10px] text-text-dim">
+                      <div className="text-[10px] text-muted">
                         {pt.ok} ok · {pt.degraded} lento · {pt.fail} fallo · n = {pt.n}
                       </div>
                     </div>
@@ -526,7 +526,7 @@ function LatencyThresholdChart({
                       cy={dotProps.cy}
                       r={4}
                       fill={getPointColor(pt)}
-                      stroke="#090d11"
+                      stroke="rgb(var(--bg))"
                       strokeWidth={2}
                     />
                   );
@@ -535,7 +535,7 @@ function LatencyThresholdChart({
               <Area
                 type="monotone"
                 dataKey="p50"
-                stroke="#38bdf8"
+                stroke="rgb(var(--accent))"
                 strokeWidth={1.2}
                 strokeDasharray="3 3"
                 fill="none"
@@ -829,34 +829,34 @@ export default function APICheckDetailDrawer({
               {res.status === "pass" ? (
                 <CheckCircle2
                   size={13}
-                  className="text-emerald-400 shrink-0"
+                  className="text-ok shrink-0"
                   aria-label="Correcto"
                 />
               ) : res.status === "slow" || res.status === "rate_limited" ? (
                 <AlertTriangle
                   size={13}
-                  className="text-amber-400 shrink-0"
+                  className="text-warn shrink-0"
                   aria-label={formatResultStatusEs(res.status)}
                 />
               ) : (
                 <XCircle
                   size={13}
-                  className="text-rose-400 shrink-0"
+                  className="text-down shrink-0"
                   aria-label={formatResultStatusEs(res.status)}
                 />
               )}
               {statusDiffers && (
-                <span className="text-[11px] font-mono font-semibold text-rose-300 tabular-nums">
+                <span className="text-[11px] font-mono font-semibold text-down tabular-nums">
                   {res.http_status}
                 </span>
               )}
               {!statusDiffers && res.status === "slow" && (
-                <span className="text-[11px] font-sans text-amber-300">
+                <span className="text-[11px] font-sans text-warn">
                   Lento
                 </span>
               )}
               {!statusDiffers && res.status === "rate_limited" && (
-                <span className="text-[11px] font-mono text-amber-300">
+                <span className="text-[11px] font-mono text-warn">
                   429
                 </span>
               )}
@@ -865,7 +865,7 @@ export default function APICheckDetailDrawer({
           {!hasHttpResponse ? (
             <td
               colSpan={showContractCol ? 2 : 1}
-              className="py-2 px-2 text-[11px] font-mono text-rose-300/90 truncate max-w-[220px]"
+              className="py-2 px-2 text-[11px] font-mono text-down/90 truncate max-w-[220px]"
               title={res.error_message || "Sin respuesta"}
             >
               {res.error_message || "Sin respuesta"}
@@ -886,14 +886,14 @@ export default function APICheckDetailDrawer({
                 <td className="py-2 px-2 text-center whitespace-nowrap">
                   {res.schema_valid === true ? (
                     <span
-                      className="inline-flex items-center justify-center text-emerald-400"
+                      className="inline-flex items-center justify-center text-ok"
                       title="Contrato cumplido"
                     >
                       <Check size={13} aria-label="Contrato correcto" />
                     </span>
                   ) : res.schema_valid === false ? (
                     <span
-                      className="inline-flex items-center justify-center gap-0.5 text-[11px] text-rose-400 font-semibold"
+                      className="inline-flex items-center justify-center gap-0.5 text-[11px] text-down font-semibold"
                       title="Contrato incumplido"
                     >
                       {totalContractFields > 0 && failedContractFields > 0 && (
@@ -927,29 +927,29 @@ export default function APICheckDetailDrawer({
           <tr className="bg-bg-card/60">
             <td colSpan={colSpanTotal} className="p-3 space-y-2.5 font-sans">
               {res.error_message && (
-                <div className="text-xs text-rose-300 font-mono">
+                <div className="text-xs text-down font-mono">
                   Error: {res.error_message}
                 </div>
               )}
 
               {statusDiffers && (
-                <div className="text-xs text-rose-300 font-mono">
+                <div className="text-xs text-down font-mono">
                   HTTP {res.http_status} ≠ esperado {target.expected_status}
                 </div>
               )}
 
               {!!res.schema_failures?.length && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 space-y-1 text-[11px]">
-                  <div className="font-semibold text-rose-300">
+                <div className="rounded-lg border border-down/30 bg-down/10 p-2.5 space-y-1 text-[11px]">
+                  <div className="font-semibold text-down">
                     Contrato incumplido:
                   </div>
                   {res.schema_failures.map((f) => (
                     <div key={f.field} className="font-mono text-text-main">
-                      <span className="text-rose-300">&quot;{f.field}&quot;</span>{" "}
+                      <span className="text-down">&quot;{f.field}&quot;</span>{" "}
                       esperado{" "}
-                      <span className="text-emerald-300">{f.expected}</span>,
+                      <span className="text-ok">{f.expected}</span>,
                       recibido{" "}
-                      <span className="text-amber-300">{f.received}</span>
+                      <span className="text-warn">{f.received}</span>
                     </div>
                   ))}
                 </div>
@@ -987,7 +987,7 @@ export default function APICheckDetailDrawer({
                 !res.schema_failures?.length &&
                 !res.response_preview &&
                 res.status === "pass" && (
-                  <div className="text-[11px] text-emerald-400">
+                  <div className="text-[11px] text-ok">
                     Verificación correcta: HTTP {res.http_status ?? target.expected_status},
                     latencia dentro del límite
                     {showContractCol ? " y contrato cumplido." : "."}
@@ -1061,7 +1061,7 @@ export default function APICheckDetailDrawer({
                     if (e.detail > 0) e.currentTarget.blur();
                     void onScan(target.id);
                   }}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0"
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0"
                   title={
                     scanBlockedByCooldown
                       ? `Disponible en ${formatCooldownMMSS(cooldownLeft)}`
@@ -1138,7 +1138,7 @@ export default function APICheckDetailDrawer({
                           setMenuOpen(false);
                           onDelete(target);
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer !min-h-0"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-down hover:bg-down/15 cursor-pointer !min-h-0"
                       >
                         <Trash2 size={13} className="shrink-0" />
                         <span>Eliminar endpoint</span>
@@ -1152,16 +1152,16 @@ export default function APICheckDetailDrawer({
 
           {/* Always-visible Alert Destinations / Notification Banner above tabs */}
           {destinations.length === 0 ? (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-amber-200 min-w-0">
-                <Bell size={13} className="shrink-0 text-amber-400" />
+            <div className="rounded-xl border border-warn/35 bg-warn/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-warn min-w-0">
+                <Bell size={13} className="shrink-0 text-warn" />
                 <span className="truncate">
                   Nadie será notificado si este endpoint falla
                 </span>
               </div>
               <Link
                 to="/notifications"
-                className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-semibold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 text-warn hover:text-warn font-semibold whitespace-nowrap shrink-0"
               >
                 <span>Agregar destino</span>
                 <ArrowUpRight size={12} />
@@ -1229,12 +1229,12 @@ export default function APICheckDetailDrawer({
         </>
       }
       footer={
-        <span className={stale ? "text-amber-400 font-semibold" : ""}>
+        <span className={stale ? "text-warn font-semibold" : ""}>
           Último chequeo{" "}
           <RelativeTime
             value={target.last_checked_at}
             emptyLabel="sin ejecutar"
-            className={stale ? "text-amber-400 font-semibold" : "text-text-muted"}
+            className={stale ? "text-warn font-semibold" : "text-text-muted"}
           />{" "}
           · origen {target.scan_availability?.measurement?.origin || "cloud"}
         </span>
@@ -1245,12 +1245,12 @@ export default function APICheckDetailDrawer({
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2 ${
             rawState === "fail" && !stale
-              ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
-              : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+              ? "border-down/35 bg-down/10 text-down"
+              : "border-warn/35 bg-warn/10 text-warn"
           }`}
         >
           {stale && rawState !== "fail" ? (
-            <Clock size={14} className="shrink-0 mt-0.5 text-amber-400" />
+            <Clock size={14} className="shrink-0 mt-0.5 text-warn" />
           ) : (
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
           )}
@@ -1305,10 +1305,10 @@ export default function APICheckDetailDrawer({
           </div>
         </div>
       ) : state === "pass" ? (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2 text-xs text-emerald-300/90 flex items-center gap-2">
-          <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+        <div className="rounded-xl border border-ok/25 bg-ok/[0.06] px-3.5 py-2 text-xs text-ok/90 flex items-center gap-2">
+          <CheckCircle2 size={14} className="shrink-0 text-ok" />
           <span className="truncate">
-            <strong className="font-semibold text-emerald-300">Operativo</strong>
+            <strong className="font-semibold text-ok">Operativo</strong>
             {displayedTotal > 0
               ? displayedFailures === 0
                 ? ` · ${displayedTotal} ${displayedTotal === 1 ? "ejecución" : "ejecuciones"} sin fallos`
@@ -1319,7 +1319,7 @@ export default function APICheckDetailDrawer({
                 {" · última "}
                 <RelativeTime
                   value={target.last_checked_at}
-                  className="text-emerald-200/80"
+                  className="text-ok/80"
                 />
               </>
             ) : null}
@@ -1368,7 +1368,7 @@ export default function APICheckDetailDrawer({
               </div>
               <div
                 className={`text-base font-bold font-mono mt-0.5 tabular-nums ${
-                  displayedFailures > 0 ? "text-rose-400" : "text-text-main"
+                  displayedFailures > 0 ? "text-down" : "text-text-main"
                 }`}
               >
                 {displayedTotal > 0 ? displayedFailures : "—"}
@@ -1424,7 +1424,7 @@ export default function APICheckDetailDrawer({
                 >
                   <span>Solo fallos</span>
                   {nonPassCount > 0 && (
-                    <span className="font-mono text-[10px] text-rose-400">
+                    <span className="font-mono text-[10px] text-down">
                       ({nonPassCount})
                     </span>
                   )}
@@ -1437,8 +1437,8 @@ export default function APICheckDetailDrawer({
                 <Loader2 className="animate-spin text-accent-green" size={24} />
               </div>
             ) : resultFilter === "failures" && filteredResults.length === 0 ? (
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] px-4 py-4 flex items-center justify-center gap-2 text-xs text-emerald-300">
-                <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+              <div className="rounded-xl border border-ok/25 bg-ok/[0.05] px-4 py-4 flex items-center justify-center gap-2 text-xs text-ok">
+                <CheckCircle2 size={14} className="text-ok shrink-0" />
                 <span>Sin fallos en las últimas {windowLabel}</span>
               </div>
             ) : displayItems.length > 0 ? (
@@ -1486,7 +1486,7 @@ export default function APICheckDetailDrawer({
                                 }))
                               }
                               title="Haz clic para ver las ejecuciones individuales de esta racha"
-                              className="cursor-pointer bg-emerald-500/[0.04] hover:bg-emerald-500/[0.08] transition-colors"
+                              className="cursor-pointer bg-ok/[0.04] hover:bg-ok/[0.08] transition-colors"
                             >
                               <td
                                 colSpan={colSpanTotal - 1}
@@ -1495,9 +1495,9 @@ export default function APICheckDetailDrawer({
                                 <span className="inline-flex items-center gap-1.5 flex-wrap">
                                   <CheckCircle2
                                     size={13}
-                                    className="text-emerald-400 shrink-0"
+                                    className="text-ok shrink-0"
                                   />
-                                  <span className="font-semibold text-emerald-300">
+                                  <span className="font-semibold text-ok">
                                     {item.results.length} correctas
                                   </span>
                                   <span className="text-text-dim">·</span>
@@ -1608,19 +1608,19 @@ export default function APICheckDetailDrawer({
                           {parsedType.typeLabel}
                         </span>
                         {parsedType.optional && (
-                          <span className="px-1.5 py-0.5 rounded bg-white/5 text-[10px] text-text-dim font-sans">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-2 text-[10px] text-text-dim font-sans">
                             opcional
                           </span>
                         )}
                         {parsedType.nullable && (
-                          <span className="px-1.5 py-0.5 rounded bg-white/5 text-[10px] text-text-dim font-sans">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-2 text-[10px] text-text-dim font-sans">
                             puede ser null
                           </span>
                         )}
                       </div>
                       <div className="shrink-0">
                         {failure ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-rose-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-down">
                             <XCircle size={12} />
                             <span>
                               {failure.received === "missing"
@@ -1631,7 +1631,7 @@ export default function APICheckDetailDrawer({
                         ) : checked ? (
                           <CheckCircle2
                             size={13}
-                            className="text-emerald-400"
+                            className="text-ok"
                             aria-label="Campo válido"
                           />
                         ) : (
@@ -1677,7 +1677,7 @@ export default function APICheckDetailDrawer({
               <span className="text-text-dim">Estado del monitor</span>
               <span
                 className={`font-semibold ${
-                  target.enabled ? "text-emerald-400" : "text-text-dim"
+                  target.enabled ? "text-ok" : "text-text-dim"
                 }`}
               >
                 {target.enabled ? "Activo" : "Pausado"}

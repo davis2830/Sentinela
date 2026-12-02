@@ -133,7 +133,7 @@ export default function UserFormModal({
 
   const content = (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -353,7 +353,7 @@ export default function UserFormModal({
                 }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-black shadow-lg transition duration-200 ease-in-out ${
+                  className={`inline-block h-4 w-4 transform rounded-full bg-accent-fg shadow-lg transition duration-200 ease-in-out ${
                     isActive ? 'translate-x-4' : 'translate-x-0'
                   }`}
                 />
@@ -373,7 +373,7 @@ export default function UserFormModal({
             <button
               type="submit"
               disabled={isLoading}
-              className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
             >
               {isLoading ? (
                 <>

@@ -26,35 +26,35 @@ const STATUS_META: Record<
 > = {
   up: {
     label: "Correcto",
-    textCls: "text-emerald-300",
-    barCls: "bg-emerald-400/75",
+    textCls: "text-ok",
+    barCls: "bg-ok/75",
     Icon: CheckCircle2,
   },
   slow: {
     label: "Lento",
-    textCls: "text-amber-300",
-    barCls: "bg-amber-400/80",
+    textCls: "text-warn",
+    barCls: "bg-warn/80",
     Icon: AlertTriangle,
   },
   down: {
     label: "Caído",
-    textCls: "text-rose-300",
-    barCls: "bg-rose-500/80",
+    textCls: "text-down",
+    barCls: "bg-down/80",
     Icon: XCircle,
   },
   error: {
     label: "Error",
-    textCls: "text-rose-300",
-    barCls: "bg-rose-500/80",
+    textCls: "text-down",
+    barCls: "bg-down/80",
     Icon: XCircle,
   },
 };
 
 const DAY_TONE: Record<Daily30dItem["status"], string> = {
-  healthy: "bg-emerald-500/75 hover:bg-emerald-400",
-  degraded: "bg-amber-400/85 hover:bg-amber-300",
-  down: "bg-rose-500/85 hover:bg-rose-400",
-  no_data: "bg-slate-600/35 hover:bg-slate-500/50",
+  healthy: "bg-ok/75 hover:bg-ok",
+  degraded: "bg-warn/85 hover:bg-warn",
+  down: "bg-down/85 hover:bg-down",
+  no_data: "bg-nodata/35 hover:bg-nodata/50",
 };
 
 const DAY_LABEL: Record<Daily30dItem["status"], string> = {
@@ -256,7 +256,7 @@ export default function EndpointAvailabilityTab({
                   aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer !min-h-0 ${
                     active
-                      ? "border-emerald-500/45 bg-emerald-500/18 text-emerald-200 font-semibold"
+                      ? "border-ok/45 bg-ok/18 text-ok font-semibold"
                       : "border-border-base/70 bg-transparent text-text-muted font-medium hover:text-text-main"
                   }`}
                 >
@@ -266,7 +266,7 @@ export default function EndpointAvailabilityTab({
                       f.count === 0
                         ? "text-text-dim/40"
                         : active
-                          ? "text-emerald-300/90"
+                          ? "text-ok/90"
                           : "text-text-dim"
                     }`}
                   >
@@ -284,12 +284,12 @@ export default function EndpointAvailabilityTab({
             <span>Cargando comprobaciones…</span>
           </div>
         ) : error ? (
-          <div className="p-4 text-xs text-rose-300 flex items-center justify-between">
+          <div className="p-4 text-xs text-down flex items-center justify-between">
             <span>{error}</span>
             <button
               type="button"
               onClick={() => loadChecks(null, false)}
-              className="underline hover:text-rose-200 cursor-pointer !min-h-0"
+              className="underline hover:text-down cursor-pointer !min-h-0"
             >
               Reintentar
             </button>

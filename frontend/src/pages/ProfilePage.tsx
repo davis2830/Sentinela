@@ -1,4 +1,5 @@
 import { useProfileWorkspace } from './workspaces/useProfileWorkspace';
+import { useTheme } from '../hooks/useTheme';
 import ConfirmDelete from '../components/common/ConfirmDelete';
 import NOCPageHeader from '../components/common/noc/NOCPageHeader';
 import PasswordStrengthMeter from '../components/profile/PasswordStrengthMeter';
@@ -32,6 +33,8 @@ import {
   ShieldAlert,
   Phone,
   Mail,
+  Check,
+  Palette,
 } from 'lucide-react';
 
 
@@ -49,6 +52,7 @@ const TIMEZONES = [
 ];
 
 export default function ProfilePage() {
+  const { preference: themePreference, setPreference: setThemePreference, options: themeOptions } = useTheme();
  const {logout, activeTab, setActiveTab, firstName, setFirstName, lastName, setLastName, email, phoneNumber, setPhoneNumber, profileMsg, oldPassword, setOldPassword, newPassword, setNewPassword, confirmPassword, setConfirmPassword, showOldPassword, setShowOldPassword, showNewPassword, setShowNewPassword, showConfirmPassword, setShowConfirmPassword, securityMsg, revokeSessionsMsg, soundAlerts, setSoundAlerts, userTimezone, setUserTimezone, preferencesMsg, liveTime, showTokenModal, setShowTokenModal, deleteTokenTarget, setDeleteTokenTarget, show2FAModal, setShow2FAModal, showDisable2FAModal, setShowDisable2FAModal, totpSetupData, setTotpSetupData, isSettingUp2FA, enrollmentPassword, setEnrollmentPassword, meData, isLoadingMe, refetchMe, apiTokens, isLoadingTokens, playNOCChime, updateProfileMutation, changePasswordMutation, revokeSessionsMutation, handleInitiate2FA, verify2FAMutation, disable2FAMutation, updatePreferencesMutation, createTokenMutation, deleteTokenMutation, handlePasswordSubmit, userInitials, isAdmin, isTeamLeadInAny} = useProfileWorkspace();
 
 
@@ -190,7 +194,7 @@ export default function ProfilePage() {
                     {isAdmin ? 'Administrador' : 'Operador de Turno'}
                   </span>
                   {isTeamLeadInAny && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warn/10 border border-warn/30 text-warn">
                       <Crown size={12} />
                       Team Lead
                     </span>
@@ -355,7 +359,7 @@ export default function ProfilePage() {
                         </div>
 
                         {t.is_lead ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 border border-amber-500/30 text-amber-400 shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-warn/10 border border-warn/30 text-warn shrink-0">
                             <Crown size={11} />
                             Team Lead
                           </span>
@@ -415,7 +419,7 @@ export default function ProfilePage() {
                 <button
                   type="submit"
                   disabled={updateProfileMutation.isPending}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-black font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-accent-fg font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
                 >
                   {updateProfileMutation.isPending ? (
                     <Loader2 className="animate-spin" size={15} />
@@ -492,7 +496,7 @@ export default function ProfilePage() {
                       type="button"
                       onClick={() => handleInitiate2FA(true)}
                       disabled={isSettingUp2FA}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold text-text-main bg-white/5 border border-border-base hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold text-text-main bg-surface-2 border border-border-base hover:bg-fg/10 transition-colors flex items-center gap-2 cursor-pointer"
                     >
                       {isSettingUp2FA && <Loader2 className="animate-spin" size={13} />}
                       <span>Reconfigurar / Nuevos Códigos</span>
@@ -510,7 +514,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => handleInitiate2FA(false)}
                     disabled={isSettingUp2FA || (meData?.is_superuser && !enrollmentPassword)}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-black font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-accent-fg font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer disabled:opacity-50"
                   >
                     {isSettingUp2FA ? (
                       <Loader2 className="animate-spin" size={15} />
@@ -634,7 +638,7 @@ export default function ProfilePage() {
                   <button
                     type="submit"
                     disabled={changePasswordMutation.isPending || !newPassword || newPassword !== confirmPassword}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-black font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-accent-fg font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
                   >
                     {changePasswordMutation.isPending ? (
                       <Loader2 className="animate-spin" size={15} />
@@ -752,6 +756,59 @@ export default function ProfilePage() {
             }}
             className="space-y-6 text-xs"
           >
+            {/* 0. Apariencia y Tema Personal */}
+            <div className="p-4 bg-bg-dark border border-border-base rounded-2xl space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                  <Palette size={20} />
+                </div>
+                <div>
+                  <div className="font-bold text-sm text-fg">
+                    Apariencia de la consola
+                  </div>
+                  <p className="text-xs text-muted mt-0.5 leading-relaxed">
+                    Elige el tema visual para tu cuenta. Se aplica al instante y se sincroniza en todos tus dispositivos.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {themeOptions.map((opt) => {
+                  const active = themePreference === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => void setThemePreference(opt.value)}
+                      aria-pressed={active}
+                      className={`flex items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'border-accent bg-accent/15 text-accent'
+                          : 'border-border bg-surface hover:bg-surface-2 text-fg'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="inline-flex h-6 w-6 shrink-0 items-end justify-end overflow-hidden rounded-full border border-border-input p-0.5"
+                          style={{ background: opt.swatchBg }}
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ background: opt.swatchAccent }}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold truncate">{opt.label}</span>
+                          <span className="block text-[11px] text-muted truncate">{opt.description}</span>
+                        </span>
+                      </span>
+                      {active ? <Check size={14} className="shrink-0 text-accent" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* 1. Alerta Sonora del NOC */}
             <div className="p-4 bg-bg-dark border border-border-base rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
@@ -832,7 +889,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={updatePreferencesMutation.isPending}
-                className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-black font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-accent-fg font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
               >
                 {updatePreferencesMutation.isPending ? (
                   <Loader2 className="animate-spin" size={15} />
@@ -863,7 +920,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => setShowTokenModal(true)}
-              className="flex items-center gap-2 bg-accent-green text-black font-bold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-2 bg-accent-green text-accent-fg font-bold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
             >
               <Plus size={15} />
               Generar Nuevo Token
@@ -904,7 +961,7 @@ export default function ProfilePage() {
                             Expirado
                           </span>
                         ) : t.expires_at ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warn/10 border border-warn/30 text-warn">
                             Vence:{' '}
                             {new Date(t.expires_at).toLocaleDateString('es-ES', {
                               month: 'short',
@@ -947,7 +1004,7 @@ export default function ProfilePage() {
                       <button
                         type="button"
                         onClick={() => setDeleteTokenTarget(t)}
-                        className="p-2 bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red hover:text-white rounded-xl transition-colors cursor-pointer"
+                        className="p-2 bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red hover:text-fg rounded-xl transition-colors cursor-pointer"
                         title="Revocar token"
                       >
                         <Trash2 size={15} />

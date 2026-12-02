@@ -110,7 +110,7 @@ export default function CreateStatusPageModal({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
       onClick={onClose}
     >
       <div
@@ -301,7 +301,7 @@ export default function CreateStatusPageModal({
             <button
               type="submit"
               disabled={submitting || !companyName.trim() || !slug.trim()}
-              className="px-5 py-2 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
             >
               {submitting ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
               Crear Status Page

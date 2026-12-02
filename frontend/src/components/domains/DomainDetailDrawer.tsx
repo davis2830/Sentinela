@@ -195,16 +195,16 @@ export default function DomainDetailDrawer({
 
   const barColor =
     state === "expired" || state === "critical"
-      ? "bg-rose-500"
+      ? "bg-down"
       : state === "expiring"
-        ? "bg-amber-400"
-        : "bg-emerald-400";
+        ? "bg-warn"
+        : "bg-ok";
 
   const expiryTextTone =
     state === "expired" || state === "critical"
-      ? "text-rose-400"
+      ? "text-down"
       : state === "expiring"
-        ? "text-amber-400"
+        ? "text-warn"
         : "text-text-main";
 
   const handleCopyNs = async () => {
@@ -290,7 +290,7 @@ export default function DomainDetailDrawer({
                   type="button"
                   disabled={isScanning}
                   onClick={() => onScan(domain)}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-60 transition-colors cursor-pointer !min-h-0"
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-60 transition-colors cursor-pointer !min-h-0"
                 >
                   <RefreshCw
                     size={13}
@@ -308,7 +308,7 @@ export default function DomainDetailDrawer({
                   className={`inline-flex items-center gap-1 h-8 px-3 rounded-full border text-xs font-medium transition-colors !min-h-0 ${
                     linkedTarget.enabled
                       ? "bg-bg-card border-border-base text-text-main hover:border-accent-green/50 hover:text-accent-green"
-                      : "bg-amber-500/10 border-amber-500/40 text-amber-300 hover:bg-amber-500/20"
+                      : "bg-warn/10 border-warn/40 text-warn hover:bg-warn/20"
                   }`}
                 >
                   <ArrowUpRight size={13} className="shrink-0" />
@@ -395,7 +395,7 @@ export default function DomainDetailDrawer({
                           setMenuOpen(false);
                           onDelete(domain);
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer !min-h-0"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-down hover:bg-down/15 cursor-pointer !min-h-0"
                       >
                         <Trash2 size={13} className="shrink-0" />
                         <span>Eliminar dominio</span>
@@ -412,9 +412,9 @@ export default function DomainDetailDrawer({
       <div className="space-y-3 text-xs">
         {/* Unacknowledged security changes banner (NS / Registrar / Lock) */}
           {domain.has_unacknowledged_changes && (
-            <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
+            <section className="rounded-xl border border-warn/40 bg-warn/10 p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+                <div className="flex items-center gap-1.5 font-semibold text-warn">
                   <AlertTriangle size={14} className="shrink-0" />
                   <span>Cambios detectados en el registro</span>
                 </div>
@@ -425,28 +425,28 @@ export default function DomainDetailDrawer({
                     onClick={() => onAcknowledgeChanges(domain)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-bg-dark border border-border-accent text-text-main hover:border-accent-green hover:text-accent-green font-semibold text-[11px] disabled:opacity-50 cursor-pointer !min-h-0"
                   >
-                    <CheckCircle2 size={12} className="text-emerald-400" />
+                    <CheckCircle2 size={12} className="text-ok" />
                     <span>Confirmar cambios</span>
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-amber-200/90 leading-relaxed">
+              <p className="text-[11px] text-warn/90 leading-relaxed">
                 Un cambio inesperado de nameservers, registrador o bloqueo de
                 transferencia puede indicar un secuestro de dominio.
               </p>
               {changes.slice(0, 3).map((ch) => (
                 <div
                   key={ch.id}
-                  className="rounded-lg bg-bg-dark/70 border border-amber-500/25 p-2 space-y-1 font-mono text-[11px]"
+                  className="rounded-lg bg-bg-dark/70 border border-warn/25 p-2 space-y-1 font-mono text-[11px]"
                 >
-                  <div className="font-sans font-semibold text-amber-200">
+                  <div className="font-sans font-semibold text-warn">
                     {formatChangeFieldLabel(ch.field_name)}
                   </div>
                   {ch.old_value && (
-                    <div className="text-rose-300 break-all">− {ch.old_value}</div>
+                    <div className="text-down break-all">− {ch.old_value}</div>
                   )}
                   {ch.new_value && (
-                    <div className="text-emerald-300 break-all">
+                    <div className="text-ok break-all">
                       + {ch.new_value}
                     </div>
                   )}
@@ -495,7 +495,7 @@ export default function DomainDetailDrawer({
               <div
                 className={`pt-2 mt-1 border-t border-border-base/50 flex items-center justify-between gap-2 flex-wrap text-[11px] ${
                   expiringSoon && domain.auto_renew !== true
-                    ? "text-amber-300"
+                    ? "text-warn"
                     : "text-text-dim"
                 }`}
               >
@@ -505,10 +505,10 @@ export default function DomainDetailDrawer({
                 >
                   {domain.auto_renew === true ? (
                     <>
-                      <Check size={12} className="text-emerald-400 shrink-0" />
+                      <Check size={12} className="text-ok shrink-0" />
                       <span>
                         Renovación automática:{" "}
-                        <strong className="text-emerald-300 font-medium">
+                        <strong className="text-ok font-medium">
                           activa
                         </strong>
                       </span>
@@ -517,11 +517,11 @@ export default function DomainDetailDrawer({
                     <>
                       <AlertTriangle
                         size={12}
-                        className="text-amber-400 shrink-0"
+                        className="text-warn shrink-0"
                       />
                       <span>
                         Renovación automática:{" "}
-                        <strong className="text-amber-300 font-medium">
+                        <strong className="text-warn font-medium">
                           desactivada
                         </strong>
                       </span>
@@ -532,7 +532,7 @@ export default function DomainDetailDrawer({
                       <strong
                         className={
                           expiringSoon
-                            ? "text-amber-200 font-medium"
+                            ? "text-warn font-medium"
                             : "text-text-muted font-medium"
                         }
                       >
@@ -590,7 +590,7 @@ export default function DomainDetailDrawer({
                     onClick={() =>
                       onSaveManualExpiration(domain, manualDateInput)
                     }
-                    className="px-3 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-50 cursor-pointer !min-h-0"
+                    className="px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-50 cursor-pointer !min-h-0"
                   >
                     {isSavingManualDate ? "Guardando..." : "Guardar fecha"}
                   </button>
@@ -608,15 +608,15 @@ export default function DomainDetailDrawer({
                   className="inline-flex items-center gap-1.5 text-text-main font-medium"
                   title={`Código EPP: ${transferLockCode}. Impide transferencias no autorizadas; no certifica la seguridad general del dominio.`}
                 >
-                  <Lock size={13} className="text-emerald-400 shrink-0" />
+                  <Lock size={13} className="text-ok shrink-0" />
                   <span>Transferencia bloqueada</span>
                 </span>
               ) : domain.is_locked === false ? (
                 <span
-                  className="inline-flex items-center gap-1.5 text-amber-300 font-medium"
+                  className="inline-flex items-center gap-1.5 text-warn font-medium"
                   title="Activa el bloqueo de transferencia en tu registrador para prevenir transferencias no autorizadas."
                 >
-                  <Unlock size={13} className="text-amber-400 shrink-0" />
+                  <Unlock size={13} className="text-warn shrink-0" />
                   <span>Sin bloqueo: podría transferirse</span>
                 </span>
               ) : (
@@ -627,7 +627,7 @@ export default function DomainDetailDrawer({
 
               <span
                 className={`inline-flex items-center gap-1 text-[11px] ${
-                  dnssecSigned ? "text-emerald-300" : "text-text-dim"
+                  dnssecSigned ? "text-ok" : "text-text-dim"
                 }`}
                 title={
                   dnssecSigned
@@ -640,7 +640,7 @@ export default function DomainDetailDrawer({
                   <strong
                     className={
                       dnssecSigned
-                        ? "text-emerald-300 font-medium"
+                        ? "text-ok font-medium"
                         : "text-text-muted font-medium"
                     }
                   >
@@ -680,7 +680,7 @@ export default function DomainDetailDrawer({
                     <span
                       title={nsHealthTooltip}
                       className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                        nsHealthAllOk ? "text-emerald-400" : "text-amber-300"
+                        nsHealthAllOk ? "text-ok" : "text-warn"
                       }`}
                     >
                       {nsHealthAllOk ? (
@@ -756,7 +756,7 @@ export default function DomainDetailDrawer({
                         <span
                           className={
                             srv && !srv.responding
-                              ? "text-amber-300 underline decoration-dotted"
+                              ? "text-warn underline decoration-dotted"
                               : "text-text-main"
                           }
                         >
@@ -773,7 +773,7 @@ export default function DomainDetailDrawer({
               {nsHealth?.delegation_consistent === false &&
                 nsHealth.zone_ns &&
                 nsHealth.zone_ns.length > 0 && (
-                  <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200 leading-relaxed">
+                  <div className="rounded-lg border border-warn/35 bg-warn/10 px-2.5 py-1.5 text-[11px] text-warn leading-relaxed">
                     Delegación inconsistente: los NS de la zona (
                     <span className="font-mono">
                       {nsHealth.zone_ns.join(", ")}
@@ -796,9 +796,9 @@ export default function DomainDetailDrawer({
 
           {/* 2C. ACTIONABLE NOTIFICATION WARNING (outside accordion when 0 destinations) */}
           {destinations.length === 0 && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-amber-200 font-medium">
-                <AlertTriangle size={13} className="text-amber-400 shrink-0" />
+            <div className="rounded-xl border border-warn/35 bg-warn/10 px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-warn font-medium">
+                <AlertTriangle size={13} className="text-warn shrink-0" />
                 <span>Nadie será notificado cuando venza</span>
               </span>
               <Link
@@ -876,7 +876,7 @@ export default function DomainDetailDrawer({
                 ) : (
                   <ChevronRight size={13} className="text-text-dim" />
                 )}
-                <Bell size={13} className="text-amber-400 shrink-0" />
+                <Bell size={13} className="text-warn shrink-0" />
                 <span>Alertas</span>
               </span>
               <span className="text-[11px] font-mono text-text-dim truncate max-w-[180px]">
@@ -994,7 +994,7 @@ export default function DomainDetailDrawer({
                           info.scope === "registry"
                             ? "bg-sky-500/10 border-sky-500/40 text-sky-200"
                             : info.protective
-                              ? "bg-bg-card border-emerald-500/30 text-text-main"
+                              ? "bg-bg-card border-ok/30 text-text-main"
                               : "bg-bg-card border-border-base/70 text-text-muted"
                         }`}
                       >
@@ -1063,12 +1063,12 @@ export default function DomainDetailDrawer({
                       </div>
                       <div className="space-y-1 font-mono text-[11px]">
                         {ch.old_value && (
-                          <div className="px-2 py-1 rounded bg-rose-500/10 border border-rose-500/25 text-rose-300 break-all">
+                          <div className="px-2 py-1 rounded bg-down/10 border border-down/25 text-down break-all">
                             − {ch.old_value}
                           </div>
                         )}
                         {ch.new_value && (
-                          <div className="px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 break-all">
+                          <div className="px-2 py-1 rounded bg-ok/10 border border-ok/25 text-ok break-all">
                             + {ch.new_value}
                           </div>
                         )}

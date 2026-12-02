@@ -90,7 +90,7 @@ export default function TrialStatusBanner() {
             <button
               type="button"
               onClick={() => setDismissed(true)}
-              className="text-xs text-text-dim hover:text-text-muted px-3 py-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+              className="text-xs text-text-dim hover:text-text-muted px-3 py-2 rounded-xl hover:bg-surface-2 transition-colors cursor-pointer"
             >
               Recordar luego
             </button>
@@ -101,8 +101,8 @@ export default function TrialStatusBanner() {
             onClick={() => setShowUpgradeModal(true)}
             className={`flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors cursor-pointer w-full sm:w-auto ${
               isPastDue
-                ? 'bg-accent-red hover:bg-accent-red/90 text-white shadow-accent-red/20'
-                : 'bg-accent-yellow hover:bg-accent-yellow/90 text-black shadow-accent-yellow/20'
+                ? 'bg-accent-red hover:bg-accent-red/90 text-accent-fg shadow-accent-red/20'
+                : 'bg-accent-yellow hover:bg-accent-yellow/90 text-accent-fg shadow-accent-yellow/20'
             }`}
           >
             {isPastDue ? <Zap size={15} /> : <Sparkles size={15} />}

@@ -41,7 +41,7 @@ export default function StatusPageDirectoryModal({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
       onClick={onClose}
     >
       <div
@@ -65,7 +65,7 @@ export default function StatusPageDirectoryModal({
                 onClose();
                 onOpenCreate();
               }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-sm cursor-pointer"
             >
               <Plus size={14} />
               Nueva Status Page
@@ -114,18 +114,18 @@ export default function StatusPageDirectoryModal({
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold text-text-main">{p.company_name}</h3>
                         {p.is_default && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            <Star size={10} className="fill-amber-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-warn/10 text-warn border border-warn/20">
+                            <Star size={10} className="fill-warn" />
                             Principal
                           </span>
                         )}
                         {p.is_public ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-ok/10 text-ok border border-ok/20">
                             <Globe size={10} />
                             Pública
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-text-muted border border-border-base">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-nodata/10 text-text-muted border border-border-base">
                             <Lock size={10} />
                             Privada
                           </span>
@@ -189,7 +189,7 @@ export default function StatusPageDirectoryModal({
                         Mantenimientos
                       </span>
                       <span className="text-xs font-bold font-mono text-text-main flex items-center justify-center gap-1">
-                        <Calendar size={11} className="text-amber-400" />
+                        <Calendar size={11} className="text-warn" />
                         {p.active_maintenances_count}
                       </span>
                     </div>
@@ -217,7 +217,7 @@ export default function StatusPageDirectoryModal({
                         type="button"
                         onClick={() => onSetDefault(p.id)}
                         title="Marcar como Principal"
-                        className="p-1.5 text-text-dim hover:text-amber-400 rounded-lg hover:bg-bg-card transition-colors cursor-pointer"
+                        className="p-1.5 text-text-dim hover:text-warn rounded-lg hover:bg-bg-card transition-colors cursor-pointer"
                       >
                         <Star size={15} />
                       </AdminButton>

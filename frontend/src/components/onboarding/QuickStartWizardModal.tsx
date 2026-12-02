@@ -226,7 +226,7 @@ export default function QuickStartWizardModal({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-md animate-in fade-in duration-200">
       <div
         role="dialog"
         aria-modal="true"
@@ -276,8 +276,8 @@ export default function QuickStartWizardModal({
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
                   step === 1
-                    ? "bg-accent-green text-black ring-2 ring-accent-green/30"
-                    : "bg-zinc-800 text-zinc-300"
+                    ? "bg-accent-green text-accent-fg ring-2 ring-accent-green/30"
+                    : "bg-surface-2 text-muted"
                 }`}
               >
                 1
@@ -297,8 +297,8 @@ export default function QuickStartWizardModal({
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
                   step === 2
-                    ? "bg-accent-green text-black ring-2 ring-accent-green/30"
-                    : "bg-zinc-800 text-zinc-300"
+                    ? "bg-accent-green text-accent-fg ring-2 ring-accent-green/30"
+                    : "bg-surface-2 text-muted"
                 }`}
               >
                 2
@@ -391,10 +391,10 @@ export default function QuickStartWizardModal({
                 <div
                   className={`p-3.5 rounded-xl border flex items-start gap-3 animate-in fade-in duration-150 ${
                     testResult.redirect_location
-                      ? "bg-accent-yellow/10 border-accent-yellow/30 text-amber-300"
+                      ? "bg-accent-yellow/10 border-accent-yellow/30 text-warn"
                       : testResult.success
-                        ? "bg-accent-green/10 border-accent-green/30 text-emerald-400"
-                        : "bg-accent-red/10 border-accent-red/30 text-rose-400"
+                        ? "bg-accent-green/10 border-accent-green/30 text-ok"
+                        : "bg-accent-red/10 border-accent-red/30 text-down"
                   }`}
                 >
                   {testResult.success ? (
@@ -435,7 +435,7 @@ export default function QuickStartWizardModal({
                       />
                     )}
                     {testResult.success && (
-                      <p className="text-emerald-300/80 text-xs mt-1">
+                      <p className="text-ok/80 text-xs mt-1">
                         Endpoint respondiendo adecuadamente desde la red de
                         monitoreo Sentinel Cloud.
                       </p>
@@ -563,7 +563,7 @@ export default function QuickStartWizardModal({
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-text-main">
-                        <Server size={13} className="text-emerald-400" />
+                        <Server size={13} className="text-ok" />
                         <span>Resolución & Mutaciones DNS</span>
                       </div>
                       <p className="text-xs text-text-dim mt-0.5">
@@ -661,7 +661,7 @@ export default function QuickStartWizardModal({
                   onComplete?.();
                   onClose();
                 }}
-                className="w-full max-w-md mx-auto py-3 px-6 rounded-xl font-bold text-sm bg-accent-green hover:bg-accent-green/90 text-black shadow-lg shadow-accent-green/20 transition-all flex items-center justify-center gap-2"
+                className="w-full max-w-md mx-auto py-3 px-6 rounded-xl font-bold text-sm bg-accent-green hover:bg-accent-green/90 text-accent-fg shadow-lg shadow-accent-green/20 transition-all flex items-center justify-center gap-2"
               >
                 <span>Ir al Tablero Principal</span>
                 <ArrowRight size={16} />
@@ -697,7 +697,7 @@ export default function QuickStartWizardModal({
                 type="button"
                 disabled={!url.trim() || !subData}
                 onClick={() => setStep(2)}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-accent-green hover:bg-accent-green/90 text-black shadow-md shadow-accent-green/20 transition-all flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-accent-green hover:bg-accent-green/90 text-accent-fg shadow-md shadow-accent-green/20 transition-all flex items-center gap-2 disabled:opacity-50"
               >
                 <span>Siguiente: Cobertura</span>
                 <ArrowRight size={14} />
@@ -707,7 +707,7 @@ export default function QuickStartWizardModal({
                 type="button"
                 disabled={launchMutation.isPending || !subData}
                 onClick={() => launchMutation.mutate()}
-                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-accent-green hover:bg-accent-green/90 text-black shadow-lg shadow-accent-green/20 transition-all flex items-center gap-2 disabled:opacity-60"
+                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-accent-green hover:bg-accent-green/90 text-accent-fg shadow-lg shadow-accent-green/20 transition-all flex items-center gap-2 disabled:opacity-60"
               >
                 {launchMutation.isPending ? (
                   <>

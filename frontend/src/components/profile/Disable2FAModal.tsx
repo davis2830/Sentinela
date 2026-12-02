@@ -36,7 +36,7 @@ export default function Disable2FAModal({
   };
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-bg-card border border-border-base rounded-3xl w-full max-w-md shadow-2xl overflow-hidden relative font-sans">
         {/* Header */}
         <div className="p-6 border-b border-border-base flex items-center justify-between">
@@ -59,7 +59,7 @@ export default function Disable2FAModal({
               setErrorMsg(null);
               onClose();
             }}
-            className="text-text-dim hover:text-text-main p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+            className="text-text-dim hover:text-text-main p-1.5 rounded-lg hover:bg-surface-2 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -108,7 +108,7 @@ export default function Disable2FAModal({
             <button
               type="submit"
               disabled={isLoading || !password}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent-red text-white font-bold rounded-xl text-xs hover:bg-accent-red/90 transition-all shadow-md shadow-accent-red/20 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2.5 bg-accent-red text-accent-fg font-bold rounded-xl text-xs hover:bg-accent-red/90 transition-all shadow-md shadow-accent-red/20 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
                 <>

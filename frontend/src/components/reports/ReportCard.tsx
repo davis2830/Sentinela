@@ -267,7 +267,7 @@ export default function ReportCard({
                 type="button"
                 onClick={(e) => onExportCSV(report.id, e)}
                 title="Exportar CSV (UTF-8 BOM)"
-                className="p-1.5 text-text-dim hover:text-emerald-400 hover:bg-bg-main rounded-lg transition-colors"
+                className="p-1.5 text-text-dim hover:text-ok hover:bg-bg-main rounded-lg transition-colors"
               >
                 <FileSpreadsheet size={15} />
               </button>

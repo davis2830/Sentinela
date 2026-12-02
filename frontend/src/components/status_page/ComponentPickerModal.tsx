@@ -98,11 +98,11 @@ export default function ComponentPickerModal({
   const getTargetIcon = (type: string) => {
     switch (type) {
       case 'uptime':
-        return <Globe size={15} className="text-emerald-400 shrink-0" />;
+        return <Globe size={15} className="text-ok shrink-0" />;
       case 'api':
-        return <Plug size={15} className="text-amber-400 shrink-0" />;
+        return <Plug size={15} className="text-warn shrink-0" />;
       case 'ssl':
-        return <Lock size={15} className="text-rose-400 shrink-0" />;
+        return <Lock size={15} className="text-down shrink-0" />;
       case 'dns':
         return <Activity size={15} className="text-sky-400 shrink-0" />;
       default:
@@ -114,7 +114,7 @@ export default function ComponentPickerModal({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
       onClick={onClose}
     >
       <div
@@ -266,7 +266,7 @@ export default function ComponentPickerModal({
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               Guardar Configuración

@@ -33,10 +33,10 @@ export interface APICheckCardProps {
 
 function getBarColor(status: string): string {
   const s = status.toLowerCase();
-  if (s === "pass") return "bg-emerald-400";
-  if (s === "slow" || s === "rate_limited") return "bg-amber-400";
-  if (s === "fail" || s === "error") return "bg-rose-500";
-  return "bg-zinc-800";
+  if (s === "pass") return "bg-ok";
+  if (s === "slow" || s === "rate_limited") return "bg-warn";
+  if (s === "fail" || s === "error") return "bg-down";
+  return "bg-surface-2";
 }
 
 function formatMiniTooltip(item: APICheckRecentResult): string {
@@ -90,9 +90,9 @@ export default function APICheckCard({
   const cardSurfaceClass = isSelected
     ? "border-accent-green bg-accent-green/[0.04] ring-1 ring-accent-green/40"
     : isFail
-      ? "border-border-base/80 border-l-2 border-l-rose-500/85 bg-bg-card hover:border-rose-500/60"
+      ? "border-border-base/80 border-l-2 border-l-down/85 bg-bg-card hover:border-down/60"
       : isWarn
-        ? "border-border-base/80 border-l-2 border-l-amber-400/75 bg-bg-card hover:border-amber-400/60"
+        ? "border-border-base/80 border-l-2 border-l-warn/75 bg-bg-card hover:border-warn/60"
         : "border-border-base/80 bg-bg-card hover:border-accent-green/50";
 
   return (
@@ -196,7 +196,7 @@ export default function APICheckCard({
         {failureReason ? (
           <span
             className={`inline-flex items-center gap-1 truncate ${
-              isFail ? "text-rose-300" : "text-amber-300"
+              isFail ? "text-down" : "text-warn"
             }`}
             title={failureReason}
           >
@@ -210,9 +210,9 @@ export default function APICheckCard({
           <span
             className={`inline-flex items-center gap-1 ${
               schemaSummary.valid === true
-                ? "text-emerald-400"
+                ? "text-ok"
                 : schemaSummary.valid === false
-                  ? "text-rose-400"
+                  ? "text-down"
                   : "text-text-muted"
             }`}
           >
@@ -254,7 +254,7 @@ export default function APICheckCard({
           {Array.from({ length: emptySlots }).map((_, idx) => (
             <span
               key={`empty-${idx}`}
-              className="w-[4px] h-3 rounded-full bg-zinc-800/90"
+              className="w-[4px] h-3 rounded-full bg-surface-2/90"
               title="Sin ejecución"
             />
           ))}
@@ -274,7 +274,7 @@ export default function APICheckCard({
         <RelativeTime
           value={target.last_checked_at}
           emptyLabel="Sin ejecutar"
-          className={stale ? "text-amber-400 font-semibold" : ""}
+          className={stale ? "text-warn font-semibold" : ""}
         />
       </div>
     </div>

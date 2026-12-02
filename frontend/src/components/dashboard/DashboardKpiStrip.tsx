@@ -58,27 +58,27 @@ export default function DashboardKpiStrip({
     kpis.total === 0
       ? "bg-border-base"
       : kpis.down > 0
-        ? "bg-rose-500/80"
+        ? "bg-down/80"
         : kpis.degraded > 0
-          ? "bg-amber-400/80"
-          : "bg-emerald-500/70";
+          ? "bg-warn/80"
+          : "bg-ok/70";
 
   const availStatus = kpis.availability_status;
   const availBarColor =
     availStatus === "none" || availStatus === "insufficient"
-      ? "bg-slate-500/50"
+      ? "bg-nodata/50"
       : kpis.availability !== null && kpis.availability < 95
-        ? "bg-rose-500/80"
+        ? "bg-down/80"
         : kpis.availability !== null && kpis.availability < 99.5
-          ? "bg-amber-400/80"
-          : "bg-emerald-500/70";
+          ? "bg-warn/80"
+          : "bg-ok/70";
 
   const pendingBarColor =
     kpis.pending === 0
-      ? "bg-emerald-500/70"
+      ? "bg-ok/70"
       : kpis.down > 0
-        ? "bg-rose-500/80"
-        : "bg-amber-400/80";
+        ? "bg-down/80"
+        : "bg-warn/80";
 
   const ackedCount = kpis.pending_acknowledged ?? 0;
 
@@ -112,13 +112,13 @@ export default function DashboardKpiStrip({
           {kpis.total === 0 ? (
             <span>Sin recursos activos</span>
           ) : kpis.down === 0 && kpis.degraded === 0 && kpis.no_data === 0 ? (
-            <span className="text-emerald-400/90">
+            <span className="text-ok/90">
               Todos los recursos en verde
             </span>
           ) : (
             <>
               {kpis.down > 0 && (
-                <span className="text-rose-400 font-medium">
+                <span className="text-down font-medium">
                   {kpis.down} {kpis.down === 1 ? "caído" : "caídos"}
                 </span>
               )}
@@ -126,7 +126,7 @@ export default function DashboardKpiStrip({
                 <span>·</span>
               )}
               {kpis.degraded > 0 && (
-                <span className="text-amber-400 font-medium">
+                <span className="text-warn font-medium">
                   {kpis.degraded}{" "}
                   {kpis.degraded === 1 ? "degradado" : "degradados"}
                 </span>
@@ -160,7 +160,7 @@ export default function DashboardKpiStrip({
                   : "—"}
               </span>
               {availStatus === "partial" && (
-                <span className="text-[10px] font-sans font-medium px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-amber-300">
+                <span className="text-[10px] font-sans font-medium px-1.5 py-px rounded border border-warn/35 bg-warn/10 text-warn">
                   parcial
                 </span>
               )}
@@ -182,14 +182,14 @@ export default function DashboardKpiStrip({
               {availStatus === "insufficient" ? " · datos insuficientes" : ""}
             </p>
             {stoppedShort && (
-              <p className="text-amber-300/90 font-mono tabular-nums">
+              <p className="text-warn/90 font-mono tabular-nums">
                 {stoppedShort}
               </p>
             )}
           </div>
         ) : kpis.downtime_min > 0 ? (
           <p className="text-[11px] text-text-dim truncate">
-            <span className="text-rose-400 font-medium">
+            <span className="text-down font-medium">
               {Math.round(kpis.downtime_min)} min caídos
             </span>{" "}
             ({kpis.downtime_resources}{" "}
@@ -231,9 +231,9 @@ export default function DashboardKpiStrip({
             <span
               className={`inline-flex items-center gap-0.5 text-[11px] font-semibold ${
                 kpis.p95_delta_pct > 5
-                  ? "text-amber-400"
+                  ? "text-warn"
                   : kpis.p95_delta_pct < -5
-                    ? "text-emerald-400"
+                    ? "text-ok"
                     : "text-text-dim"
               }`}
               title="Comparación contra el periodo anterior"
@@ -272,13 +272,13 @@ export default function DashboardKpiStrip({
         </div>
         <p className="text-[11px] text-text-dim truncate">
           {kpis.pending === 0 && ackedCount === 0 ? (
-            <span className="text-emerald-400/90">Todo al día</span>
+            <span className="text-ok/90">Todo al día</span>
           ) : (
             <>
               <span
                 className={
                   kpis.pending_with_incident > 0
-                    ? "text-rose-400 font-medium"
+                    ? "text-down font-medium"
                     : "text-text-muted"
                 }
               >

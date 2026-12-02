@@ -101,7 +101,7 @@ function BetaDialog({
   return createPortal(
     <div
       className={
-        "platform-console fixed inset-0 z-50 flex bg-black/75 " +
+        "platform-console fixed inset-0 z-50 flex bg-[rgb(0_0_0/var(--overlay-alpha))] " +
         (drawer ? "justify-end" : "items-center justify-center p-3 sm:p-6")
       }
       onClick={onClose}

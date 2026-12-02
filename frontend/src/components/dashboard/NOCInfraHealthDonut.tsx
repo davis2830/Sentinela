@@ -13,10 +13,10 @@ interface Props {
 interface Slice { key: DashboardHealthFilter; name: string; value: number; color: string; pct: number }
 function NOCInfraHealthDonut({total,online,degraded,down,unknown,healthScore,dataUnavailable,isLoading,selectedHealth,onHealthSelect}:Props) {
   const states=useMemo<Slice[]>(()=>[
-    {key:'healthy',name:'Saludables',value:online,color:'#4ade80',pct:total?online/total*100:0},
-    {key:'degraded',name:'Degradados',value:degraded,color:'#fbbf24',pct:total?degraded/total*100:0},
-    {key:'down',name:'Caídos',value:down,color:'#ff7384',pct:total?down/total*100:0},
-    {key:'unknown',name:'Sin datos',value:unknown,color:'#94a3b8',pct:total?unknown/total*100:0},
+    {key:'healthy',name:'Saludables',value:online,color:'rgb(var(--ok))',pct:total?online/total*100:0},
+    {key:'degraded',name:'Degradados',value:degraded,color:'rgb(var(--warn))',pct:total?degraded/total*100:0},
+    {key:'down',name:'Caídos',value:down,color:'rgb(var(--down))',pct:total?down/total*100:0},
+    {key:'unknown',name:'Sin datos',value:unknown,color:'rgb(var(--nodata))',pct:total?unknown/total*100:0},
   ],[total,online,degraded,down,unknown]);
   const data=states.filter(state=>state.value>0);
   const available=!dataUnavailable&&total>0;

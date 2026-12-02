@@ -238,7 +238,7 @@ export default function RegisterPage() {
               {confirmPassword && (
                 <span
                   className={`text-xs font-medium flex items-center gap-1 transition-all ${
-                    passwordsMatch ? 'text-accent-green' : 'text-amber-400'
+                    passwordsMatch ? 'text-accent-green' : 'text-warn'
                   }`}
                 >
                   {passwordsMatch ? (
@@ -261,7 +261,7 @@ export default function RegisterPage() {
                   passwordsMatch
                     ? 'text-accent-green'
                     : passwordsMismatch
-                    ? 'text-amber-400'
+                    ? 'text-warn'
                     : 'text-text-dim group-focus-within:text-accent-green'
                 }`}
                 size={17}
@@ -279,7 +279,7 @@ export default function RegisterPage() {
                   passwordsMatch
                     ? 'border-accent-green/60 focus:ring-2 focus:ring-accent-green/20'
                     : passwordsMismatch
-                    ? 'border-amber-500/60 focus:ring-2 focus:ring-amber-500/20'
+                    ? 'border-warn/60 focus:ring-2 focus:ring-warn/20'
                     : 'border-border-base focus:border-accent-green/60 focus:ring-2 focus:ring-accent-green/20'
                 }`}
               />
@@ -301,7 +301,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={isLoading || !config?.admissions_open || !invitationToken || invitation?.status !== 'invited' || (!!config.turnstile_site_key && !captcha)}
-            className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm bg-accent-green hover:bg-accent-green-glow text-black shadow-lg shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm bg-accent-green hover:bg-accent-green-glow text-accent-fg shadow-lg shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isLoading ? (
               <>

@@ -329,7 +329,7 @@ export default function NotificationsPage() {
               setEditingChannel(null);
               setShowForm(true);
             }}
-            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo canal</span>
@@ -542,7 +542,7 @@ export default function NotificationsPage() {
               capability="notifications.update"
               type="button"
               onClick={() => void handleBulkAction("enable")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-black text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-accent-fg text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Power size={13} /> Activar
             </AdminButton>
@@ -558,7 +558,7 @@ export default function NotificationsPage() {
               capability="notifications.test"
               type="button"
               onClick={() => void handleBulkAction("test")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500 hover:text-black text-sky-400 border border-sky-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500 hover:text-accent-fg text-sky-400 border border-sky-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Play size={13} /> Probar
             </AdminButton>
@@ -566,7 +566,7 @@ export default function NotificationsPage() {
               capability="notifications.delete"
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 border border-rose-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-down/10 hover:bg-down hover:text-fg text-down border border-down/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Trash2 size={13} /> Eliminar
             </AdminButton>
@@ -685,7 +685,7 @@ export default function NotificationsPage() {
                       </td>
                       <td className="px-3 py-2.5 truncate max-w-[260px]">
                         {log.error_message ? (
-                          <span className="text-rose-400">{log.error_message}</span>
+                          <span className="text-down">{log.error_message}</span>
                         ) : (
                           <span className="text-text-dim">
                             {log.response || "Despachado correctamente"}
@@ -699,7 +699,7 @@ export default function NotificationsPage() {
                             type="button"
                             onClick={() => void handleRetryNotification(log.id)}
                             disabled={isRetrying}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500 hover:text-black text-amber-300 border border-amber-500/30 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-warn/10 hover:bg-warn hover:text-accent-fg text-warn border border-warn/30 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
                           >
                             {isRetrying ? (
                               <Loader2 size={11} className="animate-spin" />

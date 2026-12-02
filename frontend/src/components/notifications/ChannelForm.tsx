@@ -284,7 +284,7 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -441,7 +441,7 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
                     type="button"
                     onClick={handleTestConnection}
                     disabled={testingConnection}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-accent-green/10 hover:bg-accent-green hover:text-black text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all disabled:opacity-50 shadow-sm"
+                    className="flex items-center gap-1.5 px-3 py-1 bg-accent-green/10 hover:bg-accent-green hover:text-accent-fg text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all disabled:opacity-50 shadow-sm"
                   >
                     {testingConnection ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                     <span>{testingConnection ? 'Probando...' : 'Probar Conexión en Vivo'}</span>
@@ -785,7 +785,7 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex items-center gap-2 px-5 py-2 bg-accent-green text-black font-semibold rounded-full text-xs hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm"
+                className="flex items-center gap-2 px-5 py-2 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm"
               >
                 {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
                 <span>{channel ? 'Guardar Cambios' : 'Crear Canal'}</span>

@@ -224,7 +224,7 @@ export default function RolesPermissions() {
             />
           </label>
           <button
-            className="min-h-11 px-4 rounded-xl bg-accent-green text-black disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 px-4 rounded-xl bg-accent-green text-accent-fg disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={
               saveRole.isPending ||
               !catalog.isSuccess ||
@@ -363,7 +363,7 @@ export default function RolesPermissions() {
             afectadas.
           </label>
           <button
-            className="min-h-11 px-4 rounded-xl bg-accent-green text-black disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 px-4 rounded-xl bg-accent-green text-accent-fg disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={
               !catalog.isSuccess ||
               !roleList.isSuccess ||

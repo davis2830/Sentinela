@@ -156,14 +156,14 @@ export default function EndpointHeader({
           )}
 
           {endpoint.destinations_count === 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-warn pt-0.5">
               <BellOff size={13} className="shrink-0" aria-hidden="true" />
               <span>Nadie será notificado</span>
               <span className="text-text-dim">·</span>
               <button
                 type="button"
                 onClick={onOpenNotifications}
-                className="font-medium underline underline-offset-2 hover:text-amber-200 cursor-pointer !min-h-0"
+                className="font-medium underline underline-offset-2 hover:text-warn cursor-pointer !min-h-0"
               >
                 Agregar destino
               </button>
@@ -187,8 +187,8 @@ export default function EndpointHeader({
                   aria-pressed={active}
                   className={`rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer !min-h-0 ${
                     active
-                      ? "border-emerald-500/45 bg-emerald-500/18 text-emerald-200 font-semibold"
-                      : "border-transparent text-text-muted font-medium hover:text-text-main"
+                      ? "border-accent/45 bg-accent/15 text-accent font-semibold"
+                      : "border-transparent text-muted font-medium hover:text-fg"
                   }`}
                 >
                   {item.label}
@@ -203,7 +203,7 @@ export default function EndpointHeader({
               onClick={handleCopyHeartbeat}
               disabled={!endpoint.heartbeat_url}
               title="Copiar URL pública para cronjobs y workers"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-50 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors disabled:opacity-50 cursor-pointer !min-h-0"
             >
               {copiedHeartbeat ? <Check size={14} /> : <Copy size={14} />}
               <span>{copiedHeartbeat ? "URL copiada" : "Copiar URL de pulso"}</span>
@@ -214,7 +214,7 @@ export default function EndpointHeader({
               onClick={onScanNow}
               disabled={scanning || scanBlocked}
               title={scanBlocked ? scanBlockedReason : "Ejecutar comprobación inmediata"}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer !min-h-0"
             >
               {scanning ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -277,7 +277,7 @@ export default function EndpointHeader({
                     setMenuOpen(false);
                     onRequestDelete();
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-rose-400 hover:bg-rose-500/10 cursor-pointer text-left !min-h-0"
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-down hover:bg-down/10 cursor-pointer text-left !min-h-0"
                 >
                   <Trash2 size={13} />
                   <span>Eliminar sitio</span>

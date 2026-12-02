@@ -368,9 +368,9 @@ export default function SecurityHeaderDetailDrawer({
             id: "toggle",
             label: target.enabled ? "Pausar auditoría" : "Reanudar auditoría",
             icon: target.enabled ? (
-              <Pause size={13} className="text-amber-400" />
+              <Pause size={13} className="text-warn" />
             ) : (
-              <Play size={13} className="text-emerald-400" />
+              <Play size={13} className="text-ok" />
             ),
             onClick: () => onToggleEnabled(target),
           },
@@ -473,14 +473,14 @@ export default function SecurityHeaderDetailDrawer({
         className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
           hasNotifications
             ? "border-border-base/70 bg-bg-card/80 text-text-muted"
-            : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+            : "border-warn/35 bg-warn/10 text-warn"
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
           {hasNotifications ? (
             <BellRing size={13} className="text-accent-green shrink-0" />
           ) : (
-            <BellOff size={13} className="text-amber-400 shrink-0" />
+            <BellOff size={13} className="text-warn shrink-0" />
           )}
           <span className="truncate">
             {hasNotifications
@@ -491,7 +491,7 @@ export default function SecurityHeaderDetailDrawer({
         <Link
           to={destinationsCount === 0 ? "/notifications" : "/alerts"}
           onClick={onClose}
-          className="shrink-0 font-semibold text-amber-300 hover:text-amber-100 inline-flex items-center gap-0.5"
+          className="shrink-0 font-semibold text-warn hover:text-warn inline-flex items-center gap-0.5"
         >
           <span>
             {destinationsCount === 0
@@ -528,7 +528,7 @@ export default function SecurityHeaderDetailDrawer({
           }`}
         >
           {leaksCount > 0 ? (
-            <ShieldAlert size={13} className="text-amber-400" />
+            <ShieldAlert size={13} className="text-warn" />
           ) : (
             <Server size={13} />
           )}
@@ -601,8 +601,8 @@ export default function SecurityHeaderDetailDrawer({
       <div className="space-y-4 text-xs">
         {/* Specific actionable diagnostic banner */}
         {target.last_error_message ? (
-          <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 flex items-start gap-2 text-rose-200">
-            <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-400" />
+          <div className="rounded-xl border border-down/35 bg-down/10 p-3 flex items-start gap-2 text-down">
+            <AlertTriangle size={14} className="shrink-0 mt-0.5 text-down" />
             <div className="min-w-0 space-y-0.5">
               <div className="font-semibold">No se pudo auditar el sitio</div>
               <p className="font-mono text-[11px] opacity-90 break-all">
@@ -615,14 +615,14 @@ export default function SecurityHeaderDetailDrawer({
           <div
             className={`rounded-xl border p-3 flex items-start gap-2 ${
               state === "critical"
-                ? "bg-rose-500/10 border-rose-500/35 text-rose-200"
-                : "bg-amber-500/10 border-amber-500/35 text-amber-200"
+                ? "bg-down/10 border-down/35 text-down"
+                : "bg-warn/10 border-warn/35 text-warn"
             }`}
           >
             <AlertTriangle
               size={14}
               className={`shrink-0 mt-0.5 ${
-                state === "critical" ? "text-rose-400" : "text-amber-400"
+                state === "critical" ? "text-down" : "text-warn"
               }`}
             />
             <div className="min-w-0 space-y-1">
@@ -651,7 +651,7 @@ export default function SecurityHeaderDetailDrawer({
                       setActiveTab("audit");
                       setExpandedHeaderKey(topRecommendation.key);
                     }}
-                    className="font-mono font-semibold underline hover:text-white cursor-pointer !min-h-0"
+                    className="font-mono font-semibold underline hover:text-fg cursor-pointer !min-h-0"
                   >
                     {topRecommendation.name} (+{topRecommendation.pointsPotential}{" "}
                     pts)
@@ -661,9 +661,9 @@ export default function SecurityHeaderDetailDrawer({
             </div>
           </div>
         ) : leaksCount > 0 ? (
-          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 flex items-start justify-between gap-2 text-amber-200">
+          <div className="rounded-xl border border-warn/35 bg-warn/10 p-3 flex items-start justify-between gap-2 text-warn">
             <div className="flex items-start gap-2 min-w-0">
-              <ShieldAlert size={14} className="shrink-0 mt-0.5 text-amber-400" />
+              <ShieldAlert size={14} className="shrink-0 mt-0.5 text-warn" />
               <div className="min-w-0">
                 <span className="font-semibold">
                   Fuga de servidor detectada:
@@ -676,7 +676,7 @@ export default function SecurityHeaderDetailDrawer({
             <button
               type="button"
               onClick={() => setActiveTab("leaks_raw")}
-              className="shrink-0 text-amber-300 hover:text-white font-semibold underline cursor-pointer !min-h-0"
+              className="shrink-0 text-warn hover:text-fg font-semibold underline cursor-pointer !min-h-0"
             >
               Ver detalle
             </button>
@@ -717,7 +717,7 @@ export default function SecurityHeaderDetailDrawer({
             </div>
             <div
               className={`mt-1 text-base font-bold tabular-nums ${
-                leaksCount > 0 ? "text-amber-300" : "text-emerald-400"
+                leaksCount > 0 ? "text-warn" : "text-ok"
               }`}
             >
               {target.last_checked_at && !target.last_error_message
@@ -734,18 +734,18 @@ export default function SecurityHeaderDetailDrawer({
               const latestChartScore = chartData[chartData.length - 1]?.score ?? 0;
               const scoreChartTone =
                 latestChartScore < 50
-                  ? { id: "rose", color: "#fb7185" }
+                  ? { id: "down", color: "rgb(var(--down))" }
                   : latestChartScore < scoreTarget
-                    ? { id: "amber", color: "#fbbf24" }
-                    : { id: "emerald", color: "#10b981" };
+                    ? { id: "warn", color: "rgb(var(--warn))" }
+                    : { id: "ok", color: "rgb(var(--ok))" };
               const secGradId = `secScoreGrad-${scoreChartTone.id}`;
               return (
-              <section className="rounded-xl border border-border-base bg-bg-dark/50 p-3 space-y-2">
+              <section className="rounded-xl border border-border bg-surface-2/50 p-3 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-text-main">
+                  <span className="font-semibold text-fg">
                     Evolución de puntuación ({chartData.length} auditorías)
                   </span>
-                  <span className="font-mono text-text-dim">
+                  <span className="font-mono text-muted">
                     meta ≥ {scoreTarget}
                   </span>
                 </div>
@@ -777,30 +777,31 @@ export default function SecurityHeaderDetailDrawer({
                       </defs>
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke="rgba(255,255,255,0.06)"
+                        stroke="rgb(var(--border) / 0.6)"
                       />
                       <XAxis
                         dataKey="time"
-                        tick={{ fontSize: 10, fill: "#71717a" }}
+                        tick={{ fontSize: 10, fill: "rgb(var(--muted))" }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <YAxis
                         domain={[0, 100]}
-                        tick={{ fontSize: 10, fill: "#71717a" }}
+                        tick={{ fontSize: 10, fill: "rgb(var(--muted))" }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <ReferenceLine
                         y={scoreTarget}
-                        stroke="#f59e0b"
+                        stroke="rgb(var(--warn))"
                         strokeDasharray="3 3"
-                        strokeOpacity={0.6}
+                        strokeOpacity={0.7}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0c1117",
-                          border: "1px solid rgba(255,255,255,0.12)",
+                          backgroundColor: "rgb(var(--surface-2))",
+                          border: "1px solid rgb(var(--border))",
+                          color: "rgb(var(--fg))",
                           borderRadius: "10px",
                           fontSize: "11px",
                         }}
@@ -858,22 +859,22 @@ export default function SecurityHeaderDetailDrawer({
                             {hdr.status === "optimal" ? (
                               <CheckCircle2
                                 size={14}
-                                className="text-emerald-400 shrink-0"
+                                className="text-ok shrink-0"
                               />
                             ) : hdr.status === "warning" ? (
                               <AlertTriangle
                                 size={14}
-                                className="text-amber-400 shrink-0"
+                                className="text-warn shrink-0"
                               />
                             ) : hdr.status === "optional" ? (
                               <Circle
                                 size={13}
-                                className="text-slate-500 shrink-0"
+                                className="text-muted shrink-0"
                               />
                             ) : (
                               <XCircle
                                 size={14}
-                                className="text-rose-400 shrink-0"
+                                className="text-down shrink-0"
                               />
                             )}
                             <span className="font-mono text-xs font-medium text-text-main truncate">
@@ -883,7 +884,7 @@ export default function SecurityHeaderDetailDrawer({
 
                           <div className="flex items-center gap-2 shrink-0">
                             {hdr.deprecated ? (
-                              <span className="rounded-full bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                              <span className="rounded-full bg-warn/15 border border-warn/35 px-2 py-0.5 text-[10px] font-medium text-warn">
                                 Obsoleta
                               </span>
                             ) : hdr.optional ? (
@@ -894,15 +895,15 @@ export default function SecurityHeaderDetailDrawer({
                               <span
                                 className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                                   hdr.status === "warning"
-                                    ? "bg-amber-500/12 border-amber-500/35 text-amber-300"
-                                    : "bg-rose-500/12 border-rose-500/35 text-rose-300"
+                                    ? "bg-warn/12 border-warn/35 text-warn"
+                                    : "bg-down/12 border-down/35 text-down"
                                 }`}
                                 title={`Al corregirla ganas +${hdr.pointsPotential} puntos`}
                               >
                                 +{hdr.pointsPotential} pts
                               </span>
                             ) : (
-                              <span className="font-mono text-[11px] text-emerald-400/90 tabular-nums">
+                              <span className="font-mono text-[11px] text-ok/90 tabular-nums">
                                 {hdr.pointsEarned}/{hdr.weight}
                               </span>
                             )}
@@ -965,7 +966,7 @@ export default function SecurityHeaderDetailDrawer({
                                   {guide.tip}
                                 </p>
 
-                                <div className="px-2.5 py-1.5 rounded-md bg-bg-card border border-border-base/70 font-mono text-[11px] text-emerald-300 break-all">
+                                <div className="px-2.5 py-1.5 rounded-md bg-bg-card border border-border-base/70 font-mono text-[11px] text-ok break-all">
                                   {guide.recommendedHeaderName}:{" "}
                                   {guide.recommendedValue}
                                 </div>
@@ -1059,10 +1060,10 @@ export default function SecurityHeaderDetailDrawer({
                         <span
                           className={`h-2 w-2 rounded-full shrink-0 ${
                             ev.tone === "danger"
-                              ? "bg-rose-400"
+                              ? "bg-down"
                               : ev.tone === "success"
-                                ? "bg-emerald-400"
-                                : "bg-amber-400"
+                                ? "bg-ok"
+                                : "bg-warn"
                           }`}
                         />
                         <span className="font-mono text-text-dim shrink-0">
@@ -1094,12 +1095,12 @@ export default function SecurityHeaderDetailDrawer({
           /* TAB 2: FUGAS DE SERVIDOR Y CABECERAS RAW */
           <div className="space-y-4">
             {leaksCount > 0 ? (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2.5">
-                <div className="flex items-center gap-2 font-semibold text-amber-300">
+              <div className="rounded-xl border border-warn/35 bg-warn/10 p-3.5 space-y-2.5">
+                <div className="flex items-center gap-2 font-semibold text-warn">
                   <ShieldAlert size={15} className="shrink-0" />
                   <span>Divulgación de tecnología detectada (CWE-200)</span>
                 </div>
-                <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                <p className="text-[11px] text-warn/90 leading-relaxed">
                   El servidor expone software o versiones en sus cabeceras HTTP,
                   facilitando el reconocimiento de vulnerabilidades.
                 </p>
@@ -1107,10 +1108,10 @@ export default function SecurityHeaderDetailDrawer({
                   {leakEntries.map(([key, leak]) => (
                     <div
                       key={key}
-                      className="rounded-lg border border-amber-500/25 bg-bg-dark/80 p-2.5 space-y-1"
+                      className="rounded-lg border border-warn/25 bg-bg-dark/80 p-2.5 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                        <span className="font-bold text-amber-300">
+                        <span className="font-bold text-warn">
                           {leak.header}:
                         </span>
                         <span className="text-text-main truncate">
@@ -1125,13 +1126,13 @@ export default function SecurityHeaderDetailDrawer({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 flex items-center gap-2.5 text-emerald-300">
-                <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
+              <div className="rounded-xl border border-ok/30 bg-ok/10 p-3.5 flex items-center gap-2.5 text-ok">
+                <CheckCircle2 size={16} className="shrink-0 text-ok" />
                 <div>
                   <div className="font-semibold">
                     Sin fugas de stack detectadas
                   </div>
-                  <p className="text-[11px] text-emerald-200/80 mt-0.5">
+                  <p className="text-[11px] text-ok/80 mt-0.5">
                     No se expusieron cabeceras Server ni X-Powered-By con
                     versiones identificables.
                   </p>

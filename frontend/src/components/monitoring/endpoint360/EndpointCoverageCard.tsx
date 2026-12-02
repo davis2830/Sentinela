@@ -99,7 +99,7 @@ function CoverageRowBody({
               type="button"
               disabled={saving || !selectedCandidate}
               onClick={handleBind}
-              className="rounded-md bg-emerald-600/20 border border-emerald-500/35 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-600/30 disabled:opacity-50 cursor-pointer !min-h-0"
+              className="rounded-md bg-accent/15 border border-accent/35 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/25 disabled:opacity-50 cursor-pointer !min-h-0"
             >
               {saving ? "Vinculando…" : "Vincular ahora"}
             </button>
@@ -266,7 +266,7 @@ function CoverageRowBody({
   return (
     <div className="space-y-2 text-[11px]">
       {d.error_message ? (
-        <p className="text-rose-300">{String(d.error_message)}</p>
+        <p className="text-down">{String(d.error_message)}</p>
       ) : missing.length > 0 ? (
         <div>
           <p className="text-text-dim mb-1">Cabeceras faltantes ({missing.length})</p>
@@ -274,7 +274,7 @@ function CoverageRowBody({
             {missing.map((h) => (
               <code
                 key={h}
-                className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-mono text-amber-200"
+                className="rounded border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[11px] font-mono text-warn"
               >
                 {h}
               </code>

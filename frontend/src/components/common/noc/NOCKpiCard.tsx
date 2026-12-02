@@ -52,15 +52,15 @@ export default function NOCKpiCard({
   const getBadgeClasses = (variant: string = 'neutral') => {
     switch (variant) {
       case 'success':
-        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+        return 'bg-ok/10 text-ok border-ok/20';
       case 'warning':
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+        return 'bg-warn/10 text-warn border-warn/20';
       case 'danger':
-        return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+        return 'bg-down/10 text-down border-down/20';
       case 'info':
         return 'bg-sky-500/10 text-sky-400 border-sky-500/20';
       default:
-        return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+        return 'bg-surface-2 text-muted border-border';
     }
   };
 
@@ -68,21 +68,21 @@ export default function NOCKpiCard({
     switch (variant) {
       case 'success':
         return {
-          box: 'bg-emerald-500/10 border-emerald-500/20',
-          num: 'text-emerald-400',
-          lbl: 'text-emerald-400/80',
+          box: 'bg-ok/10 border-ok/20',
+          num: 'text-ok',
+          lbl: 'text-ok/80',
         };
       case 'warning':
         return {
-          box: 'bg-amber-500/10 border-amber-500/20',
-          num: 'text-amber-400',
-          lbl: 'text-amber-400/80',
+          box: 'bg-warn/10 border-warn/20',
+          num: 'text-warn',
+          lbl: 'text-warn/80',
         };
       case 'danger':
         return {
-          box: 'bg-rose-500/10 border-rose-500/20',
-          num: 'text-rose-400',
-          lbl: 'text-rose-400/80',
+          box: 'bg-down/10 border-down/20',
+          num: 'text-down',
+          lbl: 'text-down/80',
         };
       case 'info':
         return {
@@ -147,10 +147,10 @@ export default function NOCKpiCard({
                 className={`h-full rounded-full transition-all duration-500 ${
                   progress.color ||
                   (progress.value >= 99
-                    ? 'bg-emerald-400'
+                    ? 'bg-ok'
                     : progress.value >= 95
-                    ? 'bg-amber-400'
-                    : 'bg-rose-500')
+                    ? 'bg-warn'
+                    : 'bg-down')
                 }`}
                 style={{ width: `${Math.min(Math.max(progress.value, 0), 100)}%` }}
               />

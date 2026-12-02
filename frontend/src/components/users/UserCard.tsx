@@ -255,7 +255,7 @@ export default function UserCard({
               onClick={() => onResendInvite(member)}
               disabled={isResending}
               title="Reenviar invitación"
-              className="p-1.5 text-text-dim hover:text-amber-400 hover:bg-bg-main rounded-lg transition-colors"
+              className="p-1.5 text-text-dim hover:text-warn hover:bg-bg-main rounded-lg transition-colors"
             >
               <Send size={15} className={isResending ? 'animate-spin' : ''} />
             </AdminButton>

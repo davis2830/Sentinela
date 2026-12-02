@@ -739,7 +739,7 @@ export default function APICheckForm({
   ];
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm p-4 animate-in fade-in duration-150">
       <ModalSurface
         onClose={onClose}
         label={target ? "Editar endpoint" : "Agregar endpoint"}
@@ -775,7 +775,7 @@ export default function APICheckForm({
               type="button"
               onClick={onClose}
               aria-label="Cerrar modal"
-              className="h-8 w-8 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+              className="h-8 w-8 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
             >
               <X size={17} />
             </button>
@@ -789,8 +789,8 @@ export default function APICheckForm({
           {/* Scrollable Body */}
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {error && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2">
-                <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-400" />
+              <div className="rounded-xl border border-down/40 bg-down/10 px-3.5 py-2.5 text-xs text-down flex items-start gap-2">
+                <AlertCircle size={15} className="shrink-0 mt-0.5 text-down" />
                 <span>{error}</span>
               </div>
             )}
@@ -817,7 +817,7 @@ export default function APICheckForm({
                   className="w-full bg-bg-card border border-border-base rounded-lg p-2.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
                 />
                 {curlFeedback && (
-                  <p className="text-[11px] text-rose-400">{curlFeedback}</p>
+                  <p className="text-[11px] text-down">{curlFeedback}</p>
                 )}
                 <div className="flex justify-end gap-2">
                   <button
@@ -830,7 +830,7 @@ export default function APICheckForm({
                   <button
                     type="button"
                     onClick={() => applyParsedCurl(curlInput)}
-                    className="px-3 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
+                    className="px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
                   >
                     Aplicar cURL
                   </button>
@@ -862,15 +862,15 @@ export default function APICheckForm({
 
               {/* SSRF / Private IP notice */}
               {isPrivateHost && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-start gap-2">
-                  <ShieldAlert size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn flex items-start gap-2">
+                  <ShieldAlert size={14} className="shrink-0 mt-0.5 text-warn" />
                   <span>
                     API Endpoints ejecuta verificaciones desde la nube y bloquea
                     direcciones privadas o locales por seguridad. Para hosts
                     internos, monitorea desde{" "}
                     <Link
                       to="/monitoring"
-                      className="underline font-semibold text-amber-100 hover:text-white"
+                      className="underline font-semibold text-warn hover:text-fg"
                     >
                       Uptime con un Guardián Senti9
                     </Link>
@@ -881,8 +881,8 @@ export default function APICheckForm({
 
               {/* Mutating method safety warning */}
               {isMutatingMethod && (
-                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-start gap-2">
-                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                <div className="rounded-xl border border-warn/35 bg-warn/10 px-3 py-2 text-xs text-warn flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warn" />
                   <span>
                     Este método (<strong className="font-mono">{method}</strong>)
                     puede modificar datos y se ejecutará en cada ciclo. Usa un
@@ -990,20 +990,20 @@ export default function APICheckForm({
               <div
                 className={`rounded-xl border p-3.5 space-y-2.5 text-xs ${
                   testResult.success && testStatusMatches
-                    ? "border-emerald-500/35 bg-emerald-500/10"
+                    ? "border-ok/35 bg-ok/10"
                     : testResult.success
-                      ? "border-amber-500/35 bg-amber-500/10"
-                      : "border-rose-500/35 bg-rose-500/10"
+                      ? "border-warn/35 bg-warn/10"
+                      : "border-down/35 bg-down/10"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-mono">
                     {testResult.success && testStatusMatches ? (
-                      <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />
+                      <CheckCircle2 size={15} className="text-ok shrink-0" />
                     ) : testResult.success ? (
-                      <AlertTriangle size={15} className="text-amber-400 shrink-0" />
+                      <AlertTriangle size={15} className="text-warn shrink-0" />
                     ) : (
-                      <XCircle size={15} className="text-rose-400 shrink-0" />
+                      <XCircle size={15} className="text-down shrink-0" />
                     )}
                     {testResult.success ? (
                       <span className="text-text-main font-semibold">
@@ -1023,7 +1023,7 @@ export default function APICheckForm({
                           : "Texto"}
                       </span>
                     ) : (
-                      <span className="text-rose-200 font-semibold">
+                      <span className="text-down font-semibold">
                         Error · {testResult.error || "Sin respuesta"}
                       </span>
                     )}
@@ -1046,7 +1046,7 @@ export default function APICheckForm({
                       <button
                         type="button"
                         onClick={handleGenerateContractFromTest}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/15 border border-accent-green/45 text-accent-green hover:bg-accent-green hover:text-black font-semibold text-xs transition-colors cursor-pointer !min-h-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/15 border border-accent-green/45 text-accent-green hover:bg-accent-green hover:text-accent-fg font-semibold text-xs transition-colors cursor-pointer !min-h-0"
                       >
                         <Sparkles size={12} />
                         <span>
@@ -1108,7 +1108,7 @@ export default function APICheckForm({
                     </span>
                   )}
                   {customHeaderCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-white/5 text-text-muted">
+                    <span className="px-1.5 py-0.5 rounded bg-surface-2 text-text-muted">
                       {customHeaderCount} hdr
                     </span>
                   )}
@@ -1397,7 +1397,7 @@ export default function APICheckForm({
                               })
                             }
                             aria-label="Eliminar cabecera"
-                            className="p-1.5 text-text-dim hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                            className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -1539,7 +1539,7 @@ export default function APICheckForm({
                                       })
                                     }
                                     aria-label="Eliminar par"
-                                    className="p-1.5 text-text-dim hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                                    className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
                                   >
                                     <Trash2 size={14} />
                                   </button>
@@ -1593,12 +1593,12 @@ export default function APICheckForm({
                                 }}
                                 className={`w-full bg-bg-card border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none ${
                                   bodyJsonError
-                                    ? "border-rose-500/70 focus:border-rose-400"
+                                    ? "border-down/70 focus:border-down"
                                     : "border-border-base focus:border-accent-green"
                                 }`}
                               />
                               {bodyJsonError && (
-                                <p className="text-[11px] text-rose-400">
+                                <p className="text-[11px] text-down">
                                   {bodyJsonError}
                                 </p>
                               )}
@@ -1634,16 +1634,16 @@ export default function APICheckForm({
 
             {/* Notification Channels Notice */}
             {notificationChannels !== undefined && activeChannels.length === 0 && (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-amber-200 min-w-0">
-                  <Bell size={14} className="shrink-0 text-amber-400" />
+              <div className="rounded-xl border border-warn/35 bg-warn/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-warn min-w-0">
+                  <Bell size={14} className="shrink-0 text-warn" />
                   <span className="truncate">
                     Nadie será notificado si este endpoint falla
                   </span>
                 </div>
                 <Link
                   to="/notifications"
-                  className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-100 font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 text-warn hover:text-warn font-semibold whitespace-nowrap shrink-0"
                 >
                   <span>Agregar destino</span>
                   <ArrowUpRight size={12} />
@@ -1704,7 +1704,7 @@ export default function APICheckForm({
                   <span
                     className={`inline-block h-4 w-4 rounded-full transition-transform ${
                       enabled
-                        ? "translate-x-5 bg-black"
+                        ? "translate-x-5 bg-accent-fg"
                         : "translate-x-1 bg-text-dim"
                     }`}
                   />
@@ -1740,7 +1740,7 @@ export default function APICheckForm({
               <button
                 type="submit"
                 disabled={submitting || Boolean(contractError) || Boolean(bodyJsonError)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 transition-opacity disabled:opacity-50 shadow-sm cursor-pointer !min-h-0"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 transition-opacity disabled:opacity-50 shadow-sm cursor-pointer !min-h-0"
               >
                 {submitting ? (
                   <Loader2 className="animate-spin" size={15} />

@@ -92,10 +92,10 @@ export default function TargetTableView({
     if (isTargetGuardianOffline(target)) {
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 shrink-0"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-warn/10 text-warn border border-warn/30 shrink-0"
           title={`Sin datos: guardián Senti9 (${target.agent_probe_name || "LAN"}) desconectado`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+          <span className="w-1.5 h-1.5 rounded-full bg-warn" />
           Sin datos
         </span>
       );
@@ -104,24 +104,24 @@ export default function TargetTableView({
       const byGuardian = isTargetGuardianPaused(target);
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700 shrink-0"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-2 text-muted border border-border shrink-0"
           title={
             byGuardian
               ? `Pausado: guardián detenido (${target.agent_probe_name || "LAN"})`
               : "Monitoreo pausado"
           }
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+          <span className="w-1.5 h-1.5 rounded-full bg-nodata" />
           Pausado
         </span>
       );
     }
     if (kind === "up") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shrink-0">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-ok/10 text-ok border border-ok/30 shrink-0">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-ok opacity-75" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-ok" />
           </span>
           Online
         </span>
@@ -129,10 +129,10 @@ export default function TargetTableView({
     }
     if (kind === "slow") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/30 shrink-0">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-warn/10 text-warn border border-warn/30 shrink-0">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500" />
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warn opacity-75" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-warn" />
           </span>
           Lento
         </span>
@@ -140,18 +140,18 @@ export default function TargetTableView({
     }
     if (kind === "down") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/40 shrink-0">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-down/15 text-down border border-down/40 shrink-0">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-500" />
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-down opacity-75" />
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-down" />
           </span>
           Caído
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-400 border border-zinc-700 shrink-0">
-        <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-2 text-muted border border-border shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-nodata" />
         Desconocido
       </span>
     );
@@ -209,7 +209,7 @@ export default function TargetTableView({
             : isPaused
               ? "bg-bg-dark/25 hover:bg-white/[0.03]"
               : isDown
-                ? "bg-[#1c1217] border-l-2 border-l-rose-500 hover:bg-[#25161e]"
+                ? "bg-down/10 border-l-2 border-l-down hover:bg-down/15"
                 : isOnline
                   ? "opacity-90 hover:opacity-100 hover:bg-white/[0.03]"
                   : "hover:bg-white/[0.03]"
@@ -232,7 +232,7 @@ export default function TargetTableView({
             <span
               className={`grid h-4 w-4 place-items-center rounded transition-colors ${
                 isSelected
-                  ? "bg-accent-green text-black ring-1 ring-accent-green/40"
+                  ? "bg-accent-green text-accent-fg ring-1 ring-accent-green/40"
                   : "border border-border-base/90 bg-bg-dark/80 text-transparent"
               }`}
             >
@@ -266,9 +266,9 @@ export default function TargetTableView({
             <span
               className={`shrink-0 font-semibold text-xs transition-colors ${
                 isDown
-                  ? "text-rose-300 font-bold"
+                  ? "text-down font-bold"
                   : isPaused
-                    ? "text-slate-400"
+                    ? "text-muted"
                     : "text-text-main group-hover:text-accent-green"
               }`}
               title={target.name}
@@ -289,7 +289,7 @@ export default function TargetTableView({
               <span
                 className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
                   isTargetGuardianPaused(target)
-                    ? "bg-slate-500/10 text-slate-400 border-slate-500/30"
+                    ? "bg-nodata/10 text-muted border-border-input/30"
                     : target.agent_probe_online === false ||
                         target.agent_probe_status === "offline"
                       ? "bg-accent-red/10 text-accent-red border-accent-red/30"
@@ -329,9 +329,9 @@ export default function TargetTableView({
             {isTargetGuardianPaused(target) && (
               <span
                 title={`El guardián Senti9 (${target.agent_probe_name || "LAN"}) está pausado; el monitor no se reporta como caído.`}
-                className="shrink-0 text-[11px] text-slate-300 font-mono inline-flex items-center gap-1 bg-slate-500/15 px-1.5 py-0.5 rounded border border-slate-500/30"
+                className="shrink-0 text-[11px] text-muted font-mono inline-flex items-center gap-1 bg-nodata/15 px-1.5 py-0.5 rounded border border-border-input/30"
               >
-                <Server size={10} className="text-slate-400 shrink-0" />
+                <Server size={10} className="text-muted shrink-0" />
                 <span>Pausado: guardián detenido</span>
               </span>
             )}
@@ -340,9 +340,9 @@ export default function TargetTableView({
             {isTargetGuardianOffline(target) && (
               <span
                 title={`El guardián Senti9 (${target.agent_probe_name || "LAN"}) está desconectado; no se reporta como caída del servicio.`}
-                className="shrink-0 text-[11px] text-amber-300 font-mono inline-flex items-center gap-1 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/25"
+                className="shrink-0 text-[11px] text-warn font-mono inline-flex items-center gap-1 bg-warn/10 px-1.5 py-0.5 rounded border border-warn/25"
               >
-                <Server size={10} className="text-amber-400 shrink-0" />
+                <Server size={10} className="text-warn shrink-0" />
                 <span>guardián desconectado</span>
               </span>
             )}
@@ -351,9 +351,9 @@ export default function TargetTableView({
             {isCompact && isDown && (
               <span
                 title={`${fullDiagnostic} · esperado ${target.expected_status || 200}`}
-                className="shrink-0 text-xs text-rose-300 font-mono inline-flex items-center gap-1 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20"
+                className="shrink-0 text-xs text-down font-mono inline-flex items-center gap-1 bg-down/10 px-1.5 py-0.5 rounded border border-down/20"
               >
-                <AlertTriangle size={11} className="text-rose-400 shrink-0" />
+                <AlertTriangle size={11} className="text-down shrink-0" />
                 <span>{shortDiagnostic}</span>
               </span>
             )}
@@ -361,8 +361,8 @@ export default function TargetTableView({
 
           {/* In comfortable mode, error diagnostic on second line */}
           {!isCompact && isDown && (
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-rose-400 font-mono truncate">
-              <AlertTriangle size={12} className="shrink-0 text-rose-400" />
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-down font-mono truncate">
+              <AlertTriangle size={12} className="shrink-0 text-down" />
               <span>{fullDiagnostic}</span>
             </div>
           )}
@@ -377,16 +377,16 @@ export default function TargetTableView({
         <td className={`${paddingY} px-2.5 whitespace-nowrap w-[90px]`}>
           <div className="flex items-center gap-1 h-3 w-20">
             {historySlots.map((slot, idx) => {
-              let bg = "bg-slate-900/50 border border-slate-700/75";
+              let bg = "bg-bg/50 border border-border/75";
               let tooltip = "Sin medición aún";
 
               if (slot.status === "paused") {
-                bg = "bg-slate-600/75";
+                bg = "bg-nodata/75";
                 tooltip = "Monitoreo pausado";
               } else if (slot.status !== "no_data") {
-                if (slot.status === "up") bg = "bg-emerald-500";
-                else if (slot.status === "slow") bg = "bg-amber-400";
-                else if (slot.status === "down") bg = "bg-rose-500";
+                if (slot.status === "up") bg = "bg-ok";
+                else if (slot.status === "slow") bg = "bg-warn";
+                else if (slot.status === "down") bg = "bg-down";
 
                 const timeStr = slot.checked_at
                   ? new Date(slot.checked_at).toLocaleTimeString("es-ES", {
@@ -424,7 +424,7 @@ export default function TargetTableView({
         {/* 6. Acciones - Fade in on hover, background matches row */}
         <td
           className={`${paddingY} px-2.5 text-right whitespace-nowrap w-[148px] ${
-            isDown ? "bg-[#1c1217]" : "bg-transparent"
+            isDown ? "bg-down/10" : "bg-transparent"
           } group-hover:bg-white/[0.03] transition-colors`}
           onClick={(e) => e.stopPropagation()}
         >
@@ -436,7 +436,7 @@ export default function TargetTableView({
                   onClick={() => onAlert(target)}
                   title="Vincular regla de alerta"
                   aria-label={`Vincular alerta a ${target.name}`}
-                  className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-yellow hover:bg-white/10`}
+                  className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-yellow hover:bg-fg/10`}
                 >
                   <Bell size={16} />
                 </button>
@@ -446,7 +446,7 @@ export default function TargetTableView({
                 onClick={() => onEdit(target)}
                 title="Editar target"
                 aria-label={`Editar ${target.name}`}
-                className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-green hover:bg-white/10`}
+                className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-green hover:bg-fg/10`}
               >
                 <Pencil size={16} />
               </button>
@@ -455,7 +455,7 @@ export default function TargetTableView({
                 onClick={() => onDelete(target)}
                 title="Eliminar target"
                 aria-label={`Eliminar ${target.name}`}
-                className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-red hover:bg-white/10`}
+                className={`${TABLE_ACTION_BTN} text-text-dim hover:text-accent-red hover:bg-fg/10`}
               >
                 <Trash2 size={16} />
               </button>
@@ -530,7 +530,7 @@ export default function TargetTableView({
                   <span
                     className={`grid h-4 w-4 place-items-center rounded transition-colors ${
                       selectedIds.includes(target.id)
-                        ? "bg-accent-green text-black"
+                        ? "bg-accent-green text-accent-fg"
                         : "border border-border-base bg-bg-dark"
                     }`}
                   >
@@ -624,7 +624,7 @@ export default function TargetTableView({
                     <span
                       className={`grid h-4 w-4 place-items-center rounded transition-colors ${
                         allSelected
-                          ? "bg-accent-green text-black ring-1 ring-accent-green/40"
+                          ? "bg-accent-green text-accent-fg ring-1 ring-accent-green/40"
                           : "border border-border-base/90 bg-bg-dark/80 text-transparent"
                       }`}
                     >
@@ -748,7 +748,7 @@ export default function TargetTableView({
                                 : "monitores"}
                             </span>
                             {group.downCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down">
                                 {group.downCount}{" "}
                                 {group.downCount === 1 ? "caído" : "caídos"}
                               </span>

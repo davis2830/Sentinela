@@ -145,20 +145,20 @@ export function getGradeScaleClasses(grade: string | null): {
   const g = (grade || "").toUpperCase();
   if (g === "A+" || g === "A" || g === "B") {
     return {
-      pill: "bg-emerald-500/12 border-emerald-500/35 text-emerald-400",
-      text: "text-emerald-400",
+      pill: "bg-ok/12 border-ok/35 text-ok",
+      text: "text-ok",
     };
   }
   if (g === "C" || g === "D") {
     return {
-      pill: "bg-amber-500/12 border-amber-500/35 text-amber-300",
-      text: "text-amber-300",
+      pill: "bg-warn/12 border-warn/35 text-warn",
+      text: "text-warn",
     };
   }
   if (g === "F") {
     return {
-      pill: "bg-rose-500/12 border-rose-500/35 text-rose-400",
-      text: "text-rose-400",
+      pill: "bg-down/12 border-down/35 text-down",
+      text: "text-down",
     };
   }
   return {
@@ -440,8 +440,8 @@ export function getSecurityLatencyColorClass(
   ms: number | null | undefined,
 ): string {
   if (ms === null || ms === undefined) return "text-text-dim";
-  if (ms > 1500) return "text-rose-400 font-semibold";
-  if (ms > 800) return "text-amber-300";
+  if (ms > 1500) return "text-down font-semibold";
+  if (ms > 800) return "text-warn";
   return "text-text-main";
 }
 
@@ -458,31 +458,31 @@ export const SECURITY_STATE_META: Record<
     label: "Crítico",
     tone: "danger",
     shape: "error",
-    iconClassName: "text-rose-400",
+    iconClassName: "text-down",
   },
   warning: {
     label: "Advertencia",
     tone: "warning",
     shape: "alert",
-    iconClassName: "text-amber-400",
+    iconClassName: "text-warn",
   },
   healthy: {
     label: "Saludable",
     tone: "success",
     shape: "check",
-    iconClassName: "text-emerald-400",
+    iconClassName: "text-ok",
   },
   unmeasured: {
     label: "Sin medir",
     tone: "muted",
     shape: "clock",
-    iconClassName: "text-slate-400",
+    iconClassName: "text-muted",
   },
   paused: {
     label: "Pausado",
     tone: "muted",
     shape: "pause",
-    iconClassName: "text-slate-400",
+    iconClassName: "text-muted",
   },
 };
 

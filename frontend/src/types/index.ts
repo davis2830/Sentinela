@@ -1,3 +1,5 @@
+export type ThemePreference = "system" | "dark" | "light" | "midnight";
+
 export interface User {
   id: string;
   email: string;
@@ -5,6 +7,7 @@ export interface User {
   last_name: string;
   phone_number?: string;
   timezone?: string;
+  theme_preference?: ThemePreference;
   notification_preferences?: {
     email_critical_alerts?: boolean;
     sound_alerts?: boolean;

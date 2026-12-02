@@ -273,7 +273,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
   if (!isOpen) return null;
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm overflow-y-auto">
       <div className="bg-bg-card border border-border-base rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-6 border-b border-border-base flex items-center justify-between bg-bg-dark/50">
@@ -535,7 +535,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
                 {sslCerts && sslCerts.length > 0 && (
                   <div className="pt-2 border-t border-border-base/50">
                     <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
-                      <Lock size={12} className="text-amber-400" /> Certificados SSL:
+                      <Lock size={12} className="text-warn" /> Certificados SSL:
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {sslCerts.map((cert) => {
@@ -596,7 +596,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
                 {domainsList && domainsList.length > 0 && (
                   <div className="pt-2 border-t border-border-base/50">
                     <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
-                      <Globe size={12} className="text-emerald-400" /> Dominios WHOIS:
+                      <Globe size={12} className="text-ok" /> Dominios WHOIS:
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {domainsList.map((dom) => {
@@ -774,7 +774,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-full bg-accent-green text-black font-bold hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2 rounded-full bg-accent-green text-accent-fg font-bold hover:bg-accent-green/90 transition-all flex items-center gap-1.5 shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>

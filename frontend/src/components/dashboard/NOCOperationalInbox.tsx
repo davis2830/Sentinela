@@ -148,17 +148,17 @@ function NOCOperationalInbox({
     const isProblem = item.severity === "critical" || item.severity === "warning";
     const dotClass =
       item.severity === "critical"
-        ? "bg-rose-400"
+        ? "bg-down"
         : item.severity === "warning"
-          ? "bg-amber-400"
+          ? "bg-warn"
           : item.severity === "healthy"
-            ? "bg-emerald-400"
-            : "bg-slate-500";
+            ? "bg-ok"
+            : "bg-nodata";
     const borderHoverClass =
       item.severity === "critical"
-        ? "border-rose-500/25 hover:border-rose-400/55 bg-rose-500/[0.04]"
+        ? "border-down/25 hover:border-down/55 bg-down/[0.04]"
         : item.severity === "warning"
-          ? "border-amber-500/25 hover:border-amber-400/55 bg-amber-500/[0.03]"
+          ? "border-warn/25 hover:border-warn/55 bg-warn/[0.03]"
           : "border-border-base/60 hover:border-border-accent bg-bg-dark/40";
 
     const canAckOrSnooze =
@@ -197,7 +197,7 @@ function NOCOperationalInbox({
               {item.chipLabel}
             </span>
             {item.linkedIncidentId && item.type !== "incident" && (
-              <span className="shrink-0 rounded-md border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
+              <span className="shrink-0 rounded-md border border-down/30 bg-down/10 px-1.5 py-0.5 text-[10px] font-medium text-down">
                 Incidente
               </span>
             )}
@@ -208,9 +208,9 @@ function NOCOperationalInbox({
             <span
               className={`truncate ${
                 item.severity === "critical"
-                  ? "text-rose-300"
+                  ? "text-down"
                   : item.severity === "warning"
-                    ? "text-amber-300"
+                    ? "text-warn"
                     : "text-text-muted"
               }`}
             >
@@ -237,7 +237,7 @@ function NOCOperationalInbox({
               onClick={() => onScan(item)}
               title="Comprobar ahora"
               aria-label={`Comprobar ahora ${item.title}`}
-              className="p-1.5 rounded-lg text-text-dim hover:text-accent-green hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
+              className="p-1.5 rounded-lg text-text-dim hover:text-accent-green hover:bg-fg/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
             >
               {isBusy ? (
                 <Loader2 size={13} className="animate-spin text-accent-green" />
@@ -255,7 +255,7 @@ function NOCOperationalInbox({
                 onClick={() => onAcknowledge(item)}
                 title="Reconocer alerta"
                 aria-label={`Reconocer ${item.title}`}
-                className="p-1.5 rounded-lg text-text-dim hover:text-emerald-400 hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
+                className="p-1.5 rounded-lg text-text-dim hover:text-ok hover:bg-fg/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
               >
                 <Check size={13} />
               </button>
@@ -265,7 +265,7 @@ function NOCOperationalInbox({
                 onClick={() => onSnooze(item)}
                 title="Silenciar alerta 1 h"
                 aria-label={`Silenciar 1 hora ${item.title}`}
-                className="p-1.5 rounded-lg text-text-dim hover:text-amber-300 hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
+                className="p-1.5 rounded-lg text-text-dim hover:text-warn hover:bg-fg/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
               >
                 <BellOff size={13} />
               </button>
@@ -279,7 +279,7 @@ function NOCOperationalInbox({
               onClick={() => onCreateIncident(item)}
               title="Abrir incidente"
               aria-label={`Abrir incidente para ${item.title}`}
-              className="p-1.5 rounded-lg text-text-dim hover:text-rose-400 hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
+              className="p-1.5 rounded-lg text-text-dim hover:text-down hover:bg-fg/10 transition-colors cursor-pointer disabled:opacity-40 !min-h-0 !min-w-0"
             >
               <AlertOctagon size={13} />
             </button>
@@ -290,7 +290,7 @@ function NOCOperationalInbox({
             onClick={() => onNavigate(item.detailPath)}
             title={`Abrir en ${item.moduleLabel}`}
             aria-label={`Abrir ${item.title} en ${item.moduleLabel}`}
-            className="p-1.5 rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+            className="p-1.5 rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
           >
             <Maximize2 size={12} />
           </button>
@@ -309,7 +309,7 @@ function NOCOperationalInbox({
       <div className="flex flex-col gap-2.5 mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShieldAlert size={16} className="text-amber-400 shrink-0" />
+            <ShieldAlert size={16} className="text-warn shrink-0" />
             <h3 className="text-sm font-semibold text-text-main">
               Necesita atención
             </h3>
@@ -368,7 +368,7 @@ function NOCOperationalInbox({
       </div>
 
       {partialError && (
-        <div className="mb-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
+        <div className="mb-2.5 rounded-xl border border-warn/30 bg-warn/5 px-3 py-2 text-xs text-warn">
           Algunos módulos no respondieron; se muestran solo los datos disponibles.
         </div>
       )}
@@ -384,7 +384,7 @@ function NOCOperationalInbox({
         </div>
       ) : visibleEntries.length === 0 ? (
         <div className="flex-1 min-h-40 flex flex-col items-center justify-center text-center px-4 py-6">
-          <CheckCircle2 size={26} className="text-emerald-400 mb-2" />
+          <CheckCircle2 size={26} className="text-ok mb-2" />
           <p className="text-xs font-semibold text-text-main">
             {filters.view === "attention" && !filters.module && !filters.health
               ? "Sin elementos pendientes de atención"
@@ -404,7 +404,7 @@ function NOCOperationalInbox({
             }
             const isExpanded = Boolean(expandedGroups[entry.groupKey]);
             const dotClass =
-              entry.severity === "critical" ? "bg-rose-400" : "bg-amber-400";
+              entry.severity === "critical" ? "bg-down" : "bg-warn";
             return (
               <div key={entry.groupKey} className="space-y-1">
                 <button
@@ -418,8 +418,8 @@ function NOCOperationalInbox({
                   }
                   className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer !min-h-0 ${
                     entry.severity === "critical"
-                      ? "border-rose-500/30 bg-rose-500/[0.06] hover:border-rose-400/60"
-                      : "border-amber-500/30 bg-amber-500/[0.05] hover:border-amber-400/60"
+                      ? "border-down/30 bg-down/[0.06] hover:border-down/60"
+                      : "border-warn/30 bg-warn/[0.05] hover:border-warn/60"
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">

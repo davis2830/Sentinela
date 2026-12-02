@@ -263,7 +263,7 @@ function ConsoleShell({
       {mobileOpen &&
         createPortal(
           <div
-            className="platform-console fixed inset-0 z-[60] bg-black/70 md:hidden"
+            className="platform-console fixed inset-0 z-[60] bg-[rgb(0_0_0/var(--overlay-alpha))] md:hidden"
             onClick={() => setMobileOpen(false)}
           >
             <ModalSurface

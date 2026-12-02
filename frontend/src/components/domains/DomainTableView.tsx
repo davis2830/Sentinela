@@ -132,17 +132,17 @@ export default function DomainTableView({
 
     const expiryToneClass =
       state === "expired" || state === "critical"
-        ? "text-rose-400 font-semibold"
+        ? "text-down font-semibold"
         : state === "expiring"
-          ? "text-amber-400 font-semibold"
+          ? "text-warn font-semibold"
           : "text-text-main font-semibold";
 
     const barColorClass =
       state === "expired" || state === "critical"
-        ? "bg-rose-500"
+        ? "bg-down"
         : state === "expiring"
-          ? "bg-amber-400"
-          : "bg-emerald-400/80";
+          ? "bg-warn"
+          : "bg-ok/80";
 
     const stateTooltip =
       state === "changed"
@@ -174,9 +174,9 @@ export default function DomainTableView({
             : isSelected
               ? "bg-accent-green/[0.04]"
               : state === "expired" || state === "critical"
-                ? "bg-rose-500/[0.025]"
+                ? "bg-down/[0.025]"
                 : state === "expiring" || state === "changed"
-                  ? "bg-amber-500/[0.02]"
+                  ? "bg-warn/[0.02]"
                   : ""
         }`}
       >
@@ -237,7 +237,7 @@ export default function DomainTableView({
                 className={`hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-medium shrink-0 max-w-[175px] transition-colors ${
                   primaryTarget.enabled
                     ? "bg-bg-dark border-border-base/80 text-text-muted hover:text-accent-green hover:border-accent-green/40"
-                    : "bg-amber-500/10 border-amber-500/35 text-amber-300 hover:bg-amber-500/20"
+                    : "bg-warn/10 border-warn/35 text-warn hover:bg-warn/20"
                 }`}
               >
                 <ArrowUpRight size={10} className="shrink-0" />
@@ -290,15 +290,15 @@ export default function DomainTableView({
               className="inline-flex items-center gap-1 text-xs text-text-muted"
               title="Bloqueo de transferencia activo: el dominio no puede transferirse sin autorización"
             >
-              <Lock size={13} className="text-emerald-400 shrink-0" />
+              <Lock size={13} className="text-ok shrink-0" />
               <span>Bloqueado</span>
             </span>
           ) : domain.is_locked === false ? (
             <span
-              className="inline-flex items-center gap-1 text-xs text-amber-300 font-medium"
+              className="inline-flex items-center gap-1 text-xs text-warn font-medium"
               title="Sin bloqueo: el dominio podría transferirse a otro registrador"
             >
-              <Unlock size={13} className="text-amber-400 shrink-0" />
+              <Unlock size={13} className="text-warn shrink-0" />
               <span>Sin bloqueo</span>
             </span>
           ) : (

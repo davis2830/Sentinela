@@ -18,13 +18,13 @@ export default function UptimeBar90Days({
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'up':
-        return 'bg-emerald-500 hover:bg-emerald-400';
+        return 'bg-ok hover:bg-ok';
       case 'degraded':
-        return 'bg-amber-500 hover:bg-amber-400';
+        return 'bg-warn hover:bg-warn';
       case 'down':
-        return 'bg-rose-500 hover:bg-rose-400';
+        return 'bg-down hover:bg-down';
       default:
-        return 'bg-slate-600 hover:bg-slate-500';
+        return 'bg-nodata hover:bg-nodata';
     }
   };
 

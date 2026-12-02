@@ -200,12 +200,12 @@ export default function Senti9DetailDrawer({
 
   const iconClassName =
     meta.tone === "success"
-      ? "text-emerald-400"
+      ? "text-ok"
       : meta.tone === "danger"
-        ? "text-rose-400"
+        ? "text-down"
         : meta.tone === "warning"
-          ? "text-amber-400"
-          : "text-slate-400";
+          ? "text-warn"
+          : "text-muted";
 
   const overflowItems: RowActionMenuItem[] =
     admin && !isRevoked
@@ -213,7 +213,7 @@ export default function Senti9DetailDrawer({
           {
             id: "rotate",
             label: "Rotar token",
-            icon: <RotateCw size={13} className="text-amber-400" />,
+            icon: <RotateCw size={13} className="text-warn" />,
             onClick: () => {
               setToken("");
               setAction("rotate");
@@ -261,7 +261,7 @@ export default function Senti9DetailDrawer({
           {probePlatform === "windows" ? (
             <Laptop size={11} className="text-sky-400" />
           ) : (
-            <Cpu size={11} className="text-emerald-400" />
+            <Cpu size={11} className="text-ok" />
           )}
           <span>{probePlatform === "windows" ? "Windows" : "Linux"}</span>
         </span>
@@ -272,7 +272,7 @@ export default function Senti9DetailDrawer({
               <span>v{probe.version}</span>
               {outdated && (
                 <span
-                  className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px]"
+                  className="px-1.5 py-0.2 rounded bg-warn/15 border border-warn/30 text-warn text-[10px]"
                   title={
                     probe.latest_version
                       ? `Última versión: v${probe.latest_version}`
@@ -297,7 +297,7 @@ export default function Senti9DetailDrawer({
                 onClose();
                 onCreateMonitor(probeId);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green hover:bg-accent-green/90 text-black transition-colors cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green hover:bg-accent-green/90 text-accent-fg transition-colors cursor-pointer !min-h-0"
             >
               <Plus size={14} />
               <span>Monitor</span>
@@ -397,15 +397,15 @@ export default function Senti9DetailDrawer({
               <div
                 className={`rounded-xl border p-3.5 space-y-1 ${
                   isDisconnected
-                    ? "bg-rose-500/10 border-rose-500/35 text-rose-200"
-                    : "bg-amber-500/10 border-amber-500/35 text-amber-200"
+                    ? "bg-down/10 border-down/35 text-down"
+                    : "bg-warn/10 border-warn/35 text-warn"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold text-xs">
                   <AlertTriangle
                     size={14}
                     className={
-                      isDisconnected ? "text-rose-400" : "text-amber-400"
+                      isDisconnected ? "text-down" : "text-warn"
                     }
                   />
                   <span>
@@ -424,15 +424,15 @@ export default function Senti9DetailDrawer({
             )}
 
             {isPending && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2.5">
+              <div className="rounded-xl border border-warn/30 bg-warn/10 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-amber-200">
+                  <span className="font-semibold text-warn">
                     Esperando primera señal del host
                   </span>
                   <RelativeTime
                     value={probe.created_at}
                     prefix="esperando"
-                    className="text-[11px] text-amber-300"
+                    className="text-[11px] text-warn"
                   />
                 </div>
                 {installQuery.data?.command ? (
@@ -459,7 +459,7 @@ export default function Senti9DetailDrawer({
                         )}
                       </button>
                     </div>
-                    <pre className="p-2.5 rounded-lg bg-bg-dark border border-border-base font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap break-all">
+                    <pre className="p-2.5 rounded-lg bg-bg-dark border border-border-base font-mono text-[11px] text-ok overflow-x-auto whitespace-pre-wrap break-all">
                       {installQuery.data.command}
                     </pre>
                   </div>
@@ -474,12 +474,12 @@ export default function Senti9DetailDrawer({
             )}
 
             {isPaused && (
-              <div className="rounded-xl border border-slate-700 bg-bg-dark/60 p-3.5 flex items-center justify-between gap-3 text-slate-300">
+              <div className="rounded-xl border border-border bg-bg-dark/60 p-3.5 flex items-center justify-between gap-3 text-muted">
                 <div className="space-y-0.5 min-w-0">
-                  <p className="font-semibold text-xs text-slate-200">
+                  <p className="font-semibold text-xs text-fg">
                     Guardián pausado
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-muted">
                     No despacha nuevos chequeos LAN mientras esté desactivado.
                     Su token sigue activo.
                   </p>
@@ -488,7 +488,7 @@ export default function Senti9DetailDrawer({
                   <button
                     type="button"
                     onClick={() => onToggleProbe(probe)}
-                    className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-black border border-accent-green/35 transition-colors cursor-pointer !min-h-0"
+                    className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-accent-fg border border-accent-green/35 transition-colors cursor-pointer !min-h-0"
                   >
                     Reactivar
                   </button>
@@ -497,8 +497,8 @@ export default function Senti9DetailDrawer({
             )}
 
             {isRevoked && (
-              <div className="rounded-xl border border-slate-700 bg-bg-dark/60 p-3.5 space-y-1 text-slate-400">
-                <p className="font-semibold text-slate-300">
+              <div className="rounded-xl border border-border bg-bg-dark/60 p-3.5 space-y-1 text-muted">
+                <p className="font-semibold text-muted">
                   Guardián revocado el {formatExactDate(probe.revoked_at)}
                 </p>
                 {probe.revocation_reason && (
@@ -506,7 +506,7 @@ export default function Senti9DetailDrawer({
                     Motivo: {probe.revocation_reason}
                   </p>
                 )}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted">
                   El token fue invalidado permanentemente y los monitores
                   asociados quedaron pausados.
                 </p>
@@ -522,15 +522,15 @@ export default function Senti9DetailDrawer({
                 }}
                 className={`rounded-xl border p-4 space-y-3 ${
                   action === "revoke"
-                    ? "border-rose-500/40 bg-rose-500/10"
-                    : "border-amber-500/40 bg-amber-500/10"
+                    ? "border-down/40 bg-down/10"
+                    : "border-warn/40 bg-warn/10"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold text-text-main">
                   <AlertTriangle
                     size={15}
                     className={
-                      action === "revoke" ? "text-rose-400" : "text-amber-400"
+                      action === "revoke" ? "text-down" : "text-warn"
                     }
                   />
                   <span>
@@ -566,8 +566,8 @@ export default function Senti9DetailDrawer({
                     disabled={busy}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50 !min-h-0 ${
                       action === "revoke"
-                        ? "bg-rose-500 text-white hover:bg-rose-600"
-                        : "bg-accent-green text-black hover:bg-accent-green/90"
+                        ? "bg-down text-accent-fg hover:bg-down"
+                        : "bg-accent-green text-accent-fg hover:bg-accent-green/90"
                     }`}
                   >
                     {busy
@@ -589,8 +589,8 @@ export default function Senti9DetailDrawer({
             )}
 
             {token && (
-              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 space-y-2">
-                <p className="font-semibold text-emerald-400">
+              <div className="rounded-xl border border-ok/35 bg-ok/10 p-3.5 space-y-2">
+                <p className="font-semibold text-ok">
                   Nuevo token emitido. Solo se mostrará esta vez.
                 </p>
                 <button
@@ -605,7 +605,7 @@ export default function Senti9DetailDrawer({
                     a.click();
                     URL.revokeObjectURL(url);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs cursor-pointer !min-h-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs cursor-pointer !min-h-0"
                 >
                   <Download size={13} />
                   <span>Descargar archivo de token</span>
@@ -622,9 +622,9 @@ export default function Senti9DetailDrawer({
                 <div
                   className={`mt-1 text-sm font-bold truncate ${
                     isDisconnected
-                      ? "text-rose-400"
+                      ? "text-down"
                       : isStale
-                        ? "text-amber-400"
+                        ? "text-warn"
                         : "text-text-main"
                   }`}
                 >
@@ -640,7 +640,7 @@ export default function Senti9DetailDrawer({
                 </div>
                 <div
                   className={`mt-1 text-sm font-bold ${
-                    queueWarn ? "text-amber-400" : "text-text-main"
+                    queueWarn ? "text-warn" : "text-text-main"
                   }`}
                   title="Mediciones locales en cola reportadas por telemetría del guardián"
                 >
@@ -654,9 +654,9 @@ export default function Senti9DetailDrawer({
                 <div
                   className={`mt-1 text-sm font-bold truncate ${
                     overdueDeliveries > 0
-                      ? "text-rose-400"
+                      ? "text-down"
                       : pendingDeliveries > 0
-                        ? "text-amber-300"
+                        ? "text-warn"
                         : "text-text-main"
                   }`}
                   title={`${pendingDeliveries} pendientes · ${overdueDeliveries} vencidas (registro del servidor)`}
@@ -729,12 +729,12 @@ export default function Senti9DetailDrawer({
                               }
                               className={
                                 mPaused
-                                  ? "text-slate-400"
+                                  ? "text-muted"
                                   : mGuardianDown
-                                    ? "text-amber-400"
+                                    ? "text-warn"
                                     : mDown
-                                      ? "text-rose-400"
-                                      : "text-emerald-400"
+                                      ? "text-down"
+                                      : "text-ok"
                               }
                             />
                             <span className="truncate font-medium text-text-main">
@@ -802,7 +802,7 @@ export default function Senti9DetailDrawer({
                       <div
                         className={`text-sm font-bold mt-0.5 ${
                           overdueDeliveries > 0
-                            ? "text-amber-400"
+                            ? "text-warn"
                             : "text-text-main"
                         }`}
                       >
@@ -873,7 +873,7 @@ export default function Senti9DetailDrawer({
                         size={14}
                         className="text-text-dim group-open:rotate-90 transition-transform"
                       />
-                      <ShieldAlert size={13} className="text-amber-400" />
+                      <ShieldAlert size={13} className="text-warn" />
                       <span>Configuración y seguridad</span>
                     </span>
                   </summary>
@@ -903,7 +903,7 @@ export default function Senti9DetailDrawer({
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-card border border-border-base text-text-main hover:bg-bg-card-hover transition-colors cursor-pointer !min-h-0"
                         >
-                          <RotateCw size={13} className="text-amber-400" />
+                          <RotateCw size={13} className="text-warn" />
                           <span>Rotar token</span>
                         </button>
                         <button
@@ -912,7 +912,7 @@ export default function Senti9DetailDrawer({
                             setToken("");
                             setAction("revoke");
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer !min-h-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-down/10 border border-down/30 text-down hover:bg-down/20 transition-colors cursor-pointer !min-h-0"
                         >
                           <ShieldAlert size={13} />
                           <span>Revocar guardián</span>

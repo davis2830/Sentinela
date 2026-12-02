@@ -38,7 +38,7 @@ export default function AlertRuleCardsView({
                 <div className="flex items-center gap-1.5 shrink-0">
                   {ruleSnoozed && (
                     <span
-                      className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-medium"
+                      className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-warn/15 border border-warn/40 text-warn text-xs font-medium"
                       title={`Silenciada hasta ${new Date(rule.snoozed_until!).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
                     >
                       <Moon size={10} />
@@ -98,8 +98,8 @@ export default function AlertRuleCardsView({
                   onClick={() => onSnooze(rule)}
                   className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                     ruleSnoozed
-                      ? 'text-amber-400 bg-amber-500/15 hover:bg-amber-500/25'
-                      : 'text-text-dim hover:text-amber-400 hover:bg-amber-500/10'
+                      ? 'text-warn bg-warn/15 hover:bg-warn/25'
+                      : 'text-text-dim hover:text-warn hover:bg-warn/10'
                   }`}
                   title={ruleSnoozed ? 'Desactivar silencio' : 'Silenciar regla (Mute)'}
                 >

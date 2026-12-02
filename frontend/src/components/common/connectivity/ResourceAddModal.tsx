@@ -177,7 +177,7 @@ export default function ResourceAddModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <ModalSurface
@@ -198,7 +198,7 @@ export default function ResourceAddModal({
               type="button"
               onClick={onClose}
               aria-label={`Cerrar ${title}`}
-              className="h-7 w-7 grid place-items-center rounded-lg text-text-muted hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+              className="h-7 w-7 grid place-items-center rounded-lg text-text-muted hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
             >
               <X size={17} />
             </button>
@@ -240,11 +240,11 @@ export default function ResourceAddModal({
             {destinations !== undefined && !isLoadingDestinations && (
               <div className="space-y-2">
                 {destinations.length === 0 ? (
-                  <div className="rounded-xl border border-amber-500/35 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-                    <span className="inline-flex items-center gap-1.5 text-amber-300/90 font-medium">
+                  <div className="rounded-xl border border-warn/35 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-warn/90 font-medium">
                       <AlertTriangle
                         size={13}
-                        className="text-amber-400 shrink-0"
+                        className="text-warn shrink-0"
                       />
                       <span>Nadie será notificado</span>
                     </span>
@@ -364,7 +364,7 @@ export default function ResourceAddModal({
                         </div>
 
                         {quickError && (
-                          <p className="text-[11px] text-rose-400">
+                          <p className="text-[11px] text-down">
                             {quickError}
                           </p>
                         )}
@@ -383,7 +383,7 @@ export default function ResourceAddModal({
                             type="button"
                             disabled={isCreatingDestination || !quickTarget.trim()}
                             onClick={() => void handleSaveQuickDestination()}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-green text-black font-semibold text-[11px] hover:bg-accent-green/90 disabled:opacity-40 cursor-pointer !min-h-0"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-green text-accent-fg font-semibold text-[11px] hover:bg-accent-green/90 disabled:opacity-40 cursor-pointer !min-h-0"
                           >
                             {isCreatingDestination ? (
                               <Loader2 size={11} className="animate-spin" />
@@ -454,7 +454,7 @@ export default function ResourceAddModal({
                     </>
                   ) : (
                     <>
-                      <Zap size={13} className="text-amber-400 shrink-0" />
+                      <Zap size={13} className="text-warn shrink-0" />
                       <span>{testLabel}</span>
                     </>
                   )}
@@ -466,7 +466,7 @@ export default function ResourceAddModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-3 rounded-full text-xs font-medium text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer !min-h-0"
+                className="h-9 px-3 rounded-full text-xs font-medium text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer !min-h-0"
               >
                 Cancelar
               </button>
@@ -478,7 +478,7 @@ export default function ResourceAddModal({
                     type="submit"
                     disabled={!canSubmit || isSubmitting}
                     title={!canSubmit ? disabledReason : submitLabel}
-                    className="h-9 pl-5 pr-3.5 rounded-l-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center gap-1.5 shadow-sm shadow-accent-green/15 cursor-pointer !min-h-0"
+                    className="h-9 pl-5 pr-3.5 rounded-l-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center gap-1.5 shadow-sm shadow-accent-green/15 cursor-pointer !min-h-0"
                   >
                     {isSubmitting ? (
                       <>
@@ -497,7 +497,7 @@ export default function ResourceAddModal({
                     aria-label="Más opciones al guardar"
                     title={!canSubmit ? disabledReason : "Agregar y crear otro"}
                     onClick={() => setSplitMenuOpen((prev) => !prev)}
-                    className="h-9 px-2.5 rounded-r-full bg-accent-green border-l border-black/20 text-black hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center cursor-pointer !min-h-0 !min-w-0"
+                    className="h-9 px-2.5 rounded-r-full bg-accent-green border-l border-accent-fg/20 text-accent-fg hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center cursor-pointer !min-h-0 !min-w-0"
                   >
                     <ChevronDown size={14} />
                   </button>
@@ -528,7 +528,7 @@ export default function ResourceAddModal({
                   type="submit"
                   disabled={!canSubmit || isSubmitting}
                   title={!canSubmit ? disabledReason : submitLabel}
-                  className="h-9 px-5 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center gap-1.5 shadow-sm shadow-accent-green/15 cursor-pointer !min-h-0"
+                  className="h-9 px-5 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-40 transition-all inline-flex items-center justify-center gap-1.5 shadow-sm shadow-accent-green/15 cursor-pointer !min-h-0"
                 >
                   {isSubmitting ? (
                     <>

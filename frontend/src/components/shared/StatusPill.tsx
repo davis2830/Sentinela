@@ -28,42 +28,42 @@ const STATE_META: Record<
 > = {
   healthy: {
     label: "Saludable",
-    cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    cls: "border-ok/30 bg-ok/15 text-ok",
     Icon: CheckCircle2,
   },
   degraded: {
     label: "Degradado",
-    cls: "border-amber-500/35 bg-amber-500/10 text-amber-300",
+    cls: "border-warn/30 bg-warn/15 text-warn",
     Icon: AlertTriangle,
   },
   down: {
     label: "Caído",
-    cls: "border-rose-500/35 bg-rose-500/10 text-rose-300",
+    cls: "border-down/30 bg-down/15 text-down",
     Icon: XCircle,
   },
   no_data: {
     label: "Sin datos",
-    cls: "border-border-base bg-bg-dark/60 text-text-muted",
+    cls: "border-nodata/30 bg-nodata/15 text-nodata",
     Icon: MinusCircle,
   },
   paused: {
     label: "Pausado",
-    cls: "border-border-base bg-bg-dark/60 text-text-dim",
+    cls: "border-nodata/30 bg-nodata/15 text-nodata",
     Icon: PauseCircle,
   },
   maintenance: {
     label: "Mantenimiento",
-    cls: "border-slate-500/35 bg-slate-500/10 text-slate-300",
+    cls: "border-nodata/30 bg-nodata/15 text-nodata",
     Icon: Wrench,
   },
   unlinked: {
     label: "Sin cubrir",
-    cls: "border-border-base bg-bg-dark/40 text-text-dim",
+    cls: "border-border bg-surface-2 text-muted",
     Icon: MinusCircle,
   },
   not_applicable: {
     label: "No aplica",
-    cls: "border-border-base/60 bg-bg-dark/30 text-text-dim",
+    cls: "border-border/70 bg-surface-2/60 text-muted",
     Icon: MinusCircle,
   },
 };

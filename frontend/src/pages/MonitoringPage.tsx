@@ -473,7 +473,7 @@ export default function MonitoringPage() {
             <AdminButton
               capability="monitoring.create"
               onClick={handleNewTarget}
-              className="flex items-center gap-2 bg-accent-green text-black font-semibold px-5 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-5 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
             >
               <Plus size={16} />
               Nuevo Target
@@ -518,7 +518,7 @@ export default function MonitoringPage() {
           <button
             type="button"
             onClick={clearAgentFilter}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-white/10 transition-colors cursor-pointer shrink-0 !min-h-0"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer shrink-0 !min-h-0"
             title="Quitar filtro de guardián y ver todos los monitores"
           >
             <X size={12} />
@@ -548,7 +548,7 @@ export default function MonitoringPage() {
                 })
               }
               disabled={bulkMutation.isPending}
-              className="px-3.5 py-1.5 bg-amber-500/10 border border-amber-500/40 text-amber-400 font-medium rounded-full text-xs hover:bg-amber-500/20 transition-all"
+              className="px-3.5 py-1.5 bg-warn/10 border border-warn/40 text-warn font-medium rounded-full text-xs hover:bg-warn/20 transition-all"
             >
               Pausar
             </AdminButton>
@@ -561,7 +561,7 @@ export default function MonitoringPage() {
                 })
               }
               disabled={bulkMutation.isPending}
-              className="px-3.5 py-1.5 bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 font-medium rounded-full text-xs hover:bg-emerald-500/20 transition-all"
+              className="px-3.5 py-1.5 bg-ok/10 border border-ok/40 text-ok font-medium rounded-full text-xs hover:bg-ok/20 transition-all"
             >
               Reanudar
             </AdminButton>
@@ -574,7 +574,7 @@ export default function MonitoringPage() {
                 })
               }
               disabled={bulkMutation.isPending}
-              className="px-3.5 py-1.5 bg-rose-500/10 border border-rose-500/40 text-rose-400 font-medium rounded-full text-xs hover:bg-rose-500/20 transition-all"
+              className="px-3.5 py-1.5 bg-down/10 border border-down/40 text-down font-medium rounded-full text-xs hover:bg-down/20 transition-all"
             >
               Eliminar
             </AdminButton>
@@ -709,7 +709,7 @@ export default function MonitoringPage() {
       {deleteConfirm &&
         createPortal(
           <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
             onClick={() => setDeleteConfirm(null)}
           >
             <ModalSurface
@@ -731,7 +731,7 @@ export default function MonitoringPage() {
               </p>
               {((deleteConfirm.linked_ssl_count ?? 0) > 0 ||
                 (deleteConfirm.linked_dns_count ?? 0) > 0) && (
-                <div className="mb-5 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed space-y-1.5">
+                <div className="mb-5 rounded-lg border border-warn/35 bg-warn/10 p-3 text-xs text-warn leading-relaxed space-y-1.5">
                   {(deleteConfirm.linked_ssl_count ?? 0) > 0 && (
                     <p>
                       Se desvinculará {deleteConfirm.linked_ssl_count}{" "}
@@ -767,7 +767,7 @@ export default function MonitoringPage() {
                 </AdminButton>
                 <button
                   onClick={confirmDelete}
-                  className="flex-1 py-2.5 bg-accent-red text-white font-semibold rounded-lg text-sm hover:opacity-90 transition-opacity"
+                  className="flex-1 py-2.5 bg-accent-red text-accent-fg font-semibold rounded-lg text-sm hover:opacity-90 transition-opacity"
                 >
                   Eliminar
                 </button>

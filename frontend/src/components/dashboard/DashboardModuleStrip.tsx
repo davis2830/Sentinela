@@ -12,8 +12,8 @@ interface DashboardModuleStripProps {
 }
 
 const SUBTITLE_TONE: Record<DashboardModuleSummary["tone"], string> = {
-  down: "text-rose-400 font-medium",
-  degraded: "text-amber-400 font-medium",
+  down: "text-down font-medium",
+  degraded: "text-warn font-medium",
   no_data: "text-text-dim",
   healthy: "text-text-muted",
   empty: "text-text-dim",
@@ -46,19 +46,19 @@ export default function DashboardModuleStrip({
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500/80" />
+            <span className="h-2 w-2 rounded-full bg-ok/80" />
             <span>Saludable</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-400" />
+            <span className="h-2 w-2 rounded-full bg-warn" />
             <span>Degradado</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-rose-500" />
+            <span className="h-2 w-2 rounded-full bg-down" />
             <span>Caído</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-slate-500/80" />
+            <span className="h-2 w-2 rounded-full bg-nodata/80" />
             <span>Sin datos</span>
           </span>
         </div>
@@ -121,25 +121,25 @@ export default function DashboardModuleStrip({
               <div className="h-1.5 w-full rounded-full bg-bg-dark overflow-hidden flex">
                 {hPct > 0 && (
                   <div
-                    className="h-full bg-emerald-500/80"
+                    className="h-full bg-ok/80"
                     style={{ width: `${hPct}%` }}
                   />
                 )}
                 {dPct > 0 && (
                   <div
-                    className="h-full bg-amber-400"
+                    className="h-full bg-warn"
                     style={{ width: `${dPct}%` }}
                   />
                 )}
                 {fPct > 0 && (
                   <div
-                    className="h-full bg-rose-500"
+                    className="h-full bg-down"
                     style={{ width: `${fPct}%` }}
                   />
                 )}
                 {nPct > 0 && (
                   <div
-                    className="h-full bg-slate-500/80"
+                    className="h-full bg-nodata/80"
                     style={{ width: `${nPct}%` }}
                   />
                 )}

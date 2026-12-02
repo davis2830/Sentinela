@@ -43,7 +43,7 @@ export default function EmptyState({
           : !requiresAdmin || user?.is_staff || user?.is_superuser) && (
           <button
             onClick={onAction}
-            className="inline-flex min-h-11 items-center gap-2 bg-accent-green text-black font-semibold px-4 py-2 rounded-md text-sm hover:opacity-90 transition-opacity"
+            className="inline-flex min-h-11 items-center gap-2 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-md text-sm hover:opacity-90 transition-opacity"
           >
             {showAddIcon && <Plus size={18} />}
             {actionLabel}

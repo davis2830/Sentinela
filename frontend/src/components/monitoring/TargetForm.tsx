@@ -328,7 +328,7 @@ export default function TargetForm({
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
       onClick={onClose}
     >
       <ModalSurface
@@ -394,7 +394,7 @@ export default function TargetForm({
                       }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-text-muted hover:text-text-main hover:bg-bg-card-hover transition-colors"
                     >
-                      <HeartPulse size={15} className="text-emerald-400 shrink-0" />
+                      <HeartPulse size={15} className="text-ok shrink-0" />
                       <div>
                         <div className="font-semibold text-text-main">
                           Cron / Backup (Heartbeat)
@@ -463,8 +463,8 @@ export default function TargetForm({
           className="p-5 space-y-4 overflow-y-auto flex-1 text-xs"
         >
           {error && (
-            <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2">
-              <AlertCircle size={15} className="shrink-0 text-rose-400" />
+            <div className="p-3 rounded-xl border border-down/30 bg-down/10 text-down text-xs flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0 text-down" />
               <span>{error}</span>
             </div>
           )}
@@ -500,7 +500,7 @@ export default function TargetForm({
 
               {/* Duplicates warning */}
               {duplicateTarget && (
-                <div className="flex items-center gap-1.5 text-amber-400 font-medium text-[11px] mt-1">
+                <div className="flex items-center gap-1.5 text-warn font-medium text-[11px] mt-1">
                   <AlertTriangle size={13} className="shrink-0" />
                   <span>
                     Ya existe un target registrado (
@@ -522,8 +522,8 @@ export default function TargetForm({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
-              <p className="text-xs font-semibold text-emerald-300">
+            <div className="rounded-xl border border-ok/25 bg-ok/5 p-3 space-y-1">
+              <p className="text-xs font-semibold text-ok">
                 Monitoreo pasivo para cronjobs, backups o workers
               </p>
               <p className="text-[11px] text-text-muted">
@@ -699,7 +699,7 @@ export default function TargetForm({
                 </div>
                 <div>
                   <div className="font-semibold text-xs text-text-main flex items-center gap-1.5">
-                    <Server size={14} className="text-emerald-400 shrink-0" />
+                    <Server size={14} className="text-ok shrink-0" />
                     <span>Guardián Senti9 (Privado)</span>
                   </div>
                   <div className="text-[11px] text-text-dim mt-0.5">
@@ -717,7 +717,7 @@ export default function TargetForm({
                     Selecciona el Guardián Senti9 asignado:
                   </span>
                   {probes.length === 0 && (
-                    <span className="text-[10px] text-amber-400">
+                    <span className="text-[10px] text-warn">
                       Sin agentes activos
                     </span>
                   )}
@@ -1010,7 +1010,7 @@ export default function TargetForm({
                       <button
                         type="button"
                         onClick={() => removeTag(t)}
-                        className="text-text-muted hover:text-rose-400 inline-flex items-center"
+                        className="text-text-muted hover:text-down inline-flex items-center"
                         title="Eliminar etiqueta"
                       >
                         <X size={10} />
@@ -1090,16 +1090,16 @@ export default function TargetForm({
             <div
               className={`p-3 rounded-xl border text-xs space-y-1 ${
                 testResult.status === "up"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  ? "bg-ok/10 border-ok/30 text-ok"
+                  : "bg-warn/10 border-warn/30 text-warn"
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold">
                   {testResult.status === "up" ? (
-                    <CheckCircle2 size={15} className="text-emerald-400" />
+                    <CheckCircle2 size={15} className="text-ok" />
                   ) : (
-                    <AlertTriangle size={15} className="text-amber-400" />
+                    <AlertTriangle size={15} className="text-warn" />
                   )}
                   <span>
                     {testResult.status === "up"
@@ -1156,7 +1156,7 @@ export default function TargetForm({
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 rounded-xl bg-accent-green hover:bg-accent-green-glow text-slate-950 text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-accent-green hover:bg-accent-green-glow text-accent-fg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
               >
                 {loading && <Loader2 size={13} className="animate-spin" />}
                 <span>

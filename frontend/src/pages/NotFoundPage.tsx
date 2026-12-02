@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <p className="text-accent-cyan">404</p>
       <h1 className="text-2xl font-semibold">Página no encontrada</h1>
       <p>Esta dirección no existe. Puedes volver al inicio y buscar el módulo que necesitas.</p>
-      <Link className="inline-block rounded-xl bg-accent-green px-4 py-2 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-cyan" to={authenticated ? '/dashboard' : '/login'}>Volver al inicio</Link>
+      <Link className="inline-block rounded-xl bg-accent-green px-4 py-2 text-accent-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-cyan" to={authenticated ? '/dashboard' : '/login'}>Volver al inicio</Link>
     </section>
   </main>;
 }

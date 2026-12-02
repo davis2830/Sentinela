@@ -60,18 +60,18 @@ export default function DashboardRecentChanges({
 }: DashboardRecentChangesProps) {
   const renderIcon = (toState: string) => {
     if (toState === "healthy") {
-      return <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />;
+      return <CheckCircle2 size={13} className="text-ok shrink-0" />;
     }
     if (toState === "degraded") {
-      return <AlertTriangle size={13} className="text-amber-400 shrink-0" />;
+      return <AlertTriangle size={13} className="text-warn shrink-0" />;
     }
     if (toState === "down") {
-      return <XCircle size={13} className="text-rose-400 shrink-0" />;
+      return <XCircle size={13} className="text-down shrink-0" />;
     }
     if (toState === "maintenance") {
-      return <Wrench size={13} className="text-slate-400 shrink-0" />;
+      return <Wrench size={13} className="text-muted shrink-0" />;
     }
-    return <HelpCircle size={13} className="text-slate-400 shrink-0" />;
+    return <HelpCircle size={13} className="text-muted shrink-0" />;
   };
 
   const visibleEvents = events.slice(0, 6);
@@ -131,7 +131,7 @@ export default function DashboardRecentChanges({
                     {modLabel}
                   </span>
                   {ev.badge && (
-                    <span className="text-[10px] px-1.5 py-px rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 shrink-0">
+                    <span className="text-[10px] px-1.5 py-px rounded border border-warn/35 bg-warn/10 text-warn shrink-0">
                       {ev.badge}
                     </span>
                   )}

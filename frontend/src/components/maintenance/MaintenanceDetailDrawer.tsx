@@ -186,7 +186,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 type="button"
                 disabled={isCompleting}
                 onClick={() => onComplete(item.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 hover:bg-emerald-500/25 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ok/15 border border-ok/35 text-ok hover:bg-ok/25 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 size={13} />
                 <span>Completar</span>
@@ -270,7 +270,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
             <div
               className={`p-3 rounded-xl border flex items-center gap-2.5 ${
                 item.suppress_notifications
-                  ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  ? "bg-warn/10 border-warn/30 text-warn"
                   : "bg-bg-dark border-border-base text-text-dim opacity-60"
               }`}
             >
@@ -285,7 +285,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
             <div
               className={`p-3 rounded-xl border flex items-center gap-2.5 ${
                 item.exclude_from_sla
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                  ? "bg-ok/10 border-ok/30 text-ok"
                   : "bg-bg-dark border-border-base text-text-dim opacity-60"
               }`}
             >
@@ -314,7 +314,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 href={`/status/${item.status_page_slug || "global"}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-bg-dark border border-border-base text-sky-400 hover:text-white text-xs font-medium inline-flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-bg-dark border border-border-base text-sky-400 hover:text-fg text-xs font-medium inline-flex items-center gap-1 shrink-0"
               >
                 <span>Ver</span>
                 <ExternalLink size={11} />
@@ -397,7 +397,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 capability="maintenance.update"
                 type="submit"
                 disabled={isPostingUpdate || !updateMsg.trim()}
-                className="px-3.5 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Send size={12} /> Publicar
               </AdminButton>
@@ -449,7 +449,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 type="button"
                 disabled={isCompleting || item.status === "completed"}
                 onClick={() => onComplete(item.id)}
-                className="py-2.5 px-4 rounded-xl font-semibold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                className="py-2.5 px-4 rounded-xl font-semibold bg-ok/15 text-ok hover:bg-ok/25 border border-ok/30 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
               >
                 <CheckCircle2 size={14} /> Marcar completado
               </AdminButton>
@@ -460,7 +460,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 type="button"
                 disabled={isCancelling}
                 onClick={() => onCancel(item.id)}
-                className="w-full py-2 px-4 rounded-xl font-medium bg-bg-card border border-border-base text-text-muted hover:text-rose-400 hover:border-rose-500/40 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                className="w-full py-2 px-4 rounded-xl font-medium bg-bg-card border border-border-base text-text-muted hover:text-down hover:border-down/40 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
                 <XCircle size={14} /> Cancelar ventana
               </AdminButton>
@@ -485,7 +485,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 capability="maintenance.delete"
                 type="button"
                 onClick={() => onRequestDelete(item)}
-                className="py-2 px-4 rounded-xl font-medium bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-4 rounded-xl font-medium bg-down/10 border border-down/30 text-down hover:bg-down/20 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 size={13} /> Eliminar
               </AdminButton>

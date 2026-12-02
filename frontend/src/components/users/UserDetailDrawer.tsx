@@ -381,7 +381,7 @@ export default function UserDetailDrawer({
                         <span className="text-xs font-bold text-text-main">{roleOption.name}</span>
                       </div>
                       {isSelected && (
-                        <span className="w-4 h-4 rounded-full bg-accent-purple text-white flex items-center justify-center">
+                        <span className="w-4 h-4 rounded-full bg-accent-purple text-accent-fg flex items-center justify-center">
                           <Check size={10} />
                         </span>
                       )}
@@ -445,7 +445,7 @@ export default function UserDetailDrawer({
                       <div
                         className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors ${
                           isChecked
-                            ? 'bg-accent-blue text-white'
+                            ? 'bg-accent-blue text-accent-fg'
                             : 'border border-border-base bg-bg-dark'
                         }`}
                       >
@@ -474,7 +474,7 @@ export default function UserDetailDrawer({
                 type="button"
                 onClick={handleSaveRoleTeams}
                 disabled={isSavingRoleTeams}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
               >
                 {isSavingRoleTeams ? (
                   <>
@@ -600,7 +600,7 @@ export default function UserDetailDrawer({
                 type="button"
                 onClick={() => onResendInvite(member)}
                 disabled={isResending}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-accent-blue text-white hover:bg-accent-blue/90 transition-all shadow-md shadow-accent-blue/20 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-accent-blue text-accent-fg hover:bg-accent-blue/90 transition-all shadow-md shadow-accent-blue/20 disabled:opacity-50"
               >
                 {isResending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                 Reenviar Magic Link Ahora
@@ -631,7 +631,7 @@ export default function UserDetailDrawer({
                   onDelete(member);
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-accent-red text-white hover:bg-accent-red/90 transition-all shadow-md shadow-accent-red/20"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-accent-red text-accent-fg hover:bg-accent-red/90 transition-all shadow-md shadow-accent-red/20"
               >
                 <Trash2 size={13} />
                 {member.is_invitation ? 'Revocar Invitación' : 'Eliminar Usuario'}

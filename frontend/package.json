@@ -12,6 +12,7 @@
     "format:check": "prettier --check src/pages/workspaces src/components/monitoring/workspaces src/services/api.ts src/services/errors.ts src/services/sessionScope.ts src/store/authStore.ts src/components/layout/PortalQueryBoundary.tsx src/components/layout/PortalAccess.tsx src/components/users/RolesPermissions.tsx src/components/users/MemberPicker.tsx src/components/users/DirectoryPagination.tsx src/hooks/useCapability.ts src/hooks/useMemberDirectory.ts",
     "build": "tsc && vite build",
     "test:network-endpoint": "node --test scripts/test-network-endpoint.mjs",
+    "test:theme-contrast": "node --test scripts/test-theme-contrast.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "check:secrets": "node scripts/check-secrets.mjs",

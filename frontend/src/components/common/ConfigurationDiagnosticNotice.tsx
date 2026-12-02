@@ -21,7 +21,7 @@ export default function ConfigurationDiagnosticNotice({
     >
       {hint && <p>{hint}</p>}
       {notice && (
-        <p role="status" className="text-amber-300">
+        <p role="status" className="text-warn">
           {notice}
           {remaining > 0 && (
             <span className="block text-text-muted">

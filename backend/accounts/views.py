@@ -226,6 +226,7 @@ class MeView(APIView):
                 "last_name": user.last_name,
                 "phone_number": user.phone_number or "",
                 "timezone": user.timezone or (user.organization.timezone if user.organization else "UTC"),
+                "theme_preference": user.theme_preference or User.ThemePreference.SYSTEM,
                 "notification_preferences": user.notification_preferences or {},
                 "role": "admin" if user.is_staff else "operator",
                 "is_staff": user.is_staff,
@@ -263,6 +264,8 @@ class MeView(APIView):
             user.phone_number = serializer.validated_data["phone_number"]
         if "timezone" in serializer.validated_data:
             user.timezone = serializer.validated_data["timezone"]
+        if "theme_preference" in serializer.validated_data:
+            user.theme_preference = serializer.validated_data["theme_preference"]
         if "notification_preferences" in serializer.validated_data:
             user.notification_preferences = serializer.validated_data["notification_preferences"]
         if "email" in serializer.validated_data:
@@ -313,6 +316,7 @@ class MeView(APIView):
                 "last_name": user.last_name,
                 "phone_number": user.phone_number or "",
                 "timezone": user.timezone or (user.organization.timezone if user.organization else "UTC"),
+                "theme_preference": user.theme_preference or User.ThemePreference.SYSTEM,
                 "notification_preferences": user.notification_preferences or {},
                 "role": "admin" if user.is_staff else "operator",
                 "is_staff": user.is_staff,

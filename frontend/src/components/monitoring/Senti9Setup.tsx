@@ -297,7 +297,7 @@ export default function Senti9Setup({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md grid place-items-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-md grid place-items-center p-3 sm:p-5"
       onClick={close}
     >
       <ModalSurface
@@ -326,7 +326,7 @@ export default function Senti9Setup({
           <button
             type="button"
             aria-label="Cerrar panel de registro"
-            className="w-8 h-8 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
             onClick={close}
           >
             <X size={16} />
@@ -338,7 +338,7 @@ export default function Senti9Setup({
           {error && (
             <p
               role="alert"
-              className="p-3 border border-rose-500/40 bg-rose-500/10 rounded-xl text-rose-300 text-xs leading-relaxed"
+              className="p-3 border border-down/40 bg-down/10 rounded-xl text-down text-xs leading-relaxed"
             >
               {error}
             </p>
@@ -407,7 +407,7 @@ export default function Senti9Setup({
                 <button
                   type="submit"
                   disabled={busy || !name.trim() || atQuotaLimit}
-                  className="px-5 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-black font-semibold text-xs inline-flex items-center gap-2 shadow-md shadow-accent-green/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed !min-h-0"
+                  className="px-5 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-accent-fg font-semibold text-xs inline-flex items-center gap-2 shadow-md shadow-accent-green/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed !min-h-0"
                 >
                   {busy ? (
                     <Loader2 className="animate-spin" size={14} />
@@ -423,14 +423,14 @@ export default function Senti9Setup({
             <div className="space-y-4">
               {/* Live Signal Status Banner */}
               {verified ? (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl border border-ok/40 bg-ok/10 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <CheckCircle2
                       size={18}
-                      className="text-emerald-400 shrink-0 mt-0.5"
+                      className="text-ok shrink-0 mt-0.5"
                     />
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-semibold text-emerald-200">
+                      <p className="text-sm font-semibold text-ok">
                         {probe.name} conectado
                       </p>
                       <p className="text-xs text-text-muted font-mono truncate">
@@ -454,7 +454,7 @@ export default function Senti9Setup({
                         close();
                         navigate(`/monitoring?create=1&agent=${id}`);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-black font-semibold text-xs transition-colors cursor-pointer !min-h-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-accent-fg font-semibold text-xs transition-colors cursor-pointer !min-h-0"
                     >
                       <Plus size={14} />
                       <span>Crear monitor interno</span>
@@ -462,15 +462,15 @@ export default function Senti9Setup({
                   </div>
                 </div>
               ) : timedOut ? (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+                <div className="rounded-xl border border-warn/40 bg-warn/10 p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
                       <AlertTriangle
                         size={17}
-                        className="text-amber-400 shrink-0 mt-0.5"
+                        className="text-warn shrink-0 mt-0.5"
                       />
                       <div className="space-y-1 text-xs">
-                        <p className="font-semibold text-amber-200">
+                        <p className="font-semibold text-warn">
                           Sin señal después de 2 minutos
                         </p>
                         <p className="text-text-muted">
@@ -512,7 +512,7 @@ export default function Senti9Setup({
                         setElapsedSeconds(0);
                         setAttempt((x) => x + 1);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark hover:bg-white/5 text-text-main text-xs font-medium cursor-pointer !min-h-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark hover:bg-surface-2 text-text-main text-xs font-medium cursor-pointer !min-h-0"
                     >
                       <RotateCw size={13} />
                       <span>Reintentar espera</span>
@@ -521,7 +521,7 @@ export default function Senti9Setup({
                       <button
                         type="button"
                         onClick={() => void copyPrimaryCommand()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-medium cursor-pointer !min-h-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-warn/40 bg-warn/15 hover:bg-warn/25 text-warn text-xs font-medium cursor-pointer !min-h-0"
                       >
                         {copiedPrimary ? <Check size={13} /> : <Copy size={13} />}
                         <span>
@@ -575,8 +575,8 @@ export default function Senti9Setup({
                     onClick={downloadToken}
                     className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer !min-h-0 ${
                       downloaded
-                        ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20"
-                        : "bg-accent-green hover:bg-accent-green/90 text-black shadow-sm"
+                        ? "border border-ok/40 bg-ok/15 text-ok hover:bg-ok/20"
+                        : "bg-accent-green hover:bg-accent-green/90 text-accent-fg shadow-sm"
                     }`}
                   >
                     {downloaded ? <Check size={14} /> : <Download size={14} />}
@@ -606,7 +606,7 @@ export default function Senti9Setup({
                 {profile && !profile.configured ? (
                   <div
                     role="alert"
-                    className="p-3.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 text-xs space-y-1"
+                    className="p-3.5 rounded-xl border border-warn/35 bg-warn/10 text-warn text-xs space-y-1"
                   >
                     <strong>Servidor de control pendiente de configurar.</strong>
                     <p className="text-text-muted">
@@ -617,7 +617,7 @@ export default function Senti9Setup({
                 ) : profile ? (
                   <>
                     {profile.server_url?.startsWith("http:") && (
-                      <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-[11px]">
+                      <div className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-warn text-[11px]">
                         Laboratorio local ({profile.server_url}). Para redes externas, configura{" "}
                         <code className="font-mono">SENTI9_CONTROL_URL</code> con HTTPS.
                       </div>
@@ -662,7 +662,7 @@ export default function Senti9Setup({
                       className="text-text-dim transition-transform duration-200 group-open:rotate-180"
                     />
                   </summary>
-                  <div className="p-3.5 pt-2 border-t border-white/5 space-y-3">
+                  <div className="p-3.5 pt-2 border-t border-border space-y-3">
                     <label className="block space-y-1">
                       <span className="text-[11px] text-text-muted">
                         Fuente de la imagen
@@ -709,7 +709,7 @@ export default function Senti9Setup({
                   <button
                     type="button"
                     onClick={close}
-                    className="px-3.5 py-1.5 rounded-lg border border-border-base hover:bg-white/5 text-text-main text-xs font-medium transition-colors cursor-pointer !min-h-0"
+                    className="px-3.5 py-1.5 rounded-lg border border-border-base hover:bg-surface-2 text-text-main text-xs font-medium transition-colors cursor-pointer !min-h-0"
                   >
                     {verified ? "Cerrar" : "Ver en lista"}
                   </button>

@@ -243,7 +243,7 @@ export default function ReportsPage() {
             capability="reports.create"
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo reporte</span>
@@ -307,7 +307,7 @@ export default function ReportsPage() {
             type="button"
             onClick={() => setConfirmBulkDelete(true)}
             disabled={bulkDeleting}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
           >
             <Trash2 size={13} />
             {bulkDeleting ? "Eliminando..." : "Eliminar seleccionados"}

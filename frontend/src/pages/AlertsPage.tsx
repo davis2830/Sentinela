@@ -201,7 +201,7 @@ export default function AlertsPage() {
               capability="alerts.create"
               type="button"
               onClick={handleOpenCreateRule}
-              className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
             >
               <Plus size={15} />
               <span>Nueva regla</span>
@@ -214,9 +214,9 @@ export default function AlertsPage() {
         <div
           className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs font-sans animate-in fade-in duration-200 ${
             actionNotification.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+              ? "bg-ok/10 border-ok/30 text-ok"
               : actionNotification.type === "error"
-              ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+              ? "bg-down/10 border-down/30 text-down"
               : "bg-sky-500/10 border-sky-500/30 text-sky-400"
           }`}
         >
@@ -229,7 +229,7 @@ export default function AlertsPage() {
           <button
             type="button"
             onClick={() => setActionNotification(null)}
-            className="p-1 hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+            className="p-1 hover:bg-fg/10 rounded-full transition-colors cursor-pointer"
           >
             <X size={14} />
           </button>
@@ -333,7 +333,7 @@ export default function AlertsPage() {
                   disabled={acknowledgeAllMutation.isPending || !stats?.total_active}
                   className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-text-muted hover:text-text-main text-xs font-medium disabled:opacity-40 cursor-pointer"
                 >
-                  <CheckCheck size={13} className="text-amber-400" />
+                  <CheckCheck size={13} className="text-warn" />
                   <span>Reconocer todas</span>
                 </AdminButton>
                 <AdminButton
@@ -391,7 +391,7 @@ export default function AlertsPage() {
                 })
               }
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-warn/15 border border-warn/40 text-warn hover:bg-warn/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <Eye size={13} />
               Reconocer
@@ -406,7 +406,7 @@ export default function AlertsPage() {
                 })
               }
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-ok/15 border border-ok/40 text-ok hover:bg-ok/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle size={13} />
               Resolver
@@ -421,7 +421,7 @@ export default function AlertsPage() {
                 })
               }
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-400 hover:bg-amber-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-warn/15 border border-warn/40 text-warn hover:bg-warn/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <Moon size={13} />
               Silenciar
@@ -431,7 +431,7 @@ export default function AlertsPage() {
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
               disabled={bulkActionMutation.isPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-500/15 border border-rose-500/40 text-rose-400 hover:bg-rose-500/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-down/15 border border-down/40 text-down hover:bg-down/25 rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               Eliminar

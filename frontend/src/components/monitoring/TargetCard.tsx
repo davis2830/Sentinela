@@ -134,11 +134,11 @@ export default function TargetCard({
       : "muted";
   const latencyColorClass =
     latTone === "success"
-      ? "text-emerald-400"
+      ? "text-ok"
       : latTone === "warning"
-        ? "text-amber-400"
+        ? "text-warn"
         : latTone === "danger"
-          ? "text-rose-400"
+          ? "text-down"
           : "text-text-dim";
   const latencyPct =
     lastLatencyNum !== null
@@ -161,10 +161,10 @@ export default function TargetCard({
     uptimePct == null
       ? "text-text-dim"
       : uptimePct >= 99
-        ? "text-emerald-400/90"
+        ? "text-ok/90"
         : uptimePct >= 95
-          ? "text-amber-400"
-          : "text-rose-400";
+          ? "text-warn"
+          : "text-down";
 
   // 16 slim bars in comfortable mode (14 in compact)
   const historySlots = getTargetHistorySlots(target, isCompact ? 14 : 16);
@@ -175,9 +175,9 @@ export default function TargetCard({
     : isPaused
       ? "bg-bg-card/60 border-border-base/60 hover:bg-bg-card/85 hover:border-border-base"
       : isDown
-        ? "bg-[#1c1217] border-rose-500/45 hover:bg-[#25161e] hover:border-rose-400/70"
+        ? "bg-down/10 border-down/45 hover:bg-down/15 hover:border-down/70"
         : isSlow || guardianOffline
-          ? "bg-bg-card border-amber-500/40 hover:border-amber-400/70"
+          ? "bg-bg-card border-warn/40 hover:border-warn/70"
           : "bg-bg-card border-border-base/80 hover:border-text-dim/60";
 
   const renderStatusIcon = (size: number) => {
@@ -185,7 +185,7 @@ export default function TargetCard({
       return (
         <PauseCircle
           size={size}
-          className="text-slate-400 shrink-0"
+          className="text-muted shrink-0"
           aria-label="Pausado"
         />
       );
@@ -194,7 +194,7 @@ export default function TargetCard({
       return (
         <XCircle
           size={size}
-          className="text-rose-400 shrink-0"
+          className="text-down shrink-0"
           aria-label="Caído"
         />
       );
@@ -203,7 +203,7 @@ export default function TargetCard({
       return (
         <AlertTriangle
           size={size}
-          className="text-amber-400 shrink-0"
+          className="text-warn shrink-0"
           aria-label={guardianOffline ? "Guardián desconectado" : "Lento"}
         />
       );
@@ -212,7 +212,7 @@ export default function TargetCard({
       return (
         <CheckCircle2
           size={size}
-          className="text-emerald-400 shrink-0"
+          className="text-ok shrink-0"
           aria-label="Online"
         />
       );
@@ -220,31 +220,31 @@ export default function TargetCard({
     return (
       <HelpCircle
         size={size}
-        className="text-slate-500 shrink-0"
+        className="text-muted shrink-0"
         aria-label="Desconocido"
       />
     );
   };
 
   // Visually distinct gray states:
-  // - no_data ("Sin medición aún"): hollow outlined slot (bg-slate-900/50 border border-slate-700/75)
-  // - paused ("Monitoreo pausado"): solid muted slate bar (bg-slate-600/75)
+  // - no_data ("Sin medición aún"): hollow outlined slot (bg-bg/50 border border-border/75)
+  // - paused ("Monitoreo pausado"): solid muted slate bar (bg-nodata/75)
   const renderHistoryBars = (heightClass: string) => (
     <div
       className={`flex items-center gap-[3px] w-full ${heightClass}`}
       aria-label={`Historial reciente de ${target.name}`}
     >
       {historySlots.map((slot, idx) => {
-        let bg = "bg-slate-900/50 border border-slate-700/75";
+        let bg = "bg-bg/50 border border-border/75";
         let tooltip = "Sin medición aún";
 
         if (slot.status === "paused") {
-          bg = "bg-slate-600/75";
+          bg = "bg-nodata/75";
           tooltip = pausedTooltip || "Monitoreo pausado";
         } else if (slot.status !== "no_data") {
-          if (slot.status === "up") bg = "bg-emerald-500 hover:bg-emerald-400";
-          else if (slot.status === "slow") bg = "bg-amber-400 hover:bg-amber-300";
-          else if (slot.status === "down") bg = "bg-rose-500 hover:bg-rose-400";
+          if (slot.status === "up") bg = "bg-ok hover:bg-ok";
+          else if (slot.status === "slow") bg = "bg-warn hover:bg-warn";
+          else if (slot.status === "down") bg = "bg-down hover:bg-down";
 
           const timeStr = slot.checked_at
             ? new Date(slot.checked_at).toLocaleTimeString("es-ES", {
@@ -346,10 +346,10 @@ export default function TargetCard({
                   }}
                   className={`sentinel-selection absolute inset-0 grid place-items-center rounded-[4px] border transition-all duration-150 cursor-pointer !min-h-0 !min-w-0 ${
                     isSelected
-                      ? "border-accent-green bg-accent-green text-black opacity-100"
+                      ? "border-accent-green bg-accent-green text-accent-fg opacity-100"
                       : forceCheckbox
-                        ? "border-slate-500 bg-bg-dark text-transparent hover:border-accent-green opacity-100"
-                        : "border-slate-500 bg-bg-dark text-transparent hover:border-accent-green opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto"
+                        ? "border-border-input bg-bg-dark text-transparent hover:border-accent-green opacity-100"
+                        : "border-border-input bg-bg-dark text-transparent hover:border-accent-green opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto"
                   }`}
                 >
                   <Check
@@ -366,9 +366,9 @@ export default function TargetCard({
                 isCompact ? "text-[13px]" : "text-sm"
               } ${
                 isDown
-                  ? "text-rose-300 font-bold"
+                  ? "text-down font-bold"
                   : isPaused
-                    ? "text-slate-400"
+                    ? "text-muted"
                     : "text-text-main group-hover:text-accent-green transition-colors"
               }`}
               title={`${target.name} · ${target.endpoint}`}
@@ -381,9 +381,9 @@ export default function TargetCard({
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0 max-w-[82px] ${
                   target.agent_probe_online === false ||
                   target.agent_probe_status === "offline"
-                    ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                    ? "bg-down/10 border-down/30 text-down"
                     : isPaused
-                      ? "bg-bg-dark/60 border-border-base/60 text-slate-500"
+                      ? "bg-bg-dark/60 border-border-base/60 text-muted"
                       : "bg-bg-dark/80 border-border-base/80 text-text-muted"
                 }`}
                 title={
@@ -417,7 +417,7 @@ export default function TargetCard({
                   onClick={() => onAlert(target)}
                   title="Vincular regla de alerta"
                   aria-label={`Vincular alerta para ${target.name}`}
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-amber-400 hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-warn hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
                 >
                   <Bell size={13} />
                 </button>
@@ -427,7 +427,7 @@ export default function TargetCard({
                 onClick={() => onEdit(target)}
                 title="Editar target"
                 aria-label={`Editar ${target.name}`}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-accent-green hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-accent-green hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
               >
                 <Pencil size={13} />
               </button>
@@ -436,7 +436,7 @@ export default function TargetCard({
                 onClick={() => onDelete(target)}
                 title="Eliminar target"
                 aria-label={`Eliminar ${target.name}`}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-rose-400 hover:bg-white/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-text-dim hover:text-down hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
               >
                 <Trash2 size={13} />
               </button>
@@ -453,7 +453,7 @@ export default function TargetCard({
         {/* Line 2: Truncated Endpoint URL aligned directly under Name */}
         <p
           className={`${isCompact ? "pl-[24px] text-[11px]" : "pl-[26px] text-xs"} font-mono truncate ${
-            isPaused ? "text-slate-500" : "text-text-dim"
+            isPaused ? "text-muted" : "text-text-dim"
           }`}
           title={target.endpoint}
         >
@@ -466,30 +466,30 @@ export default function TargetCard({
         >
           {guardianOffline ? (
             <span
-              className="inline-flex items-center gap-1.5 text-amber-300 truncate"
+              className="inline-flex items-center gap-1.5 text-warn truncate"
               title={`Sin datos: el guardián Senti9 (${target.agent_probe_name || "LAN"}) está desconectado. El servicio no se marca como caído hasta recuperar señal.`}
             >
-              <Server size={11} className="text-amber-400 shrink-0" />
+              <Server size={11} className="text-warn shrink-0" />
               <span className="truncate">
                 Sin datos · guardián desconectado
               </span>
             </span>
           ) : isDown ? (
             <span
-              className="inline-flex items-center gap-1.5 text-rose-300 truncate"
+              className="inline-flex items-center gap-1.5 text-down truncate"
               title={`${fullDiagnostic} · ${downSinceText}`}
             >
-              <AlertTriangle size={11} className="text-rose-400 shrink-0" />
+              <AlertTriangle size={11} className="text-down shrink-0" />
               <span className="truncate">
                 {shortDiagnostic} · {downSinceText}
               </span>
             </span>
           ) : isSlow ? (
             <span
-              className="inline-flex items-center gap-1.5 text-amber-300 truncate"
+              className="inline-flex items-center gap-1.5 text-warn truncate"
               title={fullDiagnostic}
             >
-              <AlertTriangle size={11} className="text-amber-400 shrink-0" />
+              <AlertTriangle size={11} className="text-warn shrink-0" />
               <span className="truncate">{fullDiagnostic}</span>
             </span>
           ) : isUp && uptimeDisplay ? (
@@ -513,14 +513,14 @@ export default function TargetCard({
             </span>
           ) : guardianPaused ? (
             <span
-              className="inline-flex items-center gap-1.5 text-slate-400 truncate"
+              className="inline-flex items-center gap-1.5 text-muted truncate"
               title={`Pausado: el guardián Senti9 (${target.agent_probe_name || "LAN"}) está detenido`}
             >
-              <Server size={11} className="text-slate-400 shrink-0" />
+              <Server size={11} className="text-muted shrink-0" />
               <span className="truncate">Pausado: guardián detenido</span>
             </span>
           ) : isPaused ? (
-            <span className="text-slate-500 truncate">
+            <span className="text-muted truncate">
               cada {target.interval} s · en pausa
             </span>
           ) : (
@@ -542,7 +542,7 @@ export default function TargetCard({
           <div className="min-w-0 truncate flex items-center">
             {isPaused ? (
               <span
-                className={`font-mono font-medium leading-none text-slate-400 ${
+                className={`font-mono font-medium leading-none text-muted ${
                   isCompact ? "text-xs" : "text-sm"
                 }`}
                 title={pausedTooltip}
@@ -551,7 +551,7 @@ export default function TargetCard({
               </span>
             ) : guardianOffline ? (
               <span
-                className={`font-mono font-semibold leading-none text-amber-400 ${
+                className={`font-mono font-semibold leading-none text-warn ${
                   isCompact ? "text-xs" : "text-sm"
                 }`}
                 title={`Sin mediciones recientes: guardián Senti9 (${target.agent_probe_name || "LAN"}) desconectado`}
@@ -564,7 +564,7 @@ export default function TargetCard({
                 title={`Servicio caído (${downSinceText}) · Última latencia conocida: ${lastKnownLat || "N/A"}`}
               >
                 <span
-                  className={`font-mono font-bold text-rose-400 ${
+                  className={`font-mono font-bold text-down ${
                     isCompact ? "text-base" : "text-xl"
                   }`}
                 >
@@ -593,7 +593,7 @@ export default function TargetCard({
           <span
             className={`inline-flex items-center gap-1 font-mono font-semibold leading-none uppercase shrink-0 ${
               isCompact ? "text-[11px]" : "text-xs"
-            } ${isPaused ? "text-slate-400" : typeStyle.text}`}
+            } ${isPaused ? "text-muted" : typeStyle.text}`}
             title={`Protocolo ${target.target_type.toUpperCase()} · cada ${target.interval} s`}
           >
             <ProtocolIcon size={isCompact ? 12 : 13} className="shrink-0" />

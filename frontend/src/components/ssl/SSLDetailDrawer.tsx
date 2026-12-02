@@ -170,16 +170,16 @@ export default function SSLDetailDrawer({
 
   const barFillClass =
     state === "expired" || state === "problem" || state === "critical"
-      ? "bg-rose-500"
+      ? "bg-down"
       : state === "expiring"
-        ? "bg-amber-400"
-        : "bg-emerald-500";
+        ? "bg-warn"
+        : "bg-ok";
 
   const expiryTextClass =
     state === "expired" || state === "problem" || state === "critical"
-      ? "text-rose-400"
+      ? "text-down"
       : state === "expiring"
-        ? "text-amber-400"
+        ? "text-warn"
         : state === "valid"
           ? "text-text-main"
           : "text-text-dim";
@@ -222,7 +222,7 @@ export default function SSLDetailDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex justify-end bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
@@ -243,12 +243,12 @@ export default function SSLDetailDrawer({
                 size={18}
                 className={
                   meta.tone === "success"
-                    ? "text-emerald-400"
+                    ? "text-ok"
                     : meta.tone === "danger"
-                      ? "text-rose-400"
+                      ? "text-down"
                       : meta.tone === "warning"
-                        ? "text-amber-400"
-                        : "text-slate-400"
+                        ? "text-warn"
+                        : "text-muted"
                 }
               />
               <h2
@@ -348,7 +348,7 @@ export default function SSLDetailDrawer({
                   type="button"
                   disabled={isScanning}
                   onClick={() => onScan(cert)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green hover:bg-accent-green/90 text-black transition-colors disabled:opacity-60 cursor-pointer !min-h-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-green hover:bg-accent-green/90 text-accent-fg transition-colors disabled:opacity-60 cursor-pointer !min-h-0"
                 >
                   <RefreshCw
                     size={13}
@@ -373,7 +373,7 @@ export default function SSLDetailDrawer({
                       }
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                         isPausedTarget
-                          ? "bg-amber-500/10 border-amber-500/35 text-amber-300 hover:border-amber-400/60"
+                          ? "bg-warn/10 border-warn/35 text-warn hover:border-warn/60"
                           : "bg-bg-card border-border-base text-text-muted hover:text-accent-green hover:border-accent-green/40"
                       }`}
                     >
@@ -449,7 +449,7 @@ export default function SSLDetailDrawer({
                             setMenuOpen(false);
                             onDelete(cert);
                           }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer !min-h-0"
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-down hover:bg-down/15 cursor-pointer !min-h-0"
                         >
                           <Trash2 size={13} className="shrink-0" />
                           <span>Eliminar certificado</span>
@@ -467,9 +467,9 @@ export default function SSLDetailDrawer({
         <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
           {/* Problem / Expired Banner */}
           {(state === "problem" || state === "expired") && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 space-y-1 text-rose-200">
+            <div className="rounded-xl border border-down/35 bg-down/10 p-3 space-y-1 text-down">
               <div className="flex items-center gap-2 font-semibold">
-                <AlertTriangle size={14} className="text-rose-400 shrink-0" />
+                <AlertTriangle size={14} className="text-down shrink-0" />
                 <span>
                   {state === "expired"
                     ? "Certificado vencido"
@@ -530,7 +530,7 @@ export default function SSLDetailDrawer({
                     renewalInfo.tone === "info"
                       ? "text-sky-400"
                       : renewalInfo.tone === "warning"
-                        ? "text-amber-300"
+                        ? "text-warn"
                         : "text-text-muted"
                   }`}
                   title={renewalInfo.tooltip}
@@ -556,13 +556,13 @@ export default function SSLDetailDrawer({
                 {chain.complete ? (
                   <CheckCircle2
                     size={12}
-                    className="text-emerald-400 shrink-0"
+                    className="text-ok shrink-0"
                     aria-label="Cadena completa"
                   />
                 ) : (
                   <AlertTriangle
                     size={12}
-                    className="text-rose-400 shrink-0"
+                    className="text-down shrink-0"
                     aria-label="Cadena con fallo"
                   />
                 )}
@@ -681,7 +681,7 @@ export default function SSLDetailDrawer({
                           className={
                             isWildcard
                               ? "text-accent-purple"
-                              : "text-emerald-400"
+                              : "text-ok"
                           }
                         />
                         <span>{san}</span>
@@ -704,9 +704,9 @@ export default function SSLDetailDrawer({
 
           {/* 4. Actionable "No notification destination" callout OUTSIDE accordion when unconfigured */}
           {!hasRealNotifications && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 min-w-0 text-amber-200">
-                <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+            <div className="rounded-xl border border-warn/35 bg-warn/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0 text-warn">
+                <AlertTriangle size={14} className="text-warn shrink-0" />
                 <span className="truncate font-medium">
                   Nadie será notificado cuando venza
                 </span>
@@ -714,7 +714,7 @@ export default function SSLDetailDrawer({
               <Link
                 to={alertDestinations.length === 0 ? "/notifications" : "/alerts"}
                 onClick={onClose}
-                className="inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 hover:underline shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1 font-semibold text-warn hover:text-warn hover:underline shrink-0 whitespace-nowrap"
               >
                 <span>
                   {alertDestinations.length === 0
@@ -737,7 +737,7 @@ export default function SSLDetailDrawer({
                       size={14}
                       className="text-text-dim group-open:rotate-90 transition-transform shrink-0"
                     />
-                    <Bell size={13} className="text-amber-400 shrink-0" />
+                    <Bell size={13} className="text-warn shrink-0" />
                     <span className="shrink-0">Alertas</span>
                     <span className="font-mono font-normal text-[11px] text-text-dim truncate">
                       · aviso {thresholds.warningDays} d · crítico{" "}
@@ -745,7 +745,7 @@ export default function SSLDetailDrawer({
                     </span>
                   </span>
                   <span
-                    className="font-mono text-[11px] text-emerald-400 truncate max-w-[165px] shrink-0"
+                    className="font-mono text-[11px] text-ok truncate max-w-[165px] shrink-0"
                     title={alertDestinations.map((d) => d.name).join(", ")}
                   >
                     {alertDestinations
@@ -817,7 +817,7 @@ export default function SSLDetailDrawer({
                   <span className="text-[11px] font-mono font-normal text-text-dim">
                     {parseIssuerOrganization(historyEntries[0].issuer) !==
                     parseIssuerOrganization(historyEntries[1].issuer) ? (
-                      <span className="text-amber-300">Cambió emisor</span>
+                      <span className="text-warn">Cambió emisor</span>
                     ) : (
                       "Renovaciones detectadas"
                     )}
@@ -853,12 +853,12 @@ export default function SSLDetailDrawer({
                             </span>
                             <div className="flex items-center gap-1">
                               {idx === 0 && (
-                                <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px]">
+                                <span className="px-1.5 py-0.2 rounded-full bg-ok/15 border border-ok/30 text-ok text-[10px]">
                                   actual
                                 </span>
                               )}
                               {issuerChanged && (
-                                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px]">
+                                <span className="px-1.5 py-0.2 rounded-full bg-warn/15 border border-warn/35 text-warn text-[10px]">
                                   cambió CA
                                 </span>
                               )}

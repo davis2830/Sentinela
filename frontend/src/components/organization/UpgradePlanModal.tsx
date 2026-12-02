@@ -63,7 +63,7 @@ export default function UpgradePlanModal({
 
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-md overflow-y-auto">
       <div className="bg-bg-card border border-border-base rounded-3xl w-full max-w-6xl overflow-hidden shadow-2xl my-8 animate-in fade-in duration-200">
         {/* Header */}
         <div className="p-6 md:p-8 border-b border-border-base bg-gradient-to-r from-bg-card via-bg-card-hover to-bg-card flex items-start justify-between">
@@ -85,7 +85,7 @@ export default function UpgradePlanModal({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-text-muted hover:text-text-main rounded-xl hover:bg-white/5 transition-colors"
+            className="p-2 text-text-muted hover:text-text-main rounded-xl hover:bg-surface-2 transition-colors"
           >
             <X size={20} />
           </button>
@@ -169,7 +169,7 @@ export default function UpgradePlanModal({
                 {/* Select / Active Button */}
                 <div className="mt-6 pt-4 border-t border-border-base/60">
                   {isCurrent ? (
-                    <div className="w-full py-2.5 text-center text-xs font-semibold text-text-muted bg-white/5 rounded-xl border border-white/10">
+                    <div className="w-full py-2.5 text-center text-xs font-semibold text-text-muted bg-surface-2 rounded-xl border border-border">
                       {subscriptionSummary?.monitoring_allowed === false ? 'Plan configurado · operación bloqueada' : 'Plan actual'}
                     </div>
                   ) : (
@@ -183,8 +183,8 @@ export default function UpgradePlanModal({
                       disabled={changePlanMutation.isPending}
                       className={`w-full py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                         p.tier === 'business' || p.tier === 'enterprise'
-                          ? 'bg-accent-green text-black hover:bg-accent-green-glow shadow-md shadow-accent-green/20'
-                          : 'bg-white/10 text-text-main hover:bg-white/20'
+                          ? 'bg-accent-green text-accent-fg hover:bg-accent-green-glow shadow-md shadow-accent-green/20'
+                          : 'bg-fg/10 text-text-main hover:bg-fg/10'
                       }`}
                     >
                       {changePlanMutation.isPending && selectedTier === p.tier ? (
@@ -213,7 +213,7 @@ export default function UpgradePlanModal({
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-2 text-text-muted hover:text-text-main rounded-xl border border-border-base hover:bg-white/5 transition-colors"
+            className="px-4 py-2 text-text-muted hover:text-text-main rounded-xl border border-border-base hover:bg-surface-2 transition-colors"
           >
             Cerrar
           </button>

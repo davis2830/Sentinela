@@ -41,49 +41,49 @@ export const API_STATE_META: Record<APICheckHealthState, APICheckStateMeta> = {
     label: "Con fallo",
     tone: "danger",
     shape: "error",
-    textClass: "text-rose-400",
+    textClass: "text-down",
     rank: 0,
   },
   rate_limited: {
     label: "Limitado",
     tone: "warning",
     shape: "alert",
-    textClass: "text-amber-400",
+    textClass: "text-warn",
     rank: 1,
   },
   slow: {
     label: "Lento",
     tone: "warning",
     shape: "alert",
-    textClass: "text-amber-400",
+    textClass: "text-warn",
     rank: 2,
   },
   stale: {
     label: "Sin actualizar",
     tone: "warning",
     shape: "clock",
-    textClass: "text-amber-400",
+    textClass: "text-warn",
     rank: 3,
   },
   pass: {
     label: "Correcto",
     tone: "success",
     shape: "check",
-    textClass: "text-emerald-400",
+    textClass: "text-ok",
     rank: 4,
   },
   paused: {
     label: "Pausado",
     tone: "muted",
     shape: "pause",
-    textClass: "text-slate-400",
+    textClass: "text-muted",
     rank: 5,
   },
   pending: {
     label: "Pendiente",
     tone: "neutral",
     shape: "clock",
-    textClass: "text-slate-400",
+    textClass: "text-muted",
     rank: 6,
   },
 };
@@ -220,8 +220,8 @@ export function getLatencyOwnColor(
 ): string {
   if (latencyMs === null || latencyMs === undefined) return "text-text-dim";
   const limit = Math.max(1, maxLatencyMs || 2000);
-  if (latencyMs > limit) return "text-rose-400 font-semibold";
-  if (latencyMs >= limit * 0.75) return "text-amber-400 font-semibold";
+  if (latencyMs > limit) return "text-down font-semibold";
+  if (latencyMs >= limit * 0.75) return "text-warn font-semibold";
   return "text-text-main";
 }
 

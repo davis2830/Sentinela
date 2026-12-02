@@ -347,7 +347,7 @@ export default function APIChecksPage() {
               capability="api_checks.create"
               type="button"
               onClick={handleOpenCreate}
-              className="flex items-center gap-2 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
             >
               <Plus size={15} />
               <span>Agregar endpoint</span>
@@ -360,13 +360,13 @@ export default function APIChecksPage() {
       {globalStaleness.isStale && (
         <div
           role="status"
-          className="w-full max-w-[1400px] mx-auto rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-200"
+          className="w-full max-w-[1400px] mx-auto rounded-xl border border-warn/35 bg-warn/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-warn"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle size={14} className="shrink-0 text-amber-400" />
+            <AlertTriangle size={14} className="shrink-0 text-warn" />
             <span>
               El monitoreo no se ejecuta desde hace{" "}
-              <strong className="font-mono text-amber-100">
+              <strong className="font-mono text-warn">
                 {globalStaleness.minutesSinceLastRun} min
               </strong>
               . Los estados mostrados corresponden a la última comprobación
@@ -376,7 +376,7 @@ export default function APIChecksPage() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-100 font-semibold whitespace-nowrap shrink-0 cursor-pointer !min-h-0"
+            className="inline-flex items-center gap-1 text-warn hover:text-warn font-semibold whitespace-nowrap shrink-0 cursor-pointer !min-h-0"
           >
             <RefreshCw size={12} />
             <span>Actualizar</span>
@@ -455,7 +455,7 @@ export default function APIChecksPage() {
               type="button"
               onClick={() => handleBulkAction("delete")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               {bulkProcessing ? "Procesando..." : "Eliminar"}

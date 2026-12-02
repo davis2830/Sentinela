@@ -33,19 +33,19 @@ function eventIconAndTone(event: DashboardActivityEvent) {
   if (event.type === "audit") {
     return {
       Icon: FileClock,
-      color: event.severity === "warning" ? "text-amber-400" : "text-sky-400",
+      color: event.severity === "warning" ? "text-warn" : "text-sky-400",
     };
   }
   if (event.severity === "critical") {
-    return { Icon: XCircle, color: "text-rose-400" };
+    return { Icon: XCircle, color: "text-down" };
   }
   if (event.severity === "warning") {
-    return { Icon: AlertTriangle, color: "text-amber-400" };
+    return { Icon: AlertTriangle, color: "text-warn" };
   }
   if (event.severity === "unknown") {
-    return { Icon: Clock3, color: "text-slate-400" };
+    return { Icon: Clock3, color: "text-muted" };
   }
-  return { Icon: CheckCircle2, color: "text-emerald-400" };
+  return { Icon: CheckCircle2, color: "text-ok" };
 }
 
 function NOCRecentActivityFeed({
@@ -123,7 +123,7 @@ function NOCRecentActivityFeed({
       </div>
 
       {partialError && (
-        <p className="mb-2 text-xs text-amber-300">
+        <p className="mb-2 text-xs text-warn">
           Actividad parcial: uno o más orígenes no respondieron.
         </p>
       )}
@@ -185,7 +185,7 @@ function NOCRecentActivityFeed({
                   <div className="flex items-center gap-2 min-w-0">
                     <CheckCircle2
                       size={13}
-                      className="text-emerald-400/80 shrink-0"
+                      className="text-ok/80 shrink-0"
                     />
                     <span className="text-xs text-text-muted truncate">
                       Saludables ×{healthyOps.length}

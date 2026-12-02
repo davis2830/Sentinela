@@ -107,19 +107,19 @@ export default function AuditLogsPage() {
         {/* KPI 2: Tasa de Éxito */}
         <NOCKpiCard
           title="Operaciones Exitosas"
-          icon={<CheckCircle2 size={16} className="text-emerald-400" />}
+          icon={<CheckCircle2 size={16} className="text-ok" />}
           badge={{
             text: successRate >= 95.0 ? 'Normal' : 'Atención',
             variant: successRate >= 95.0 ? 'success' : 'warning',
           }}
           value={`${successRate}%`}
-          valueColor="text-emerald-400"
+          valueColor="text-ok"
           valueSuffix="éxito"
           progress={{ value: successRate }}
           footer={
             <div className="flex justify-between text-xs text-text-dim">
               <span>Fallos / Errores</span>
-              <span className={failureCount > 0 ? 'text-amber-400 font-semibold' : 'text-text-main'}>
+              <span className={failureCount > 0 ? 'text-warn font-semibold' : 'text-text-main'}>
                 {failureCount} eventos
               </span>
             </div>
@@ -149,13 +149,13 @@ export default function AuditLogsPage() {
         {/* KPI 4: Módulos Auditados */}
         <NOCKpiCard
           title="Módulos Auditados"
-          icon={<Server size={16} className="text-amber-400" />}
+          icon={<Server size={16} className="text-warn" />}
           badge={{
             text: `${uniqueModules} Módulos`,
             variant: 'neutral',
           }}
           value={uniqueModules}
-          valueColor="text-amber-400"
+          valueColor="text-warn"
           valueSuffix="módulos"
           subtitle="Monitoreo, Alertas, Incidentes, etc."
           footer={

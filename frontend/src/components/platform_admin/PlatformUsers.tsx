@@ -660,7 +660,7 @@ export default function PlatformUsers({
       )}
       {selection &&
         createPortal(
-          <div className="platform-console fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="platform-console fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] p-4">
             <ModalSurface
               label={labels[selection.action]}
               onClose={close}

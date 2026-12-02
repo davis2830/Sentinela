@@ -73,7 +73,7 @@ export default function DNSRowActions({
             id: "define-ref",
             label: "Definir como referencia",
             icon: (
-              <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+              <CheckCircle2 size={13} className="text-ok shrink-0" />
             ),
             disabled: isAcceptingRef,
             onClick: () => onAcceptReference(record),
@@ -141,7 +141,7 @@ export default function DNSRowActions({
               }}
               title="Comprobar ahora"
               aria-label={`Comprobar ${record.record_type} ${record.domain} ahora`}
-              className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-white/10 disabled:opacity-60`}
+              className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-fg/10 disabled:opacity-60`}
             >
               <RefreshCw
                 size={16}
@@ -159,7 +159,7 @@ export default function DNSRowActions({
               }}
               title="Definir como referencia"
               aria-label={`Definir valor actual de ${record.domain} como referencia`}
-              className={`${TABLE_ACTION_BTN} text-text-muted hover:text-emerald-400 hover:bg-white/10 disabled:opacity-60`}
+              className={`${TABLE_ACTION_BTN} text-text-muted hover:text-ok hover:bg-fg/10 disabled:opacity-60`}
             >
               <CheckCircle2 size={16} />
             </button>

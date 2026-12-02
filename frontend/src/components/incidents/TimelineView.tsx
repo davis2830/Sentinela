@@ -61,15 +61,15 @@ export default function TimelineView({ events }: TimelineViewProps) {
         };
       case 'mitigated':
         return {
-          icon: <ShieldCheck size={15} className="text-teal-400" />,
+          icon: <ShieldCheck size={15} className="text-accent" />,
           label: 'Mitigación Confirmada',
-          badgeClass: 'bg-teal-500/10 text-teal-400 border-teal-500/30',
+          badgeClass: 'bg-accent/10 text-accent border-accent/30',
         };
       case 'alert_added':
         return {
-          icon: <Bell size={15} className="text-rose-400" />,
+          icon: <Bell size={15} className="text-down" />,
           label: 'Alerta Vinculada',
-          badgeClass: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+          badgeClass: 'bg-down/10 text-down border-down/30',
         };
       case 'note_added':
         return {

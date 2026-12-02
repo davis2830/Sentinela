@@ -28,10 +28,10 @@ function formatUtcTimestamp(epochMs: number | string | null): string {
 }
 
 function EventIcon({ to }: { to: string }) {
-  if (to === "down") return <XCircle size={15} className="text-rose-400 shrink-0" aria-hidden="true" />;
-  if (to === "degraded") return <AlertTriangle size={15} className="text-amber-400 shrink-0" aria-hidden="true" />;
+  if (to === "down") return <XCircle size={15} className="text-down shrink-0" aria-hidden="true" />;
+  if (to === "degraded") return <AlertTriangle size={15} className="text-warn shrink-0" aria-hidden="true" />;
   if (to === "recovered" || to === "healthy") {
-    return <CheckCircle2 size={15} className="text-emerald-400 shrink-0" aria-hidden="true" />;
+    return <CheckCircle2 size={15} className="text-ok shrink-0" aria-hidden="true" />;
   }
   return <History size={15} className="text-text-muted shrink-0" aria-hidden="true" />;
 }

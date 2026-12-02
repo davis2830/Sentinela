@@ -49,24 +49,24 @@ export const TARGET_TYPE_COLORS: Record<
     border: "border-purple-500/30",
   },
   dns: {
-    bg: "bg-emerald-500/10",
-    text: "text-emerald-400",
-    border: "border-emerald-500/30",
+    bg: "bg-ok/10",
+    text: "text-ok",
+    border: "border-ok/30",
   },
   api: {
-    bg: "bg-amber-500/10",
-    text: "text-amber-400",
-    border: "border-amber-500/30",
+    bg: "bg-warn/10",
+    text: "text-warn",
+    border: "border-warn/30",
   },
   ssl: {
-    bg: "bg-rose-500/10",
-    text: "text-rose-400",
-    border: "border-rose-500/30",
+    bg: "bg-down/10",
+    text: "text-down",
+    border: "border-down/30",
   },
   heartbeat: {
-    bg: "bg-emerald-500/10",
-    text: "text-emerald-300",
-    border: "border-emerald-500/30",
+    bg: "bg-ok/10",
+    text: "text-ok",
+    border: "border-ok/30",
   },
 };
 

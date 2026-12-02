@@ -51,8 +51,8 @@ export default function DashboardHeader({
     if (status === "stopped") {
       const ago = formatRelativeSince(context.scheduler_stopped_since);
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
-          <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-down">
+          <span className="h-2 w-2 rounded-full bg-down animate-pulse shrink-0" />
           <span>
             Monitoreo detenido{ago ? ` · sin datos desde hace ${ago}` : ""}
           </span>
@@ -69,16 +69,16 @@ export default function DashboardHeader({
           : null,
       ].filter(Boolean);
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
-          <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-down">
+          <span className="h-2 w-2 rounded-full bg-down shrink-0" />
           <span>Atención requerida · {parts.join(" · ")}</span>
         </span>
       );
     }
     if (status === "degraded") {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400">
-          <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warn">
+          <span className="h-2 w-2 rounded-full bg-warn shrink-0" />
           <span>
             Degradado · {kpis.degraded}{" "}
             {kpis.degraded === 1 ? "recurso" : "recursos"}
@@ -89,14 +89,14 @@ export default function DashboardHeader({
     if (status === "empty") {
       return (
         <span className="inline-flex items-center gap-1.5 text-xs text-text-dim">
-          <span className="h-2 w-2 rounded-full bg-slate-500 shrink-0" />
+          <span className="h-2 w-2 rounded-full bg-nodata shrink-0" />
           <span>Sin recursos monitoreados aún</span>
         </span>
       );
     }
     const lastAgo = formatRelativeSince(context.last_check_at);
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400/90">
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok/90">
         <CheckCircle2 size={14} className="shrink-0" />
         <span>
           Todo operativo · {kpis.total}{" "}
@@ -121,7 +121,7 @@ export default function DashboardHeader({
           />
           {renderStatusPill()}
           {isStaleError && staleSinceMs && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/35 text-[11px] text-amber-300 font-mono">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-warn/35 text-[11px] text-warn font-mono">
               Datos de hace {formatRelativeSince(staleSinceMs)} · reintentando
             </span>
           )}
@@ -168,9 +168,9 @@ export default function DashboardHeader({
 
       {/* Global one-line banners (max 2: scheduler stopped + no destinations) */}
       {context.scheduler_state !== "ok" && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
-          <span className="inline-flex items-center gap-2 text-rose-200 font-medium">
-            <AlertOctagon size={14} className="text-rose-400 shrink-0" />
+        <div className="rounded-xl border border-down/40 bg-down/10 px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <span className="inline-flex items-center gap-2 text-down font-medium">
+            <AlertOctagon size={14} className="text-down shrink-0" />
             <span>
               El monitoreo no se ejecuta
               {context.scheduler_stopped_since
@@ -183,9 +183,9 @@ export default function DashboardHeader({
       )}
 
       {!context.has_destinations && (
-        <div className="rounded-xl border border-amber-500/35 px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
-          <span className="inline-flex items-center gap-2 text-amber-300/90 font-medium">
-            <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+        <div className="rounded-xl border border-warn/35 px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
+          <span className="inline-flex items-center gap-2 text-warn/90 font-medium">
+            <AlertTriangle size={14} className="text-warn shrink-0" />
             <span>
               {kpis.pending_with_incident > 0
                 ? `Hay ${kpis.pending_with_incident} ${kpis.pending_with_incident === 1 ? "incidente abierto" : "incidentes abiertos"} y nadie será notificado`

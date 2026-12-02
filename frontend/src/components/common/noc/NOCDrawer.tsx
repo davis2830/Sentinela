@@ -60,7 +60,7 @@ export default function NOCDrawer({
   return createPortal(
     <div
       role="presentation"
-      className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-hidden bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -119,7 +119,7 @@ export default function NOCDrawer({
             <div
               className={
                 tabVariant === "segmented"
-                  ? "flex items-center gap-1 overflow-x-auto rounded-lg border border-white/5 bg-slate-900/80 p-1"
+                  ? "flex items-center gap-1 overflow-x-auto rounded-lg border border-border bg-bg/80 p-1"
                   : "flex items-center gap-1 pt-2 border-t border-border-base/40 overflow-x-auto"
               }
             >
@@ -133,7 +133,7 @@ export default function NOCDrawer({
                     aria-pressed={isActive}
                     className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors shrink-0 font-sans ${
                       tabVariant === "segmented"
-                        ? `flex-1 rounded-md border border-transparent ${isActive ? "bg-white/10 text-white shadow-sm" : "text-slate-400 hover:bg-white/5 hover:text-slate-200"}`
+                        ? `flex-1 rounded-md border border-transparent ${isActive ? "bg-fg/10 text-fg shadow-sm" : "text-muted hover:bg-surface-2 hover:text-fg"}`
                         : `rounded-full ${
                             isActive
                               ? "bg-accent-green/15 text-accent-green font-semibold border border-accent-green/30"

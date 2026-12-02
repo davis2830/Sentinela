@@ -114,9 +114,9 @@ export default function SecurityHeaderCardGridView({
       : isPaused
         ? "bg-bg-card/60 border-border-base/60 opacity-80 hover:opacity-100"
         : isCritical
-          ? "bg-[#1c1217] border-rose-500/45 hover:bg-[#25161e] hover:border-rose-400/70"
+          ? "bg-down/10 border-down/45 hover:bg-down/15 hover:border-down/70"
           : isWarning
-            ? "bg-bg-card border-amber-500/40 hover:border-amber-400/70"
+            ? "bg-bg-card border-warn/40 hover:border-warn/70"
             : "bg-bg-card border-border-base/80 hover:border-text-dim/60";
 
     const menuItems: RowActionMenuItem[] = [
@@ -143,9 +143,9 @@ export default function SecurityHeaderCardGridView({
               id: "toggle",
               label: target.enabled ? "Pausar escaneo" : "Reanudar escaneo",
               icon: target.enabled ? (
-                <Pause size={13} className="text-amber-400" />
+                <Pause size={13} className="text-warn" />
               ) : (
-                <Play size={13} className="text-emerald-400" />
+                <Play size={13} className="text-ok" />
               ),
               onClick: () => onToggleEnabled(target),
             },
@@ -226,7 +226,7 @@ export default function SecurityHeaderCardGridView({
                   isCompact ? "text-[13px]" : "text-sm"
                 } ${
                   isPaused
-                    ? "text-slate-400"
+                    ? "text-muted"
                     : "text-text-main group-hover:text-accent-green transition-colors"
                 }`}
                 title={target.name}
@@ -257,7 +257,7 @@ export default function SecurityHeaderCardGridView({
                     onClick={() => onScan(target.id)}
                     title="Auditar ahora"
                     aria-label={`Auditar ${target.name}`}
-                    className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-white/10 disabled:opacity-50`}
+                    className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-fg/10 disabled:opacity-50`}
                   >
                     {isScanning ? (
                       <Loader2 size={14} className="animate-spin text-accent-green" />
@@ -308,17 +308,17 @@ export default function SecurityHeaderCardGridView({
             {issueLabel ? (
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-mono truncate ${
-                  isCritical ? "text-rose-300" : "text-amber-300"
+                  isCritical ? "text-down" : "text-warn"
                 }`}
                 title={target.last_error_message || issueLabel}
               >
                 {target.info_leak_detected && !target.last_error_message ? (
-                  <ShieldAlert size={11} className="shrink-0 text-amber-400" />
+                  <ShieldAlert size={11} className="shrink-0 text-warn" />
                 ) : (
                   <AlertTriangle
                     size={11}
                     className={`shrink-0 ${
-                      isCritical ? "text-rose-400" : "text-amber-400"
+                      isCritical ? "text-down" : "text-warn"
                     }`}
                   />
                 )}
@@ -333,9 +333,9 @@ export default function SecurityHeaderCardGridView({
                       c.status === "missing" ||
                       c.status === "danger" ||
                       c.status === "invalid"
-                        ? "bg-rose-500/12 border-rose-500/40 text-rose-300 line-through"
+                        ? "bg-down/12 border-down/40 text-down line-through"
                         : c.status === "warning"
-                          ? "bg-amber-500/12 border-amber-500/40 text-amber-300"
+                          ? "bg-warn/12 border-warn/40 text-warn"
                           : "bg-bg-dark/60 border-border-base/60 text-text-dim"
                     }`}
                   >
@@ -363,9 +363,9 @@ export default function SecurityHeaderCardGridView({
               title={trend.tooltip}
               className={`inline-flex items-center gap-1 tabular-nums ${
                 trend.direction === "up"
-                  ? "text-emerald-400 font-semibold"
+                  ? "text-ok font-semibold"
                   : trend.direction === "down"
-                    ? "text-rose-400 font-semibold"
+                    ? "text-down font-semibold"
                     : "text-text-dim"
               }`}
             >
@@ -420,7 +420,7 @@ export default function SecurityHeaderCardGridView({
                     {group.targets.length}
                   </span>
                   {group.problemCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down shrink-0">
                       {group.problemCount} con alerta
                     </span>
                   )}

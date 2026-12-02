@@ -63,9 +63,9 @@ export default function DashboardExpiringList({
           {items.map((item) => {
             const toneClass =
               item.severity === "down"
-                ? "text-rose-400 font-semibold"
+                ? "text-down font-semibold"
                 : item.severity === "degraded"
-                  ? "text-amber-400 font-semibold"
+                  ? "text-warn font-semibold"
                   : "text-text-muted";
 
             return (

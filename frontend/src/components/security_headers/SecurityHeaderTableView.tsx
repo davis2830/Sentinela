@@ -82,13 +82,13 @@ function headerChipStyle(status: DirectiveInfo["status"]): {
 } {
   if (status === "missing" || status === "danger" || status === "invalid") {
     return {
-      cls: "bg-rose-500/12 border border-rose-500/40 text-rose-300 line-through decoration-rose-400/70",
+      cls: "bg-down/12 border border-down/40 text-down line-through decoration-rose-400/70",
       label: status === "missing" ? "ausente" : "insegura",
     };
   }
   if (status === "warning") {
     return {
-      cls: "bg-amber-500/12 border border-amber-500/40 text-amber-300",
+      cls: "bg-warn/12 border border-warn/40 text-warn",
       label: "mejorable",
     };
   }
@@ -162,9 +162,9 @@ export default function SecurityHeaderTableView({
       : isPaused
         ? "bg-bg-dark/25 opacity-75 hover:opacity-95 hover:bg-white/[0.03]"
         : isCritical
-          ? "bg-[#1c1217] border-l-2 border-l-rose-500 hover:bg-[#25161e]"
+          ? "bg-down/10 border-l-2 border-l-down hover:bg-down/15"
           : isWarning
-            ? "bg-amber-500/[0.04] border-l-2 border-l-amber-400 hover:bg-amber-500/[0.08]"
+            ? "bg-warn/[0.04] border-l-2 border-l-warn hover:bg-warn/[0.08]"
             : "hover:bg-white/[0.03]";
 
     const menuItems: RowActionMenuItem[] = [
@@ -192,9 +192,9 @@ export default function SecurityHeaderTableView({
               id: "toggle",
               label: target.enabled ? "Pausar auditoría" : "Reanudar auditoría",
               icon: target.enabled ? (
-                <Pause size={13} className="text-amber-400" />
+                <Pause size={13} className="text-warn" />
               ) : (
-                <Play size={13} className="text-emerald-400" />
+                <Play size={13} className="text-ok" />
               ),
               onClick: () => onToggleEnabled(target),
             },
@@ -270,17 +270,17 @@ export default function SecurityHeaderTableView({
             {shortIssue && (
               <span
                 className={`inline-flex items-center gap-1 font-mono text-[11px] whitespace-nowrap ${
-                  isCritical ? "text-rose-300" : "text-amber-300"
+                  isCritical ? "text-down" : "text-warn"
                 }`}
                 title={target.last_error_message || fullIssue || shortIssue}
               >
                 {shortIssue === "Fuga" ? (
-                  <ShieldAlert size={11} className="shrink-0 text-amber-400" />
+                  <ShieldAlert size={11} className="shrink-0 text-warn" />
                 ) : (
                   <AlertTriangle
                     size={11}
                     className={`shrink-0 ${
-                      isCritical ? "text-rose-400" : "text-amber-400"
+                      isCritical ? "text-down" : "text-warn"
                     }`}
                   />
                 )}
@@ -298,7 +298,7 @@ export default function SecurityHeaderTableView({
                 identity.secondary ? "shrink-0 max-w-[42%]" : "min-w-0"
               } ${
                 isPaused
-                  ? "text-slate-400"
+                  ? "text-muted"
                   : "text-text-main group-hover:text-accent-green"
               }`}
               title={identity.primary}
@@ -316,7 +316,7 @@ export default function SecurityHeaderTableView({
             {exposedStack && (
               <span
                 title={`Cabecera expuesta: ${exposedStack}`}
-                className="hidden xl:inline-flex items-center gap-1 shrink-0 max-w-[140px] truncate rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300"
+                className="hidden xl:inline-flex items-center gap-1 shrink-0 max-w-[140px] truncate rounded-md border border-warn/35 bg-warn/10 px-1.5 py-0.5 font-mono text-[10px] text-warn"
               >
                 <ShieldAlert size={10} className="shrink-0" />
                 <span className="truncate">Expone {exposedStack}</span>
@@ -352,7 +352,7 @@ export default function SecurityHeaderTableView({
         {/* 4. Puntuación compacta (F · 37, sin solapamiento, escala de color real) */}
         <td className={`${paddingY} px-3 whitespace-nowrap overflow-hidden`}>
           {target.last_error_message ? (
-            <span className="font-mono text-xs font-semibold text-rose-400">
+            <span className="font-mono text-xs font-semibold text-down">
               Error
             </span>
           ) : measured && grade ? (
@@ -415,12 +415,12 @@ export default function SecurityHeaderTableView({
           title={trend.tooltip}
         >
           {trend.direction === "up" ? (
-            <span className="inline-flex items-center gap-1 font-mono text-emerald-400 font-semibold tabular-nums">
+            <span className="inline-flex items-center gap-1 font-mono text-ok font-semibold tabular-nums">
               <TrendingUp size={12} className="shrink-0" />
               <span>{trend.label}</span>
             </span>
           ) : trend.direction === "down" ? (
-            <span className="inline-flex items-center gap-1 font-mono text-rose-400 font-semibold tabular-nums">
+            <span className="inline-flex items-center gap-1 font-mono text-down font-semibold tabular-nums">
               <TrendingDown size={12} className="shrink-0" />
               <span>{trend.label}</span>
             </span>
@@ -463,7 +463,7 @@ export default function SecurityHeaderTableView({
                   onClick={() => onScan(target.id)}
                   title="Auditar ahora"
                   aria-label={`Auditar ${target.name}`}
-                  className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-white/10 disabled:opacity-50`}
+                  className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-fg/10 disabled:opacity-50`}
                 >
                   {isScanning ? (
                     <Loader2 size={14} className="animate-spin text-accent-green" />
@@ -583,7 +583,7 @@ export default function SecurityHeaderTableView({
                             {group.targets.length}
                           </span>
                           {group.problemCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down">
                               {group.problemCount} con alerta
                             </span>
                           )}

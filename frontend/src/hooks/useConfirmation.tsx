@@ -25,7 +25,7 @@ export function useConfirmation() {
       }),
     dialog: message
       ? createPortal(
-          <div className="fixed inset-0 z-[90] grid place-items-center bg-black/75 p-4">
+          <div className="fixed inset-0 z-[90] grid place-items-center bg-[rgb(0_0_0/var(--overlay-alpha))] p-4">
             <ModalSurface
               label="Eliminar selección"
               onClose={() => settle(false)}
@@ -40,7 +40,7 @@ export function useConfirmation() {
                   Cancelar
                 </button>
                 <button
-                  className="ui-button bg-accent-red text-white"
+                  className="ui-button bg-accent-red text-accent-fg"
                   onClick={() => settle(true)}
                 >
                   Eliminar selección

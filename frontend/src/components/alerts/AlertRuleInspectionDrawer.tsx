@@ -74,7 +74,7 @@ export default function AlertRuleInspectionDrawer({
               capability="alerts.snooze"
               type="button"
               onClick={() => onSnooze(rule)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-warn/10 border border-warn/30 text-warn hover:bg-warn/20 text-xs font-medium cursor-pointer"
             >
               <Moon size={13} />
               <span>{snoozed ? "Ajustar silencio" : "Silenciar"}</span>
@@ -86,7 +86,7 @@ export default function AlertRuleInspectionDrawer({
                 onClose();
                 onDelete(rule);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-down/10 border border-down/30 text-down hover:bg-down/20 text-xs font-medium cursor-pointer"
             >
               <Trash2 size={13} />
               <span>Eliminar</span>
@@ -154,7 +154,7 @@ export default function AlertRuleInspectionDrawer({
             </span>
           </div>
           {snoozed && rule.snoozed_until && (
-            <div className="flex items-center justify-between text-amber-400">
+            <div className="flex items-center justify-between text-warn">
               <span>Silenciada hasta</span>
               <span className="font-mono">
                 {new Date(rule.snoozed_until).toLocaleString("es-ES")}

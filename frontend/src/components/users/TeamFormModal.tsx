@@ -115,7 +115,7 @@ export default function TeamFormModal({
 
   const content = (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -235,7 +235,7 @@ export default function TeamFormModal({
                     }`}
                     style={{ backgroundColor: preset.hex }}
                   >
-                    {isSelected && <Check size={14} className="text-black stroke-[3]" />}
+                    {isSelected && <Check size={14} className="text-accent-fg stroke-[3]" />}
                   </button>
                 );
               })}
@@ -290,7 +290,7 @@ export default function TeamFormModal({
                       <div
                         className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                           isChecked
-                            ? 'bg-accent-blue text-white'
+                            ? 'bg-accent-blue text-accent-fg'
                             : 'border border-border-base bg-bg-card'
                         }`}
                       >
@@ -339,7 +339,7 @@ export default function TeamFormModal({
             <button
               type="submit"
               disabled={isLoading || !name.trim()}
-              className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
             >
               {isLoading ? (
                 <>

@@ -62,7 +62,7 @@ export default function CreateTokenModal({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
       onClick={closeSafely}
     >
       <div
@@ -110,7 +110,7 @@ export default function CreateTokenModal({
                 <Download size={15} /> Descargar
               </button>
             </div>
-            <button type="button" disabled={!secretSaved} onClick={closeSafely} className="w-full py-2.5 bg-accent-green text-black font-bold rounded-full disabled:opacity-40">
+            <button type="button" disabled={!secretSaved} onClick={closeSafely} className="w-full py-2.5 bg-accent-green text-accent-fg font-bold rounded-full disabled:opacity-40">
               Ya guardé el secreto
             </button>
           </div>
@@ -222,7 +222,7 @@ export default function CreateTokenModal({
             <button
               type="submit"
               disabled={isLoading || !name.trim()}
-              className="flex-1 py-2.5 bg-accent-green text-black font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="flex-1 py-2.5 bg-accent-green text-accent-fg font-bold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? <Loader2 className="animate-spin" size={15} /> : <Key size={14} />}
               Generar Token

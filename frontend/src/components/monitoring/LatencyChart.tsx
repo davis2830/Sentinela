@@ -19,7 +19,7 @@ const display = (n: unknown) => latencyValue(n) == null ? '—' : `${formatMetri
 
 // Recorded failures/slow results are preserved; current threshold is a visual reference.
 const chartTone = (point: TimeseriesPoint | undefined, value: unknown, threshold: number | null) => latencyTone(value, threshold, point?.is_down || point?.status === 'down' ? 'down' : point?.status === 'slow' ? 'slow' : undefined);
-const pointColor = (tone: string) => tone === 'danger' ? 'rgb(var(--sentinel-accent-red))' : tone === 'warning' ? 'rgb(var(--sentinel-accent-yellow))' : tone === 'success' ? 'rgb(var(--sentinel-accent-green))' : '#94a3b8';
+const pointColor = (tone: string) => tone === 'danger' ? 'rgb(var(--down))' : tone === 'warning' ? 'rgb(var(--warn))' : tone === 'success' ? 'rgb(var(--ok))' : 'rgb(var(--nodata))';
 
 function ChartTooltip({ active, payload, threshold }: { active?: boolean; payload?: {payload: TimeseriesPoint}[]; threshold: number | null }) {
   if (!active || !payload?.length) return null;

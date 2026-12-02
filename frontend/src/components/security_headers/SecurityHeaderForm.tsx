@@ -120,7 +120,7 @@ export default function SecurityHeaderForm({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <ModalSurface
@@ -144,8 +144,8 @@ export default function SecurityHeaderForm({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {submitError && (
-            <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-300 flex items-start gap-2">
-              <AlertTriangle size={15} className="shrink-0 mt-0.5 text-rose-400" />
+            <div className="bg-down/10 border border-down/30 rounded-xl p-3 text-xs text-down flex items-start gap-2">
+              <AlertTriangle size={15} className="shrink-0 mt-0.5 text-down" />
               <span>{submitError}</span>
             </div>
           )}
@@ -219,13 +219,13 @@ export default function SecurityHeaderForm({
           )}
 
           {testError && (
-            <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-400 flex items-start gap-2">
+            <div className="bg-down/10 border border-down/30 rounded-xl p-3 text-xs text-down flex items-start gap-2">
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">
                   Fallo en la prueba de auditoría:
                 </p>
-                <p className="mt-0.5 text-rose-300/90">{testError}</p>
+                <p className="mt-0.5 text-down/90">{testError}</p>
               </div>
             </div>
           )}
@@ -257,7 +257,7 @@ export default function SecurityHeaderForm({
                 </div>
                 <div className="bg-bg-card border border-border-base/50 rounded-lg p-2">
                   <div className="text-xs text-text-dim">Detectadas</div>
-                  <div className="text-sm font-bold font-mono text-emerald-400 mt-0.5">
+                  <div className="text-sm font-bold font-mono text-ok mt-0.5">
                     {Object.keys(testResult.headers_found).length} OK
                   </div>
                 </div>
@@ -266,8 +266,8 @@ export default function SecurityHeaderForm({
                   <div
                     className={`text-sm font-bold font-mono mt-0.5 ${
                       testResult.headers_missing.length > 0
-                        ? "text-amber-400"
-                        : "text-emerald-400"
+                        ? "text-warn"
+                        : "text-ok"
                     }`}
                   >
                     {testResult.headers_missing.length}
@@ -277,13 +277,13 @@ export default function SecurityHeaderForm({
 
               {/* Server Leaks Warning if present */}
               {leakKeys.length > 0 && (
-                <div className="bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5 text-xs text-amber-400 flex items-start gap-2">
+                <div className="bg-warn/10 border border-warn/25 rounded-lg p-2.5 text-xs text-warn flex items-start gap-2">
                   <ShieldAlert size={14} className="shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
                     <span className="font-semibold">
                       Fuga de información de stack detectada:
                     </span>
-                    <p className="text-xs text-amber-300/80">
+                    <p className="text-xs text-warn/80">
                       {leakKeys
                         .map(
                           (k) =>
@@ -300,7 +300,7 @@ export default function SecurityHeaderForm({
                 {Object.keys(testResult.headers_found).map((hdr) => (
                   <span
                     key={hdr}
-                    className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-md text-xs font-mono flex items-center gap-1"
+                    className="px-2 py-0.5 bg-ok/15 border border-ok/30 text-ok rounded-md text-xs font-mono flex items-center gap-1"
                   >
                     <CheckCircle2 size={10} />
                     {hdr}
@@ -309,7 +309,7 @@ export default function SecurityHeaderForm({
                 {testResult.headers_missing.map((hdr) => (
                   <span
                     key={hdr}
-                    className="px-2 py-0.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-md text-xs font-mono"
+                    className="px-2 py-0.5 bg-down/10 border border-down/20 text-down rounded-md text-xs font-mono"
                   >
                     Falta {hdr}
                   </span>
@@ -343,7 +343,7 @@ export default function SecurityHeaderForm({
             >
               <span
                 className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                  enabled ? "translate-x-5 bg-black" : "translate-x-1 bg-text-dim"
+                  enabled ? "translate-x-5 bg-accent-fg" : "translate-x-1 bg-text-dim"
                 }`}
               />
             </button>
@@ -360,7 +360,7 @@ export default function SecurityHeaderForm({
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 bg-accent-green text-black font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
+              className="flex-1 py-2.5 bg-accent-green text-accent-fg font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="animate-spin" size={18} />

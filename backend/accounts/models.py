@@ -42,6 +42,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     organization (multi-tenancy).
     """
 
+    class ThemePreference(models.TextChoices):
+        SYSTEM = "system", "Sistema"
+        DARK = "dark", "Oscuro"
+        LIGHT = "light", "Claro"
+        MIDNIGHT = "midnight", "Medianoche"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
@@ -62,6 +68,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     phone_number = models.CharField(max_length=50, blank=True, default="")
     timezone = models.CharField(max_length=50, blank=True, default="")
+    theme_preference = models.CharField(
+        max_length=16,
+        choices=ThemePreference.choices,
+        default=ThemePreference.SYSTEM,
+    )
     notification_preferences = models.JSONField(default=dict, blank=True)
     is_2fa_enabled = models.BooleanField(default=False)
     totp_secret = models.CharField(max_length=255, blank=True, default="")

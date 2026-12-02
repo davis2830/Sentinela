@@ -224,7 +224,7 @@ export const MaintenanceCard: React.FC<MaintenanceCardProps> = ({
               onClick={() => onStart(item.id)}
               className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                 isInsideWindow
-                  ? 'bg-sky-500 text-black hover:bg-sky-400 shadow-sm shadow-sky-500/20'
+                  ? 'bg-sky-500 text-accent-fg hover:bg-sky-400 shadow-sm shadow-sky-500/20'
                   : 'bg-accent-blue/15 text-accent-blue hover:bg-accent-blue/25 border border-accent-blue/30'
               }`}
             >
@@ -237,7 +237,7 @@ export const MaintenanceCard: React.FC<MaintenanceCardProps> = ({
               type="button"
               disabled={isCompleting}
               onClick={() => onComplete(item.id)}
-              className="px-2.5 py-1 rounded-full text-xs font-bold bg-accent-green text-black hover:bg-accent-green/90 transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 shadow-xs"
+              className="px-2.5 py-1 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50 shadow-xs"
             >
               <CheckCircle2 size={11} /> Finalizar
             </AdminButton>

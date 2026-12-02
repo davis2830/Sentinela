@@ -86,7 +86,7 @@ export default function TwoFactorReminderBanner({
             onClick={handleDismiss}
             title="Ocultar durante 30 días"
             aria-label="Ocultar aviso de 2FA durante 30 días"
-            className="p-2 rounded-xl text-text-dim hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-text-dim hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>

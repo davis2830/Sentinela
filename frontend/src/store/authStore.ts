@@ -7,7 +7,8 @@ import {
   bindIdentity,
   identityKey,
 } from "../services/sessionScope";
-import type { User, AuthResponse } from "../types";
+import type { User, AuthResponse, ThemePreference } from "../types";
+import { useThemeStore } from "./themeStore";
 
 let authIntent = 0;
 
@@ -100,6 +101,7 @@ export const useAuthStore = create<AuthState>()(
           if (access_token && refresh_token && user) {
             localStorage.setItem("access_token", access_token);
             localStorage.setItem("refresh_token", refresh_token);
+            useThemeStore.getState().syncFromUser(user.theme_preference);
             set({
               user,
               sessionId: crypto.randomUUID(),
@@ -147,6 +149,7 @@ export const useAuthStore = create<AuthState>()(
           if (access_token && refresh_token && user) {
             localStorage.setItem("access_token", access_token);
             localStorage.setItem("refresh_token", refresh_token);
+            useThemeStore.getState().syncFromUser(user.theme_preference);
             set({
               user,
               sessionId: crypto.randomUUID(),
@@ -260,6 +263,7 @@ export const useAuthStore = create<AuthState>()(
           const res = await api.get("auth/me/");
           const userData = res.data?.data;
           if (userData) {
+            useThemeStore.getState().syncFromUser(userData.theme_preference);
             set((state) => ({
               user: state.user ? { ...state.user, ...userData } : userData,
               isAuthenticated: true,
@@ -327,4 +331,10 @@ bindIdentity(
 );
 window.addEventListener("storage", (event) => {
   if (event.key === "auth-storage") void useAuthStore.persist.rehydrate();
+});
+window.addEventListener("sentinel:user-theme-saved", (event) => {
+  const pref = (event as CustomEvent<{ theme_preference?: ThemePreference }>).detail?.theme_preference;
+  if (pref) {
+    useAuthStore.getState().updateUser({ theme_preference: pref });
+  }
 });

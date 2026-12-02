@@ -101,10 +101,10 @@ export default function UptimeToolbar({
     uptimeValue === null
       ? "text-text-dim"
       : uptimeValue >= 99
-        ? "text-emerald-400"
+        ? "text-ok"
         : uptimeValue >= 95
-          ? "text-amber-400"
-          : "text-rose-400";
+          ? "text-warn"
+          : "text-down";
   const uptimeTooltip =
     uptimeValue === null
       ? "Sin comprobaciones registradas en las últimas 24 h (los huecos sin datos no cuentan como caída)"
@@ -160,7 +160,7 @@ export default function UptimeToolbar({
               onClick={() => handleChipFilter("all")}
               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap !min-h-0 !min-w-0 ${
                 activeStatusFilter === "all"
-                  ? "bg-zinc-700 text-white ring-1 ring-zinc-500"
+                  ? "bg-surface-2 text-fg ring-1 ring-border-input"
                   : "bg-bg-dark border border-border-base text-text-dim hover:text-text-main"
               }`}
               title="Mostrar todos los monitores"
@@ -173,9 +173,9 @@ export default function UptimeToolbar({
               onClick={() => handleChipFilter("down")}
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap !min-h-0 !min-w-0 ${
                 activeStatusFilter === "down"
-                  ? "bg-rose-500 text-white ring-2 ring-rose-500/40"
+                  ? "bg-down text-accent-fg ring-2 ring-down/40"
                   : summary.downCount > 0
-                    ? "bg-rose-500/15 border border-rose-500/40 text-rose-400 hover:bg-rose-500/25"
+                    ? "bg-down/15 border border-down/40 text-down hover:bg-down/25"
                     : "bg-bg-dark border border-border-base text-text-dim hover:text-text-main"
               }`}
               title="Filtrar por servicios caídos"
@@ -185,7 +185,7 @@ export default function UptimeToolbar({
                   activeStatusFilter === "down"
                     ? "bg-white"
                     : summary.downCount > 0
-                      ? "bg-rose-500 animate-pulse"
+                      ? "bg-down animate-pulse"
                       : "bg-text-dim"
                 }`}
               />
@@ -200,14 +200,14 @@ export default function UptimeToolbar({
               onClick={() => handleChipFilter("up")}
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap !min-h-0 !min-w-0 ${
                 activeStatusFilter === "up"
-                  ? "bg-emerald-500 text-black ring-2 ring-emerald-500/40"
-                  : "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20"
+                  ? "bg-ok text-accent-fg ring-2 ring-ok/40"
+                  : "bg-ok/10 border border-ok/30 text-ok hover:bg-ok/20"
               }`}
               title="Filtrar por servicios online"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  activeStatusFilter === "up" ? "bg-black" : "bg-emerald-400"
+                  activeStatusFilter === "up" ? "bg-accent-fg" : "bg-ok"
                 }`}
               />
               <span>{summary.upCount} online</span>
@@ -219,14 +219,14 @@ export default function UptimeToolbar({
                 onClick={() => handleChipFilter("slow")}
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap !min-h-0 !min-w-0 ${
                   activeStatusFilter === "slow"
-                    ? "bg-amber-500 text-black ring-2 ring-amber-500/40"
-                    : "bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
+                    ? "bg-warn text-accent-fg ring-2 ring-warn/40"
+                    : "bg-warn/10 border border-warn/30 text-warn hover:bg-warn/20"
                 }`}
                 title="Filtrar por servicios lentos"
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    activeStatusFilter === "slow" ? "bg-black" : "bg-amber-400"
+                    activeStatusFilter === "slow" ? "bg-accent-fg" : "bg-warn"
                   }`}
                 />
                 <span>
@@ -242,12 +242,12 @@ export default function UptimeToolbar({
                 onClick={() => handleChipFilter("disabled")}
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap !min-h-0 !min-w-0 ${
                   activeStatusFilter === "disabled"
-                    ? "bg-zinc-600 text-white ring-2 ring-zinc-500"
-                    : "bg-zinc-800/50 border border-zinc-700/60 text-zinc-400 hover:text-zinc-200"
+                    ? "bg-nodata text-fg ring-2 ring-border-input"
+                    : "bg-surface-2/50 border border-border/60 text-muted hover:text-fg"
                 }`}
                 title="Filtrar por servicios pausados"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-nodata shrink-0" />
                 <span>
                   {summary.pausedCount}{" "}
                   {summary.pausedCount === 1 ? "pausado" : "pausados"}
@@ -301,7 +301,7 @@ export default function UptimeToolbar({
               <SlidersHorizontal size={12} className="shrink-0" />
               <span>Filtros</span>
               {activeFiltersCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-accent-green text-black font-mono text-[10px] font-bold">
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-accent-green text-accent-fg font-mono text-[10px] font-bold">
                   {activeFiltersCount}
                 </span>
               )}

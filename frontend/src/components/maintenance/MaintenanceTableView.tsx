@@ -247,7 +247,7 @@ export function MaintenanceTableView({
                             : "No silencia notificaciones"
                         }
                         className={
-                          item.suppress_notifications ? "text-amber-400" : "text-text-dim/30"
+                          item.suppress_notifications ? "text-warn" : "text-text-dim/30"
                         }
                       >
                         <BellOff size={13} />
@@ -255,7 +255,7 @@ export function MaintenanceTableView({
                       <span
                         title={item.exclude_from_sla ? "Excluido de SLA" : "Cuenta en SLA"}
                         className={
-                          item.exclude_from_sla ? "text-emerald-400" : "text-text-dim/30"
+                          item.exclude_from_sla ? "text-ok" : "text-text-dim/30"
                         }
                       >
                         <Shield size={13} />

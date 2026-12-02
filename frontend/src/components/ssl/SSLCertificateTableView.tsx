@@ -115,17 +115,17 @@ export default function SSLCertificateTableView({
     const rowBgClass = isSelected
       ? "bg-accent-green/5"
       : isUrgent
-        ? "bg-[#1c1217] border-l-2 border-l-rose-500 hover:bg-[#25161e]"
+        ? "bg-down/10 border-l-2 border-l-down hover:bg-down/15"
         : isWarning
-          ? "bg-amber-500/[0.04] border-l-2 border-l-amber-400 hover:bg-amber-500/[0.08]"
+          ? "bg-warn/[0.04] border-l-2 border-l-warn hover:bg-warn/[0.08]"
           : "hover:bg-white/[0.03]";
 
     // Neutral text when healthy; reserve color strictly for warning (amber) & critical/expired/problem (rose)
     const expiryTextClass =
       state === "expired" || state === "critical" || state === "problem"
-        ? "text-rose-400 font-semibold"
+        ? "text-down font-semibold"
         : state === "expiring"
-          ? "text-amber-400 font-semibold"
+          ? "text-warn font-semibold"
           : state === "valid"
             ? "text-text-main font-semibold"
             : "text-text-dim";
@@ -186,7 +186,7 @@ export default function SSLCertificateTableView({
             <span
               className={`truncate font-semibold text-xs transition-colors ${
                 isUrgent
-                  ? "text-rose-300 font-bold"
+                  ? "text-down font-bold"
                   : "text-text-main group-hover:text-accent-green"
               }`}
               title={`${cert.domain}${cert.port && cert.port !== 443 ? `:${cert.port}` : ""}`}
@@ -226,14 +226,14 @@ export default function SSLCertificateTableView({
                   }
                   className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors max-w-[190px] ${
                     isPausedTarget
-                      ? "bg-amber-500/10 border-amber-500/30 text-amber-300 hover:border-amber-400/60"
+                      ? "bg-warn/10 border-warn/30 text-warn hover:border-warn/60"
                       : "bg-bg-dark border-border-base text-text-muted hover:text-accent-green hover:border-accent-green/40"
                   }`}
                 >
                   <Link2
                     size={10}
                     className={`shrink-0 ${
-                      isPausedTarget ? "text-amber-400" : "text-accent-green/80"
+                      isPausedTarget ? "text-warn" : "text-accent-green/80"
                     }`}
                   />
                   <span className="truncate">
@@ -267,9 +267,9 @@ export default function SSLCertificateTableView({
             {problemReason && (
               <span
                 title={cert.error_message || problemReason}
-                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-rose-500/10 border border-rose-500/25 text-rose-300"
+                className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-down/10 border border-down/25 text-down"
               >
-                <AlertTriangle size={10} className="text-rose-400 shrink-0" />
+                <AlertTriangle size={10} className="text-down shrink-0" />
                 <span>{problemReason}</span>
               </span>
             )}
@@ -567,7 +567,7 @@ export default function SSLCertificateTableView({
                               : "certificados"}
                           </span>
                           {group.urgentCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down">
                               {group.urgentCount} urgente
                               {group.urgentCount === 1 ? "" : "s"}
                             </span>

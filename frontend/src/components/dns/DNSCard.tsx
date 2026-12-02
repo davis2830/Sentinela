@@ -203,7 +203,7 @@ export default function DNSCard({
                 className={`inline-flex items-center gap-0.5 truncate max-w-[130px] transition-colors ${
                   linkedTarget.enabled
                     ? "text-text-muted hover:text-accent-green"
-                    : "text-amber-300 hover:text-amber-200"
+                    : "text-warn hover:text-warn"
                 }`}
               >
                 <ArrowUpRight size={10} className="shrink-0" />
@@ -255,7 +255,7 @@ export default function DNSCard({
                         key={i}
                         className={`break-all ${
                           differs
-                            ? "text-rose-300 bg-rose-500/15 px-1 rounded font-semibold"
+                            ? "text-down bg-down/15 px-1 rounded font-semibold"
                             : "text-text-main"
                         }`}
                       >
@@ -291,7 +291,7 @@ export default function DNSCard({
             </>
           ) : state === "error" ? (
             <div className="space-y-0.5">
-              <div className="text-rose-400 font-semibold">
+              <div className="text-down font-semibold">
                 {getDNSErrorCodeLabel(record)}
               </div>
               {record.last_error_message && (
@@ -312,7 +312,7 @@ export default function DNSCard({
                   </span>
                 )}
                 {isSpf && (
-                  <span className="px-1.5 py-0.2 rounded bg-slate-700/60 text-slate-200 border border-slate-600/80 text-[10px] font-bold shrink-0">
+                  <span className="px-1.5 py-0.2 rounded bg-surface-2/60 text-fg border border-border-input/80 text-[10px] font-bold shrink-0">
                     SPF
                   </span>
                 )}
@@ -326,7 +326,7 @@ export default function DNSCard({
               {/* Balanced reference / propagation line (same visual slot as mismatch Ref.) */}
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-border-base/45 font-sans text-[11px]">
                 {state === "propagating" ? (
-                  <span className="text-amber-300 truncate">
+                  <span className="text-warn truncate">
                     {record.propagation_status === "propagating"
                       ? "Resolvers en desacuerdo (propagando)"
                       : "Cambio reciente (dentro del TTL)"}
@@ -338,8 +338,8 @@ export default function DNSCard({
                 ) : expectedValues.length > 0 && record.matches_expected ? (
                   <span className="inline-flex items-center gap-1 text-text-muted truncate">
                     <span>Referencia</span>
-                    <Check size={11} className="text-emerald-400 shrink-0" />
-                    <span className="text-emerald-400/90">coincide</span>
+                    <Check size={11} className="text-ok shrink-0" />
+                    <span className="text-ok/90">coincide</span>
                     {record.reference_mode &&
                       record.reference_mode !== "exact" && (
                         <span className="text-text-dim">

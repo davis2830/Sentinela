@@ -6,32 +6,32 @@ import type { DNSRecord } from "../types/dns";
 import type { SecurityHeaderTarget } from "../types/security_headers";
 import { securityTone } from "./endpointPresentation";
 
-/** Operational colors are independent of the turquoise brand/action token. */
+/** Operational colors are independent of the brand/interaction accent token. */
 export const healthPalette = {
   success: {
-    text: "text-emerald-400",
-    fill: "bg-emerald-500",
-    badge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+    text: "text-ok",
+    fill: "bg-ok",
+    badge: "bg-ok/15 text-ok border-ok/30",
   },
   warning: {
-    text: "text-amber-400",
-    fill: "bg-amber-400",
-    badge: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    text: "text-warn",
+    fill: "bg-warn",
+    badge: "bg-warn/15 text-warn border-warn/30",
   },
   danger: {
-    text: "text-rose-400",
-    fill: "bg-rose-500",
-    badge: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+    text: "text-down",
+    fill: "bg-down",
+    badge: "bg-down/15 text-down border-down/30",
   },
   muted: {
-    text: "text-text-dim",
-    fill: "bg-slate-500",
-    badge: "bg-slate-500/10 text-slate-400 border-slate-500/30",
+    text: "text-nodata",
+    fill: "bg-nodata",
+    badge: "bg-nodata/15 text-nodata border-nodata/30",
   },
   info: {
-    text: "text-sky-400",
-    fill: "bg-sky-400",
-    badge: "bg-sky-500/10 text-sky-400 border-sky-500/30",
+    text: "text-accent",
+    fill: "bg-accent",
+    badge: "bg-accent/15 text-accent border-accent/30",
   },
 } satisfies Record<UITone, { text: string; fill: string; badge: string }>;
 

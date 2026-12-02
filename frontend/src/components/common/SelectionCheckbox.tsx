@@ -35,7 +35,7 @@ export default function SelectionCheckbox({
     >
       <span
         aria-hidden="true"
-        className={`grid h-4 w-4 shrink-0 place-items-center rounded transition-colors ${checked ? "bg-accent-green text-black ring-1 ring-accent-green/40" : "border border-border-base/90 bg-bg-dark/80 text-transparent"}`}
+        className={`grid h-4 w-4 shrink-0 place-items-center rounded transition-colors ${checked ? "bg-accent-green text-accent-fg ring-1 ring-accent-green/40" : "border border-border-base/90 bg-bg-dark/80 text-transparent"}`}
       >
         <Check
           size={10}

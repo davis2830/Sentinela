@@ -251,14 +251,14 @@ export default function DomainAddModal({
       <div
         className={`rounded-xl border px-3 py-2 text-xs animate-in fade-in duration-150 ${
           testResult.success
-            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-            : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+            ? "border-ok/35 bg-ok/10 text-ok"
+            : "border-warn/40 bg-warn/10 text-warn"
         }`}
       >
         {testResult.success ? (
           <div className="flex items-center gap-1.5 font-mono text-[11px] flex-wrap">
-            <Check size={13} className="text-emerald-400 shrink-0" />
-            <span className="font-sans font-semibold text-emerald-300">
+            <Check size={13} className="text-ok shrink-0" />
+            <span className="font-sans font-semibold text-ok">
               {testResult.registrar || "Registro público"}
             </span>
             {testResult.expiration_date && (
@@ -271,14 +271,14 @@ export default function DomainAddModal({
             )}
             {testResult.is_locked === true && <span>· bloqueado</span>}
             {testResult.is_locked === false && (
-              <span className="text-amber-300">· sin bloqueo</span>
+              <span className="text-warn">· sin bloqueo</span>
             )}
           </div>
         ) : (
           <div className="flex items-start gap-2">
             <AlertTriangle
               size={14}
-              className="text-amber-400 shrink-0 mt-0.5"
+              className="text-warn shrink-0 mt-0.5"
             />
             <span>
               No pudimos leer el registro de este dominio. Indica la fecha de
@@ -401,7 +401,7 @@ export default function DomainAddModal({
                       </span>
                     </span>
                     {sslAlreadyWatched && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ok shrink-0">
                         <Check size={11} />
                         <span>Ya vigilado</span>
                       </span>
@@ -431,7 +431,7 @@ export default function DomainAddModal({
                       </span>
                     </span>
                     {dnsAlreadyWatched && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ok shrink-0">
                         <Check size={11} />
                         <span>Ya vigilado</span>
                       </span>
@@ -455,7 +455,7 @@ export default function DomainAddModal({
             htmlFor="domain-name-input"
             className="block text-xs font-semibold text-text-muted"
           >
-            Dominio <span className="text-rose-400">*</span>
+            Dominio <span className="text-down">*</span>
           </label>
           <input
             id="domain-name-input"
@@ -473,12 +473,12 @@ export default function DomainAddModal({
             }}
             className={`w-full bg-bg-dark border rounded-xl px-3.5 py-2 text-sm text-text-main placeholder:text-text-dim/45 focus:outline-none font-mono ${
               domainInput.trim() && !hostValid
-                ? "border-rose-500/70 focus:border-rose-400"
+                ? "border-down/70 focus:border-down"
                 : "border-border-base focus:border-accent-green"
             }`}
           />
           {domainInput.trim() && !hostValid && (
-            <p className="text-[11px] text-rose-400">
+            <p className="text-[11px] text-down">
               Ingresa un dominio válido (ej. empresa.com o empresa.com.gt).
             </p>
           )}
@@ -508,17 +508,17 @@ export default function DomainAddModal({
           {batchEntries.length > 0 && (
             <div className="space-y-1 text-[11px] font-mono">
               <div className="flex items-center gap-2">
-                <span className="text-emerald-400">
+                <span className="text-ok">
                   {validBatchEntries.length} válidos
                 </span>
                 {invalidBatchEntries.length > 0 && (
-                  <span className="text-rose-400">
+                  <span className="text-down">
                     · {invalidBatchEntries.length} con error
                   </span>
                 )}
               </div>
               {invalidBatchEntries.slice(0, 3).map((inv, idx) => (
-                <div key={idx} className="text-rose-300 truncate">
+                <div key={idx} className="text-down truncate">
                   {inv.raw} — {inv.reason}
                 </div>
               ))}
@@ -553,9 +553,9 @@ export default function DomainAddModal({
 
       {/* Duplicate warning */}
       {duplicateDomain && !batchMode && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-amber-200 font-medium">
-            <AlertTriangle size={13} className="text-amber-400 shrink-0" />
+        <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-warn font-medium">
+            <AlertTriangle size={13} className="text-warn shrink-0" />
             <span>
               Ya vigilas{" "}
               <span className="font-mono">{duplicateDomain.domain}</span>
@@ -626,9 +626,9 @@ export default function DomainAddModal({
                 className={`px-2.5 py-0.5 rounded-md font-medium transition-colors cursor-pointer !min-h-0 ${
                   autoRenewChoice === opt.id
                     ? opt.id === "yes"
-                      ? "bg-emerald-500/20 text-emerald-300 font-semibold"
+                      ? "bg-ok/20 text-ok font-semibold"
                       : opt.id === "no"
-                        ? "bg-amber-500/20 text-amber-300 font-semibold"
+                        ? "bg-warn/20 text-warn font-semibold"
                         : "bg-accent-green/15 text-accent-green font-semibold"
                     : "text-text-dim hover:text-text-main"
                 }`}

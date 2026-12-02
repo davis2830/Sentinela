@@ -101,7 +101,7 @@ export default function SSLCertificateCardGridView({
                     {group.certs.length === 1 ? "certificado" : "certificados"}
                   </span>
                   {group.urgentCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400 shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down shrink-0">
                       {group.urgentCount} urgente
                       {group.urgentCount === 1 ? "" : "s"}
                     </span>

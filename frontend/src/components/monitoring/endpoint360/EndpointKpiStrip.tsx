@@ -12,9 +12,9 @@ const RANGE_LABELS: Record<EndpointRange, string> = {
 };
 
 function valueToneClass(state: ResourceStateValue | null | undefined): string {
-  if (state === "down") return "text-rose-300";
-  if (state === "degraded") return "text-amber-300";
-  return state === "healthy" ? "text-emerald-300" : "text-text-muted";
+  if (state === "down") return "text-down";
+  if (state === "degraded") return "text-warn";
+  return state === "healthy" ? "text-ok" : "text-text-muted";
 }
 
 /** Four-KPI summary strip for Availability, p95 Latency, Next Expiry and Security Headers. */
@@ -37,7 +37,7 @@ export default function EndpointKpiStrip({
   const latencyProblem =
     latency_p95_ms !== null && latency_limit_ms !== null && latency_p95_ms > latency_limit_ms;
   const latencyTone = latencyProblem
-    ? "text-amber-300"
+    ? "text-warn"
     : latency_sample_warning
       ? "text-text-muted"
       : "text-accent-green";

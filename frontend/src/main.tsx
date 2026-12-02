@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
+import './styles/themes.css';
 import './index.css';
+import { initThemeLifecycle } from './store/themeStore';
+import App from './App';
+
+initThemeLifecycle();
 
 if (typeof window !== 'undefined') {
   if ('scrollRestoration' in window.history) {

@@ -103,7 +103,7 @@ export default function TwoFactorModal({
   };
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-bg-card border border-border-base rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden relative font-sans">
         {/* Header */}
         <div className="p-6 border-b border-border-base flex items-center justify-between">
@@ -122,7 +122,7 @@ export default function TwoFactorModal({
           </div>
           <button
             onClick={handleClose}
-            className="text-text-dim hover:text-text-main p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+            className="text-text-dim hover:text-text-main p-1.5 rounded-lg hover:bg-surface-2 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -230,7 +230,7 @@ export default function TwoFactorModal({
                 <button
                   type="submit"
                   disabled={isVerifying || code.length < 6}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-black font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-accent-green text-accent-fg font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50 cursor-pointer"
                 >
                   {isVerifying ? (
                     <>
@@ -262,7 +262,7 @@ export default function TwoFactorModal({
                 {backupCodes.map((codeItem, index) => (
                   <div
                     key={index}
-                    className="p-2 rounded-lg bg-white/5 border border-border-base/50 text-accent-green tracking-wider select-all"
+                    className="p-2 rounded-lg bg-surface-2 border border-border-base/50 text-accent-green tracking-wider select-all"
                   >
                     {codeItem}
                   </div>
@@ -273,7 +273,7 @@ export default function TwoFactorModal({
                 <button
                   type="button"
                   onClick={handleCopyCodes}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold text-text-main bg-white/5 border border-border-base hover:bg-white/10 transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold text-text-main bg-surface-2 border border-border-base hover:bg-fg/10 transition-colors"
                 >
                   {copiedCodes ? <Check size={14} className="text-accent-green" /> : <Copy size={14} />}
                   <span>{copiedCodes ? 'Códigos Copiados' : 'Copiar Códigos'}</span>
@@ -292,7 +292,7 @@ export default function TwoFactorModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-6 py-2.5 bg-accent-green text-black font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+                  className="px-6 py-2.5 bg-accent-green text-accent-fg font-bold rounded-xl text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
                 >
                   He guardado mis códigos &bull; Finalizar
                 </button>

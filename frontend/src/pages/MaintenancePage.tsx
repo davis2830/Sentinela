@@ -301,7 +301,7 @@ export default function MaintenancePage() {
               setModalTarget(null);
               setIsModalOpen(true);
             }}
-            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo mantenimiento</span>
@@ -355,7 +355,7 @@ export default function MaintenancePage() {
               onClick={() =>
                 bulkMutation.mutate({ action: "complete", ids: Array.from(selectedIds) })
               }
-              className="px-3 py-1.5 rounded-full bg-accent-green text-black hover:bg-accent-green/90 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-accent-green text-accent-fg hover:bg-accent-green/90 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <CheckCircle2 size={12} /> Completar
             </AdminButton>
@@ -375,7 +375,7 @@ export default function MaintenancePage() {
               type="button"
               disabled={bulkMutation.isPending}
               onClick={() => setConfirmBulkDelete(true)}
-              className="px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-down/15 hover:bg-down/25 border border-down/30 text-down text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Trash2 size={12} /> Eliminar
             </AdminButton>

@@ -167,7 +167,7 @@ export default function CreateReportModal({
   ];
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl bg-bg-card border border-border-base rounded-2xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-base">
@@ -263,7 +263,7 @@ export default function CreateReportModal({
                     onClick={() => setSlaTarget(val)}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-medium font-mono transition-all ${
                       slaTarget === val
-                        ? 'bg-accent-green text-black font-semibold shadow-sm'
+                        ? 'bg-accent-green text-accent-fg font-semibold shadow-sm'
                         : 'bg-bg-card border border-border-base text-text-muted hover:text-text-main'
                     }`}
                   >
@@ -439,7 +439,7 @@ export default function CreateReportModal({
                 isSubmitting ||
                 (supportsTargetScope && scopeMode === 'specific' && selectedTargetIds.length === 0)
               }
-              className="flex items-center gap-2 bg-accent-green text-black font-semibold px-6 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
+              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-6 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

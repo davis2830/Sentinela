@@ -46,27 +46,27 @@ export const DNS_STATE_META: Record<DNSHealthState, DNSStateMeta> = {
     tone: "danger",
     shape: "error",
     severityRank: 0,
-    textClass: "text-rose-400",
-    borderClass: "border-rose-500/45",
-    badgeClass: "bg-rose-500/10 text-rose-400 border-rose-500/35",
+    textClass: "text-down",
+    borderClass: "border-down/45",
+    badgeClass: "bg-down/10 text-down border-down/35",
   },
   mismatch: {
     label: "Fuera de referencia",
     tone: "warning",
     shape: "alert",
     severityRank: 1,
-    textClass: "text-amber-400",
-    borderClass: "border-amber-500/45",
-    badgeClass: "bg-amber-500/10 text-amber-300 border-amber-500/35",
+    textClass: "text-warn",
+    borderClass: "border-warn/45",
+    badgeClass: "bg-warn/10 text-warn border-warn/35",
   },
   propagating: {
     label: "Propagando",
     tone: "warning",
     shape: "alert",
     severityRank: 2,
-    textClass: "text-amber-400",
-    borderClass: "border-amber-500/45",
-    badgeClass: "bg-amber-500/10 text-amber-300 border-amber-500/35",
+    textClass: "text-warn",
+    borderClass: "border-warn/45",
+    badgeClass: "bg-warn/10 text-warn border-warn/35",
   },
   rotating: {
     label: "Rotando",
@@ -82,9 +82,9 @@ export const DNS_STATE_META: Record<DNSHealthState, DNSStateMeta> = {
     tone: "success",
     shape: "check",
     severityRank: 4,
-    textClass: "text-emerald-400",
+    textClass: "text-ok",
     borderClass: "border-border-base/80",
-    badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+    badgeClass: "bg-ok/10 text-ok border-ok/30",
   },
   pending: {
     label: "Sin medición",
@@ -140,9 +140,9 @@ export function getTypeBadgeClass(type: string): string {
     case "MX":
       return "bg-violet-500/10 text-violet-300 border-violet-500/30";
     case "TXT":
-      return "bg-slate-700/40 text-slate-300 border-slate-600/60";
+      return "bg-surface-2/40 text-muted border-border-input/60";
     case "NS":
-      return "bg-slate-700/40 text-slate-200 border-slate-600/60";
+      return "bg-surface-2/40 text-fg border-border-input/60";
     case "SOA":
       return "bg-purple-500/10 text-purple-300 border-purple-500/30";
     case "PTR":
@@ -150,7 +150,7 @@ export function getTypeBadgeClass(type: string): string {
     case "CAA":
       return "bg-indigo-500/10 text-indigo-200 border-indigo-500/25";
     default:
-      return "bg-slate-800/80 text-slate-300 border-slate-700";
+      return "bg-surface-2/80 text-muted border-border";
   }
 }
 
@@ -381,8 +381,8 @@ export function formatDNSLatency(ms: number | null | undefined): string {
 
 export function getDNSLatencyToneClass(ms: number | null | undefined): string {
   if (ms == null) return "text-text-dim";
-  if (ms >= 1000) return "text-rose-400 font-semibold";
-  if (ms >= 400) return "text-amber-400 font-semibold";
+  if (ms >= 1000) return "text-down font-semibold";
+  if (ms >= 400) return "text-warn font-semibold";
   return "text-text-main";
 }
 

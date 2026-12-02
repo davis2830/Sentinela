@@ -40,7 +40,7 @@ export default function LoginPage() {
     <AuthLayout>
       <AuthCard title={requires2FA ? 'Verificación 2FA' : 'Iniciar Sesión'} subtitle={requires2FA ? `Ingresa el código generado para ${loginEmail || email}` : 'Acceso seguro a la consola de operaciones'}>
         {/* Success Alert */}
-        {sessionExpired && <p role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">Tu sesión expiró. Inicia sesión nuevamente para continuar.</p>}
+        {sessionExpired && <p role="status" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 p-3 text-sm text-warn">Tu sesión expiró. Inicia sesión nuevamente para continuar.</p>}
         {successMessage && !requires2FA && (
           <div className="mb-5 flex items-center gap-3 bg-accent-green/10 border border-accent-green/40 text-accent-green px-4 py-3 rounded-xl text-sm font-sans animate-in fade-in">
             <CheckCircle2 size={18} className="shrink-0" />
@@ -93,7 +93,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading || !totpCode.trim()}
-              className="w-full mt-2 py-4 px-6 rounded-xl font-bold text-base bg-accent-green hover:bg-accent-green-glow text-black shadow-xl shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2.5 font-sans cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full mt-2 py-4 px-6 rounded-xl font-bold text-base bg-accent-green hover:bg-accent-green-glow text-accent-fg shadow-xl shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2.5 font-sans cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <>
@@ -184,7 +184,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-4 px-6 rounded-xl font-bold text-base bg-accent-green hover:bg-accent-green-glow text-black shadow-xl shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2.5 font-sans cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full mt-2 py-4 px-6 rounded-xl font-bold text-base bg-accent-green hover:bg-accent-green-glow text-accent-fg shadow-xl shadow-accent-green/20 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2.5 font-sans cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isLoading ? (
                 <>

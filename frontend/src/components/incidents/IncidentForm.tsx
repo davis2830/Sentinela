@@ -29,8 +29,8 @@ interface IncidentFormProps {
 }
 
 const PRIORITIES: { value: IncidentPriority; label: string; color: string }[] = [
-  { value: 'critical', label: 'Crítico (P1)', color: 'text-rose-400' },
-  { value: 'high', label: 'Alto (P2)', color: 'text-amber-400' },
+  { value: 'critical', label: 'Crítico (P1)', color: 'text-down' },
+  { value: 'high', label: 'Alto (P2)', color: 'text-warn' },
   { value: 'medium', label: 'Medio (P3)', color: 'text-blue-400' },
   { value: 'low', label: 'Bajo (P4)', color: 'text-text-muted' },
 ];
@@ -117,7 +117,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -139,7 +139,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
           {submitError && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 flex items-center gap-2">
+            <div className="p-3 bg-down/10 border border-down/30 rounded-xl text-down flex items-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span>{submitError}</span>
             </div>
@@ -163,7 +163,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-text-muted mb-1.5 flex items-center gap-1.5">
-                <Flame size={14} className="text-amber-400" />
+                <Flame size={14} className="text-warn" />
                 Nivel de Prioridad
               </label>
               <select
@@ -268,7 +268,7 @@ export default function IncidentForm({ incident, onSubmit, onClose }: IncidentFo
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 bg-accent-red text-white font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
+              className="flex-1 py-2.5 bg-accent-red text-accent-fg font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="animate-spin" size={18} />

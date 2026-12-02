@@ -129,12 +129,12 @@ export default function DashboardAttentionList({
 
   const renderStateIcon = (state: DashboardAttentionItem["state"]) => {
     if (state === "down") {
-      return <XCircle size={15} className="text-rose-400 shrink-0" />;
+      return <XCircle size={15} className="text-down shrink-0" />;
     }
     if (state === "degraded") {
-      return <AlertTriangle size={15} className="text-amber-400 shrink-0" />;
+      return <AlertTriangle size={15} className="text-warn shrink-0" />;
     }
-    return <HelpCircle size={15} className="text-slate-400 shrink-0" />;
+    return <HelpCircle size={15} className="text-muted shrink-0" />;
   };
 
   const renderActionButtons = (
@@ -183,7 +183,7 @@ export default function DashboardAttentionList({
             onClick={() => onAcknowledge(item)}
             title="Reconocer"
             aria-label={`Reconocer ${item.name}`}
-            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-amber-300 hover:border-amber-500/40 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-border-base bg-bg-dark text-[11px] text-text-muted hover:text-warn hover:border-warn/40 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
           >
             <Check size={11} />
             <span>Reconocer</span>
@@ -197,7 +197,7 @@ export default function DashboardAttentionList({
             onClick={() => onOpenIncident(item)}
             title="Abrir incidente"
             aria-label={`Abrir incidente para ${item.name}`}
-            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-300 hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-lg border border-down/35 bg-down/10 text-[11px] text-down hover:bg-down/20 disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
           >
             <AlertOctagon size={11} />
             <span>Abrir incidente</span>
@@ -261,7 +261,7 @@ export default function DashboardAttentionList({
                   to={`/incidents?id=${item.incident_id}`}
                   onClick={(e) => e.stopPropagation()}
                   title={item.incident_title ?? "Ver incidente"}
-                  className="text-[10px] px-1.5 py-px rounded border border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition-colors shrink-0"
+                  className="text-[10px] px-1.5 py-px rounded border border-down/35 bg-down/10 text-down hover:bg-down/20 transition-colors shrink-0"
                 >
                   Incidente ·{" "}
                   {item.incident_origin === "manual" ? "manual" : "automático"}
@@ -323,7 +323,7 @@ export default function DashboardAttentionList({
               <span className="inline-flex items-center gap-2 text-text-muted">
                 <CheckCircle2
                   size={15}
-                  className="text-emerald-400/90 shrink-0"
+                  className="text-ok/90 shrink-0"
                 />
                 <span>
                   Sin elementos que requieran atención en {activeModuleLabel}
@@ -338,7 +338,7 @@ export default function DashboardAttentionList({
               </button>
             </>
           ) : (
-            <span className="inline-flex items-center gap-2 text-emerald-400/90 font-medium">
+            <span className="inline-flex items-center gap-2 text-ok/90 font-medium">
               <CheckCircle2 size={15} className="shrink-0" />
               <span>
                 Todo operativo · {totalResources}{" "}
@@ -430,7 +430,7 @@ export default function DashboardAttentionList({
                               to={`/incidents?id=${incidentItem.incident_id}`}
                               onClick={(e) => e.stopPropagation()}
                               title={incidentItem.incident_title ?? "Ver incidente"}
-                              className="text-[10px] px-1.5 py-px rounded border border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition-colors shrink-0"
+                              className="text-[10px] px-1.5 py-px rounded border border-down/35 bg-down/10 text-down hover:bg-down/20 transition-colors shrink-0"
                             >
                               Incidente ·{" "}
                               {incidentItem.incident_origin === "manual"

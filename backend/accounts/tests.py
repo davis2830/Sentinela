@@ -206,3 +206,66 @@ class SecurityAndAuthTests(TestCase):
         blacklisted_jtis = set(BlacklistedToken.objects.values_list("token__jti", flat=True))
         self.assertIn(other["jti"], blacklisted_jtis)
         self.assertNotIn(current["jti"], blacklisted_jtis)
+
+    def test_theme_preference_default_patch_validation_and_user_isolation(self):
+        other_user = User.objects.create_user(
+            email="operator@acme.com",
+            password="SecurePassword123!",
+            organization=self.org,
+            is_staff=False,
+        )
+
+        # Default preference is system
+        self.client.force_authenticate(self.user)
+        me = self.client.get("/api/v1/auth/me/")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.data["data"]["theme_preference"], "system")
+
+        # Update to light for user A
+        patched = self.client.patch(
+            "/api/v1/auth/me/",
+            {"theme_preference": "light"},
+            format="json",
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.data["data"]["theme_preference"], "light")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.theme_preference, "light")
+
+        # Invalid theme rejected with 400
+        invalid = self.client.patch(
+            "/api/v1/auth/me/",
+            {"theme_preference": "neon_rainbow"},
+            format="json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        # Update to midnight for user B and confirm per-user isolation
+        self.client.force_authenticate(other_user)
+        me_other = self.client.get("/api/v1/auth/me/")
+        self.assertEqual(me_other.status_code, 200)
+        self.assertEqual(me_other.data["data"]["theme_preference"], "system")
+
+        patched_other = self.client.patch(
+            "/api/v1/auth/me/",
+            {"theme_preference": "midnight"},
+            format="json",
+        )
+        self.assertEqual(patched_other.status_code, 200)
+        self.assertEqual(patched_other.data["data"]["theme_preference"], "midnight")
+
+        # User A remains light while User B is midnight
+        self.user.refresh_from_db()
+        other_user.refresh_from_db()
+        self.assertEqual(self.user.theme_preference, "light")
+        self.assertEqual(other_user.theme_preference, "midnight")
+
+        # Login returns the user's persisted theme_preference
+        anon = APIClient()
+        login_resp = anon.post(
+            "/api/v1/auth/login/",
+            {"email": "operator@acme.com", "password": "SecurePassword123!"},
+            format="json",
+        )
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertEqual(login_resp.data["data"]["user"]["theme_preference"], "midnight")

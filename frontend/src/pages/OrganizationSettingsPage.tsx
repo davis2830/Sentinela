@@ -48,7 +48,7 @@ export default function OrganizationSettingsPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleDownloadBackup}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-text-main bg-white/5 border border-border-base hover:bg-white/10 transition-colors"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-text-main bg-surface-2 border border-border-base hover:bg-fg/10 transition-colors"
               title="Descargar copia de respaldo en formato JSON"
             >
               <Download size={15} />
@@ -66,7 +66,7 @@ export default function OrganizationSettingsPage() {
             <button
               onClick={handleSaveSettings}
               disabled={updateOrgMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-accent-green text-black hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/10 disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-accent-green text-accent-fg hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/10 disabled:opacity-50"
             >
               {updateOrgMutation.isPending ? (
                 <Loader2 size={15} className="animate-spin" />
@@ -498,7 +498,7 @@ export default function OrganizationSettingsPage() {
             <button
               type="submit"
               disabled={updateOrgMutation.isPending}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold bg-accent-green text-black hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/20"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold bg-accent-green text-accent-fg hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/20"
             >
               {updateOrgMutation.isPending ? (
                 <Loader2 size={16} className="animate-spin" />
@@ -539,7 +539,7 @@ export default function OrganizationSettingsPage() {
 
             <button
               onClick={() => setShowUpgradeModal(true)}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-accent-green text-black hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/20 whitespace-nowrap"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/20 whitespace-nowrap"
             >
               <Sparkles size={16} />
               <span>Ver Todos los Planes & Upgrade</span>
@@ -893,9 +893,9 @@ export default function OrganizationSettingsPage() {
         <div className="space-y-6">
           {/* Quota Exceeded Banner */}
           {usage?.team_members?.is_exceeded && (
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start justify-between gap-4 animate-in fade-in">
+            <div className="p-4 rounded-2xl bg-warn/10 border border-warn/30 flex items-start justify-between gap-4 animate-in fade-in">
               <div className="flex items-start gap-3">
-                <AlertCircle className="text-amber-400 shrink-0 mt-0.5" size={18} />
+                <AlertCircle className="text-warn shrink-0 mt-0.5" size={18} />
                 <div>
                   <h4 className="text-xs font-bold text-text-main">
                     Límite de Miembros de Equipo Alcanzado ({usage.team_members.current} / {usage.team_members.limit})
@@ -908,7 +908,7 @@ export default function OrganizationSettingsPage() {
               </div>
               <button
                 onClick={() => setShowUpgradeModal(true)}
-                className="shrink-0 px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-black hover:bg-amber-300 transition-colors shadow-sm cursor-pointer"
+                className="shrink-0 px-4 py-1.5 rounded-xl text-xs font-bold bg-warn text-accent-fg hover:bg-warn transition-colors shadow-sm cursor-pointer"
               >
                 Subir de Plan
               </button>
@@ -931,7 +931,7 @@ export default function OrganizationSettingsPage() {
                   setShowInviteModal(true);
                 }
               }}
-              className="flex items-center gap-2 bg-accent-green text-black font-semibold px-4 py-2 rounded-xl text-xs hover:bg-accent-green-glow transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-xl text-xs hover:bg-accent-green-glow transition-all shadow-md shadow-accent-green/20 cursor-pointer"
             >
               <UserPlus size={15} />
               <span>Invitar Miembro</span>
@@ -974,7 +974,7 @@ export default function OrganizationSettingsPage() {
                             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                               m.role === 'admin'
                                 ? 'bg-accent-purple/10 text-accent-purple border-accent-purple/30'
-                                : 'bg-white/5 text-text-muted border-white/10'
+                                : 'bg-surface-2 text-text-muted border-border'
                             }`}
                           >
                             {m.role === 'admin' ? 'Administrador' : 'Operador'}
@@ -1032,7 +1032,7 @@ export default function OrganizationSettingsPage() {
 
       {/* Invite Member Modal */}
       {showInviteModal && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-md">
           <div className="bg-bg-card border border-border-base rounded-3xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <h3 className="text-lg font-bold text-text-main mb-1 flex items-center gap-2">
               <UserPlus size={18} className="text-accent-green" />
@@ -1107,14 +1107,14 @@ export default function OrganizationSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowInviteModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl border border-border-base hover:bg-white/5"
+                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl border border-border-base hover:bg-surface-2"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={inviteMutation.isPending}
-                  className="flex items-center gap-2 px-5 py-2 text-xs font-semibold bg-accent-green text-black rounded-xl hover:bg-accent-green-glow transition-colors"
+                  className="flex items-center gap-2 px-5 py-2 text-xs font-semibold bg-accent-green text-accent-fg rounded-xl hover:bg-accent-green-glow transition-colors"
                 >
                   {inviteMutation.isPending && <Loader2 size={14} className="animate-spin" />}
                   <span>Enviar Invitación</span>

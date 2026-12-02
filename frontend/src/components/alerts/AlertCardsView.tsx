@@ -113,7 +113,7 @@ export default function AlertCardsView({
                   {/* Snoozed Badge */}
                   {snoozed && (
                     <span
-                      className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-medium"
+                      className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-warn/15 border border-warn/40 text-warn text-xs font-medium"
                       title={`Silenciada hasta ${new Date(alert.snoozed_until!).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
                     >
                       <Moon size={11} />
@@ -191,8 +191,8 @@ export default function AlertCardsView({
                 onClick={() => onSnooze(alert)}
                 className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                   snoozed
-                    ? 'text-amber-400 bg-amber-500/15 hover:bg-amber-500/25'
-                    : 'text-text-dim hover:text-amber-400 hover:bg-amber-500/10'
+                    ? 'text-warn bg-warn/15 hover:bg-warn/25'
+                    : 'text-text-dim hover:text-warn hover:bg-warn/10'
                 }`}
                 title={snoozed ? 'Configurar / Desactivar silencio' : 'Silenciar alerta'}
               >
@@ -212,7 +212,7 @@ export default function AlertCardsView({
                   type="button"
                   onClick={() => onCreateIncident(alert.id)}
                   disabled={isCreatingIncident}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red hover:text-white rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red hover:text-fg rounded-full text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
                   title="Elevar esta alerta a Incidente"
                 >
                   <Flame size={13} />
@@ -225,7 +225,7 @@ export default function AlertCardsView({
                 <AdminButton capability="alerts.acknowledge"
                   type="button"
                   onClick={() => onUpdateStatus(alert.id, 'acknowledged')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-yellow/10 border border-accent-yellow/30 text-accent-yellow hover:bg-accent-yellow hover:text-black rounded-full text-xs font-semibold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-yellow/10 border border-accent-yellow/30 text-accent-yellow hover:bg-accent-yellow hover:text-accent-fg rounded-full text-xs font-semibold transition-all cursor-pointer"
                   title="Reconocer alerta"
                 >
                   <Eye size={13} />
@@ -238,7 +238,7 @@ export default function AlertCardsView({
                 <AdminButton capability="alerts.resolve"
                   type="button"
                   onClick={() => onUpdateStatus(alert.id, 'resolved')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-black rounded-full text-xs font-semibold transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-accent-fg rounded-full text-xs font-semibold transition-all cursor-pointer"
                   title="Marcar como resuelta"
                 >
                   <CheckCircle size={13} />

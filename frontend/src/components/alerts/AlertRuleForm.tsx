@@ -243,7 +243,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -266,7 +266,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {submitError && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400 flex items-center gap-2">
+            <div className="p-3 bg-down/10 border border-down/30 rounded-xl text-xs text-down flex items-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span>{submitError}</span>
             </div>
@@ -446,8 +446,8 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
                   <span
                     className={`font-bold font-mono px-2 py-0.5 rounded-full text-xs ${
                       simulateResult.would_trigger_count > 0
-                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                        : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        ? 'bg-warn/20 text-warn border border-warn/30'
+                        : 'bg-ok/20 text-ok border border-ok/30'
                     }`}
                   >
                     {simulateResult.would_trigger_count} de {simulateResult.targets_evaluated} objetivos activarían alarma
@@ -462,12 +462,12 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
                         className="p-2 bg-bg-card border border-border-base/40 rounded-lg flex items-center justify-between gap-2"
                       >
                         <span className="font-bold text-text-main truncate">{mt.name}</span>
-                        <span className="text-amber-400 shrink-0 font-semibold">{mt.current_value}</span>
+                        <span className="text-warn shrink-0 font-semibold">{mt.current_value}</span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-emerald-300/90 flex items-center gap-1.5">
+                  <p className="text-xs text-ok/90 flex items-center gap-1.5">
                     <CheckCircle2 size={13} className="shrink-0 text-accent-green" />
                     Ningún objetivo excede este umbral actualmente. La regla operará en modo preventivo.
                   </p>
@@ -476,7 +476,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
             )}
 
             {simulateError && (
-              <div className="mt-2 p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-400 flex items-center gap-2">
+              <div className="mt-2 p-2.5 bg-down/10 border border-down/30 rounded-xl text-xs text-down flex items-center gap-2">
                 <AlertTriangle size={14} className="shrink-0" />
                 <span>{simulateError}</span>
               </div>
@@ -541,7 +541,7 @@ export default function AlertRuleForm({ rule, onSubmit, onClose }: AlertRuleForm
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 bg-accent-green text-black font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+              className="flex-1 py-2.5 bg-accent-green text-accent-fg font-semibold rounded-full text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
             >
               {submitting ? (
                 <Loader2 className="animate-spin" size={18} />

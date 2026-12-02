@@ -130,7 +130,7 @@ export default function SSLCertificatesPage() {
             capability="ssl_monitor.create"
             type="button"
             onClick={handleOpenCreate}
-            className="inline-flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={16} />
             <span>Agregar certificado</span>
@@ -183,7 +183,7 @@ export default function SSLCertificatesPage() {
               type="button"
               onClick={() => void handleBulkScan()}
               disabled={bulkBusy}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green/15 border border-accent-green/40 text-accent-green font-semibold rounded-full text-xs hover:bg-accent-green hover:text-black transition-all disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green/15 border border-accent-green/40 text-accent-green font-semibold rounded-full text-xs hover:bg-accent-green hover:text-accent-fg transition-all disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw
                 size={12}
@@ -196,7 +196,7 @@ export default function SSLCertificatesPage() {
               type="button"
               onClick={() => void handleBulkDelete()}
               disabled={bulkBusy}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               <span>{bulkBusy ? "Procesando..." : "Eliminar"}</span>

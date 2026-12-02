@@ -138,10 +138,10 @@ export default function SecurityHeaderToolbar({
           <strong
             className={
               avgScore >= 70
-                ? "text-emerald-400"
+                ? "text-ok"
                 : avgScore >= 50
-                  ? "text-amber-300"
-                  : "text-rose-400"
+                  ? "text-warn"
+                  : "text-down"
             }
           >
             {avgScore}/100
@@ -152,7 +152,7 @@ export default function SecurityHeaderToolbar({
         <>
           {avgScore !== null && <span aria-hidden="true">·</span>}
           <span
-            className="text-amber-400 font-semibold"
+            className="text-warn font-semibold"
             title="Endpoints que exponen versiones de Server o X-Powered-By"
           >
             {leaksCount} {leaksCount === 1 ? "fuga" : "fugas"}

@@ -192,7 +192,7 @@ export default function ChannelDetailDrawer({
               <div className="text-[11px] text-text-dim">Fallos</div>
               <div
                 className={`text-sm font-bold font-mono ${
-                  totalFailed > 0 ? "text-rose-400" : "text-text-dim"
+                  totalFailed > 0 ? "text-down" : "text-text-dim"
                 }`}
               >
                 {totalFailed}
@@ -230,7 +230,7 @@ export default function ChannelDetailDrawer({
             capability="notifications.test"
             type="button"
             onClick={() => void onTestChannel(channel)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-black text-accent-green border border-accent-green/30 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-accent-fg text-accent-green border border-accent-green/30 rounded-lg text-xs font-semibold transition-all cursor-pointer"
           >
             <Play size={12} />
             <span>Probar canal</span>
@@ -243,7 +243,7 @@ export default function ChannelDetailDrawer({
                 onClose();
                 onOpenEdit(channel);
               }}
-              className="px-3.5 py-1.5 bg-accent-green text-black font-semibold rounded-lg text-xs hover:opacity-90 cursor-pointer"
+              className="px-3.5 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-lg text-xs hover:opacity-90 cursor-pointer"
             >
               Editar
             </AdminButton>
@@ -390,7 +390,7 @@ export default function ChannelDetailDrawer({
           <div className="bg-bg-dark border border-border-base rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="font-semibold text-text-main flex items-center gap-1.5">
-                <ShieldAlert size={13} className="text-rose-400" />
+                <ShieldAlert size={13} className="text-down" />
                 Severidad mínima
               </h4>
               <span className="px-2 py-0.5 rounded-full font-mono bg-sky-500/10 text-sky-400 border border-sky-500/30">
@@ -428,10 +428,10 @@ export default function ChannelDetailDrawer({
 
           <div className="bg-bg-dark border border-border-base rounded-2xl p-4 flex items-center justify-between">
             <h4 className="font-semibold text-text-main flex items-center gap-1.5">
-              <Gauge size={13} className="text-amber-400" />
+              <Gauge size={13} className="text-warn" />
               Límite por hora
             </h4>
-            <span className="font-mono text-amber-400 font-semibold">
+            <span className="font-mono text-warn font-semibold">
               {channel.rate_limit_per_hour > 0
                 ? `${channel.rate_limit_per_hour} / hora`
                 : "Ilimitado"}
@@ -471,7 +471,7 @@ export default function ChannelDetailDrawer({
                 type="button"
                 onClick={handleRunSimulation}
                 disabled={isSimulating}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-green text-black font-semibold rounded-lg disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-green text-accent-fg font-semibold rounded-lg disabled:opacity-50 cursor-pointer"
               >
                 {isSimulating ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
                 <span>{isSimulating ? "Enviando..." : "Ejecutar prueba"}</span>
@@ -483,8 +483,8 @@ export default function ChannelDetailDrawer({
             <div
               className={`border rounded-2xl p-4 font-mono space-y-2 ${
                 simulationResult.success
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                  : "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                  ? "bg-ok/10 border-ok/30 text-ok"
+                  : "bg-down/10 border-down/30 text-down"
               }`}
             >
               <div className="flex items-center justify-between font-bold">
@@ -525,17 +525,17 @@ export default function ChannelDetailDrawer({
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
                           log.status === "sent"
-                            ? "bg-emerald-400"
+                            ? "bg-ok"
                             : log.status === "failed"
-                            ? "bg-rose-400"
-                            : "bg-amber-400"
+                            ? "bg-down"
+                            : "bg-warn"
                         }`}
                       />
                       <span className="font-semibold text-text-main truncate">{log.title}</span>
                     </div>
                     <p className="text-text-dim line-clamp-1">
                       {log.error_message ? (
-                        <span className="text-rose-400">{log.error_message}</span>
+                        <span className="text-down">{log.error_message}</span>
                       ) : (
                         log.response || "Despachado"
                       )}
@@ -552,7 +552,7 @@ export default function ChannelDetailDrawer({
                       type="button"
                       onClick={() => void onRetryNotification(log.id)}
                       disabled={isRetrying}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500 hover:text-black text-amber-300 border border-amber-500/30 rounded-lg font-semibold shrink-0 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-warn/10 hover:bg-warn hover:text-accent-fg text-warn border border-warn/30 rounded-lg font-semibold shrink-0 disabled:opacity-50 cursor-pointer"
                     >
                       {isRetrying ? (
                         <Loader2 size={11} className="animate-spin" />

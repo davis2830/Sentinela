@@ -122,7 +122,7 @@ export default function APICheckRowActions({
             }}
             title="Comprobar endpoint ahora"
             aria-label={`Comprobar ${target.name} ahora`}
-            className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-white/10 disabled:opacity-60`}
+            className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-fg/10 disabled:opacity-60`}
           >
             <RefreshCw
               size={16}

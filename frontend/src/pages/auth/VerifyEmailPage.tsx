@@ -130,7 +130,7 @@ export default function VerifyEmailPage() {
           </li>)}
         </ol>
         <div>
-          <div className={`mb-4 inline-flex rounded-2xl border p-3 ${needsNewLink ? 'border-amber-500/25 bg-amber-500/10 text-amber-400' : 'border-accent-green/20 bg-accent-green/10 text-accent-green'}`}><Icon size={28} strokeWidth={1.6} /></div>
+          <div className={`mb-4 inline-flex rounded-2xl border p-3 ${needsNewLink ? 'border-warn/25 bg-warn/10 text-warn' : 'border-accent-green/20 bg-accent-green/10 text-accent-green'}`}><Icon size={28} strokeWidth={1.6} /></div>
           <h1 id="verification-title" className="text-2xl font-semibold tracking-tight">{verified ? 'Correo confirmado' : isConfirmation ? 'Confirma tu correo' : 'Revisa tu correo'}</h1>
           <p className="mt-3 text-sm leading-relaxed text-text-muted">{verified ? 'Tu cuenta está lista. Inicia sesión para configurar tu primer monitor.'
             : missingLink ? 'Esta página no tiene un enlace de verificación. Abre el botón del correo más reciente; recargar esta página no recupera el enlace.'
@@ -145,14 +145,14 @@ export default function VerifyEmailPage() {
         {message && !verified && <p role="status" className="text-sm text-accent-green">{message}</p>}
         {!verified && <div className="space-y-4">
           {!isConfirmation && session && !invalid && <Turnstile key={captchaEpoch} siteKey={siteKey} action="resend" onToken={setCaptcha} />}
-          {needsNewLink ? <Link to={session ? '/check-email' : '/login'} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green">Solicitar otro enlace <ArrowRight size={16} /></Link>
-            : <button onClick={submit} disabled={disabled} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-black transition-colors hover:bg-accent-green/90 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green">
+          {needsNewLink ? <Link to={session ? '/check-email' : '/login'} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-accent-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green">Solicitar otro enlace <ArrowRight size={16} /></Link>
+            : <button onClick={submit} disabled={disabled} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-green px-4 py-3 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-green/90 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green">
               {busy ? <Loader2 size={17} className="animate-spin" /> : isConfirmation ? <ShieldCheck size={17} /> : <RefreshCw size={17} />}
               {busy ? 'Procesando…' : isConfirmation ? wait > 0 ? `Intentar en ${wait} s` : 'Confirmar correo' : wait > 0 ? `Reenviar en ${wait} s` : 'Reenviar correo'}
             </button>}
           <p className="text-xs leading-relaxed text-text-muted">Usa siempre el correo más reciente. Al reenviar, los enlaces anteriores dejan de funcionar. El enlace de confirmación vence en 30 minutos.</p>
         </div>}
-        <Link to="/login" className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green ${verified ? 'bg-accent-green text-black' : 'text-text-muted hover:text-text-main'}`}>Ir a iniciar sesión <ArrowRight size={16} /></Link>
+        <Link to="/login" className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-green ${verified ? 'bg-accent-green text-accent-fg' : 'text-text-muted hover:text-text-main'}`}>Ir a iniciar sesión <ArrowRight size={16} /></Link>
         <div className="flex items-start gap-2 border-t border-border-base pt-4 text-xs leading-relaxed text-text-muted"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-accent-green" /><p>La verificación protege tu cuenta. Sentinel nunca te pedirá tu contraseña por correo.</p></div>
       </div>
     </section>

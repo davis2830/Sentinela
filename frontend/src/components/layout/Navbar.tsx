@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, LogOut, Pause, Search } from "lucide-react";
+import { Bell, Pause, Search } from "lucide-react";
 import { api } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
 import BetaFeedbackLink from "../common/BetaFeedbackLink";
 import OmnibarSearch from "../common/OmnibarSearch";
 import NavbarFrame from "./NavbarFrame";
+import UserAvatarMenu from "./UserAvatarMenu";
 
 function getUserInitials(name?: string | null, email?: string | null): string {
   const source = (name || email || "US").trim();
@@ -116,13 +117,13 @@ export default function Navbar() {
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 !min-h-0 ${
                 refresh.enabled && !liveDisabled
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
+                  ? "border-ok/30 bg-ok/10 text-ok hover:bg-ok/15"
                   : "border-border-base bg-bg-card text-text-muted hover:text-text-main"
               }`}
             >
               {refresh.enabled && !liveDisabled ? (
                 <span
-                  className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"
+                  className="h-1.5 w-1.5 rounded-full bg-ok animate-pulse shrink-0"
                   aria-hidden="true"
                 />
               ) : (
@@ -154,8 +155,8 @@ export default function Navbar() {
                 <span
                   className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-semibold flex items-center justify-center tabular-nums ${
                     alertsBadge?.severity === "danger"
-                      ? "bg-red-500 text-white"
-                      : "bg-amber-400 text-slate-950"
+                      ? "bg-down text-accent-fg"
+                      : "bg-warn text-accent-fg"
                   }`}
                 >
                   {alertCount > 99 ? "99+" : alertCount}
@@ -165,27 +166,12 @@ export default function Navbar() {
 
             <BetaFeedbackLink />
 
-            <Link
-              to="/profile"
-              className="hidden md:flex items-center gap-2 text-xs text-text-muted hover:text-text-main transition-colors"
-              title={user?.email || "Ver perfil de usuario"}
-            >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border-base bg-bg-card text-[10px] font-semibold text-text-main shrink-0">
-                {initials}
-              </span>
-              <span className="max-w-44 truncate">
-                {user?.email || "admin@sentinel.local"}
-              </span>
-            </Link>
-
-            <button
-              aria-label="Cerrar sesión"
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 text-text-muted hover:text-accent-red transition-colors text-sm cursor-pointer"
-            >
-              <LogOut size={16} />
-              <span className="hidden sm:inline">Cerrar sesión</span>
-            </button>
+            <UserAvatarMenu
+              initials={initials}
+              email={user?.email || "admin@sentinel.local"}
+              fullName={`${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim() || undefined}
+              onLogout={handleLogout}
+            />
           </div>
         }
       />

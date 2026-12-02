@@ -110,9 +110,9 @@ export default function Senti9TableView({
     const deliverySummary = getGuardianDeliverySummary(probe);
     const deliveryToneClass =
       deliverySummary.tone === "danger"
-        ? "text-rose-400 font-semibold"
+        ? "text-down font-semibold"
         : deliverySummary.tone === "warning"
-          ? "text-amber-400 font-semibold"
+          ? "text-warn font-semibold"
           : deliverySummary.tone === "ok"
             ? "text-text-muted"
             : "text-text-dim";
@@ -121,9 +121,9 @@ export default function Senti9TableView({
     const rowBgClass = isMuted
       ? "bg-bg-dark/25 opacity-75 hover:opacity-95 hover:bg-white/[0.03]"
       : isDisconnected
-        ? "bg-[#1c1217] border-l-2 border-l-rose-500 hover:bg-[#25161e]"
+        ? "bg-down/10 border-l-2 border-l-down hover:bg-down/15"
         : isStale
-          ? "bg-amber-500/[0.04] border-l-2 border-l-amber-400 hover:bg-amber-500/[0.08]"
+          ? "bg-warn/[0.04] border-l-2 border-l-warn hover:bg-warn/[0.08]"
           : "hover:bg-white/[0.03]";
 
     return (
@@ -167,7 +167,7 @@ export default function Senti9TableView({
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`shrink-0 max-w-[45%] truncate font-semibold text-xs transition-colors ${isMuted
-                ? "text-slate-400"
+                ? "text-muted"
                 : "text-text-main group-hover:text-accent-green"
                 }`}
               title={probe.name}
@@ -197,12 +197,12 @@ export default function Senti9TableView({
           </div>
 
           {!isCompact && isDisconnected && probe.last_heartbeat && (
-            <p className="mt-0.5 text-[11px] font-mono text-rose-400/90 truncate">
+            <p className="mt-0.5 text-[11px] font-mono text-down/90 truncate">
               desconectado desde las {formatExactTime(probe.last_heartbeat)}
             </p>
           )}
           {!isCompact && isRevoked && probe.revocation_reason && (
-            <p className="mt-0.5 text-[11px] text-slate-500 truncate">
+            <p className="mt-0.5 text-[11px] text-muted truncate">
               Motivo: {probe.revocation_reason}
             </p>
           )}
@@ -214,11 +214,11 @@ export default function Senti9TableView({
             {platform === "windows" ? (
               <Laptop size={13} className="text-sky-400 shrink-0" />
             ) : (
-              <Cpu size={13} className="text-emerald-400 shrink-0" />
+              <Cpu size={13} className="text-ok shrink-0" />
             )}
             <span
               className={
-                isMuted ? "text-slate-400" : "text-text-main font-medium"
+                isMuted ? "text-muted" : "text-text-main font-medium"
               }
             >
               {platform === "windows" ? "Windows" : "Linux"}
@@ -235,7 +235,7 @@ export default function Senti9TableView({
                 <span>· v{probe.version}</span>
                 {outdated && (
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-warn shrink-0"
                     aria-label="Actualización disponible"
                   />
                 )}
@@ -259,19 +259,19 @@ export default function Senti9TableView({
               <span
                 className={
                   isMuted
-                    ? "text-slate-400"
+                    ? "text-muted"
                     : "text-text-main font-semibold group-hover/link:text-accent-green"
                 }
               >
                 {assigned} {assigned === 1 ? "monitor" : "monitores"}
               </span>
               {(isDisconnected || isStale) && activeAssigned > 0 ? (
-                <span className="text-[11px] font-semibold text-rose-400">
+                <span className="text-[11px] font-semibold text-down">
                   · {activeAssigned}{" "}
                   {activeAssigned === 1 ? "afectado" : "afectados"}
                 </span>
               ) : !isMuted && downAssigned > 0 ? (
-                <span className="text-[11px] font-semibold text-rose-400">
+                <span className="text-[11px] font-semibold text-down">
                   · {downAssigned} {downAssigned === 1 ? "caído" : "caídos"}
                 </span>
               ) : null}
@@ -293,17 +293,17 @@ export default function Senti9TableView({
             <RelativeTime
               value={probe.created_at}
               prefix="esperando"
-              className="text-[11px] text-amber-300"
+              className="text-[11px] text-warn"
             />
           ) : isRevoked ? (
             <RelativeTime
               value={probe.revoked_at}
               emptyLabel="Revocado"
-              className="text-[11px] text-slate-500"
+              className="text-[11px] text-muted"
             />
           ) : isPaused ? (
             <span
-              className="font-mono text-[11px] text-slate-400"
+              className="font-mono text-[11px] text-muted"
               title={
                 probe.last_heartbeat
                   ? `Pausado · último latido ${formatExactDate(probe.last_heartbeat)}`
@@ -316,9 +316,9 @@ export default function Senti9TableView({
             <RelativeTime
               value={probe.last_heartbeat}
               className={`text-xs ${isDisconnected
-                ? "text-rose-400 font-semibold"
+                ? "text-down font-semibold"
                 : isStale
-                  ? "text-amber-400 font-semibold"
+                  ? "text-warn font-semibold"
                   : "text-text-muted"
                 }`}
             />
@@ -337,7 +337,7 @@ export default function Senti9TableView({
                 e.stopPropagation();
                 onSelectProbe(probe, "install");
               }}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-medium text-[11px] transition-colors cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-warn/35 bg-warn/10 hover:bg-warn/20 text-warn font-medium text-[11px] transition-colors cursor-pointer !min-h-0"
               title="Abrir instrucciones y copiar comando de despliegue"
             >
               <Terminal size={11} />
@@ -556,7 +556,7 @@ export default function Senti9TableView({
                               : "guardianes"}
                           </span>
                           {group.problemCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-down/15 border border-down/30 text-down">
                               {group.problemCount} con alerta
                             </span>
                           )}
@@ -594,7 +594,7 @@ export default function Senti9TableView({
           <button
             type="button"
             onClick={() => onCreateMonitor(emptyGuardians[0].id)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-black border border-accent-green/35 transition-colors cursor-pointer shrink-0 !min-h-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-accent-green/15 hover:bg-accent-green text-accent-green hover:text-accent-fg border border-accent-green/35 transition-colors cursor-pointer shrink-0 !min-h-0"
           >
             <Plus size={12} />
             <span>Crear monitor</span>

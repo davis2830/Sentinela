@@ -82,36 +82,36 @@ export default function SSLCertificateCard({
   const cardSurfaceClass = isSelected
     ? "border-accent-green bg-accent-green/5 ring-2 ring-accent-green/30"
     : isUrgent
-      ? "bg-[#1c1217] border-rose-500/45 hover:bg-[#25161e] hover:border-rose-400/70"
+      ? "bg-down/10 border-down/45 hover:bg-down/15 hover:border-down/70"
       : isWarning
-        ? "bg-bg-card border-amber-500/40 hover:border-amber-400/70"
+        ? "bg-bg-card border-warn/40 hover:border-warn/70"
         : "bg-bg-card border-border-base/80 hover:border-text-dim/60";
 
   const iconColorClass =
     meta.tone === "success"
-      ? "text-emerald-400"
+      ? "text-ok"
       : meta.tone === "danger"
-        ? "text-rose-400"
+        ? "text-down"
         : meta.tone === "warning"
-          ? "text-amber-400"
-          : "text-slate-400";
+          ? "text-warn"
+          : "text-muted";
 
   // Neutral metric text when healthy; reserve color strictly for warning (amber) & critical/expired/problem (rose)
   const metricColorClass =
     state === "expired" || state === "problem" || state === "critical"
-      ? "text-rose-400"
+      ? "text-down"
       : state === "expiring"
-        ? "text-amber-400"
+        ? "text-warn"
         : state === "valid"
           ? "text-text-main"
           : "text-text-dim";
 
   const barFillClass =
     state === "expired" || state === "problem" || state === "critical"
-      ? "bg-rose-500"
+      ? "bg-down"
       : state === "expiring"
-        ? "bg-amber-400"
-        : "bg-emerald-500";
+        ? "bg-warn"
+        : "bg-ok";
 
   const forceCheckbox = isSelected || hasAnySelection;
 
@@ -180,7 +180,7 @@ export default function SSLCertificateCard({
                 isCompact ? "text-[13px]" : "text-sm"
               } ${
                 isUrgent
-                  ? "text-rose-300 font-bold"
+                  ? "text-down font-bold"
                   : "text-text-main group-hover:text-accent-green transition-colors"
               }`}
               title={`${cert.domain}${cert.port && cert.port !== 443 ? `:${cert.port}` : ""}`}
@@ -208,14 +208,14 @@ export default function SSLCertificateCard({
                   }
                   className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border transition-colors max-w-[115px] ${
                     isPausedTarget
-                      ? "bg-amber-500/10 border-amber-500/30 text-amber-300 hover:border-amber-400/60"
+                      ? "bg-warn/10 border-warn/30 text-warn hover:border-warn/60"
                       : "bg-bg-dark/80 border-border-base/80 text-text-muted hover:text-accent-green hover:border-accent-green/40"
                   }`}
                 >
                   <Link2
                     size={9}
                     className={`shrink-0 ${
-                      isPausedTarget ? "text-amber-400" : "text-accent-green/80"
+                      isPausedTarget ? "text-warn" : "text-accent-green/80"
                     }`}
                   />
                   <span className="truncate">
@@ -285,10 +285,10 @@ export default function SSLCertificateCard({
         {/* Optional Problem Diagnostic ONLY on abnormal certs (no extra line on healthy certs) */}
         {problemReason && (
           <div
-            className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-rose-300 truncate`}
+            className={`${isCompact ? "pl-[24px]" : "pl-[26px]"} flex items-center gap-1.5 text-[11px] font-mono text-down truncate`}
             title={cert.error_message || problemReason}
           >
-            <AlertTriangle size={11} className="text-rose-400 shrink-0" />
+            <AlertTriangle size={11} className="text-down shrink-0" />
             <span className="truncate">{problemReason}</span>
           </div>
         )}
@@ -375,7 +375,7 @@ export default function SSLCertificateCard({
           <span
             className={`truncate ${
               days !== null && days !== undefined && days <= 0
-                ? "text-rose-400 font-medium"
+                ? "text-down font-medium"
                 : ""
             }`}
           >

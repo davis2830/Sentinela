@@ -106,16 +106,16 @@ export default function ProbeTelemetry({
             </DetailStat>
           ))}
         </dl>
-        <div className="rounded-lg border border-white/5 bg-black/10 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="rounded-lg border border-border bg-surface-2 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span>Capacidad de la cola</span>
-            <span className="font-mono text-slate-200">
+            <span className="font-mono text-fg">
               {limit ? `Cola ${pending}/${limit}` : "Sin datos actuales"}
             </span>
           </div>
           {limit ? (
             <div
-              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
+              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
               role="progressbar"
               aria-label="Capacidad de la cola local"
               aria-valuemin={0}
@@ -124,32 +124,32 @@ export default function ProbeTelemetry({
               aria-valuetext={`${pending} de ${limit} comprobaciones`}
             >
               <div
-                className={`h-full rounded-full ${progress >= 90 ? "bg-amber-400" : "bg-emerald-400"}`}
+                className={`h-full rounded-full ${progress >= 90 ? "bg-warn" : "bg-ok"}`}
                 style={{ width: `${progress}%` }}
               />
             </div>
           ) : (
             <div
-              className="mt-2.5 h-1.5 w-full rounded-full bg-slate-800"
+              className="mt-2.5 h-1.5 w-full rounded-full bg-surface-2"
               aria-hidden="true"
             />
           )}
-          <div className="mt-3 flex flex-wrap items-start justify-between gap-2 text-xs text-slate-400">
+          <div className="mt-3 flex flex-wrap items-start justify-between gap-2 text-xs text-muted">
             <span>Último acuse recibido por el agente</span>
-            <span className="font-mono text-slate-200">
+            <span className="font-mono text-fg">
               <DetailTimestamp value={snapshot?.last_ack_at} />
             </span>
           </div>
         </div>
         {current && snapshot.draining && (
-          <p className="text-xs text-amber-300">
+          <p className="text-xs text-warn">
             Termina lo pendiente sin solicitar tareas nuevas.
           </p>
         )}
         {errors.map((error) => (
           <p
             key={error.component}
-            className="rounded-lg border border-rose-500/15 bg-rose-500/5 p-3 text-xs text-rose-300"
+            className="rounded-lg border border-down/15 bg-down/5 p-3 text-xs text-down"
           >
             {diagnostics[error.code] || "Diagnóstico no reconocido."} ·{" "}
             {error.failures} fallo(s) consecutivos
@@ -171,7 +171,7 @@ export default function ProbeTelemetry({
           )}
         </DetailNote>
         {!!snapshot?.rejected_retained && (
-          <details className="text-xs text-slate-400">
+          <details className="text-xs text-muted">
             <summary className="min-h-11 content-center cursor-pointer">
               {snapshot.rejected_retained} rechazo(s) conservados en el
               historial local

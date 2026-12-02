@@ -38,7 +38,7 @@ export default function EndpointResourcePanel({module,modulePath,resources,field
         </dl>
         {module==='security'&&<ul className="space-y-2" aria-label="Controles básicos de cabeceras">{([['has_hsts','HSTS'],['has_csp','Content Security Policy'],['has_xfo','X-Frame-Options']] as const).map(([key,title])=>{
           const known=measured&&typeof r[key]==='boolean';const Icon=!known?Minus:r[key]?CheckCircle2:XCircle;
-          return <li key={key} className="flex items-center gap-2 text-sm"><Icon size={17} className={!known?'text-text-dim':r[key]?'text-emerald-400':'text-accent-yellow'}/><span className="min-w-0 flex-1">{title}</span><span className="text-xs text-text-dim">{!known?'Sin dato':r[key]?'Presente':'Ausente'}</span></li>;
+          return <li key={key} className="flex items-center gap-2 text-sm"><Icon size={17} className={!known?'text-text-dim':r[key]?'text-ok':'text-accent-yellow'}/><span className="min-w-0 flex-1">{title}</span><span className="text-xs text-text-dim">{!known?'Sin dato':r[key]?'Presente':'Ausente'}</span></li>;
         })}</ul>}
       </div>
       {(module==='dns'||module==='security')&&<div className="min-w-0">{history(r)}</div>}

@@ -39,7 +39,7 @@ function NOCDashboardHeader({
   if (!isLoading) {
     if (hasTelemetryError) {
       statusText = "Error parcial de telemetría";
-      statusClass = "text-rose-400";
+      statusClass = "text-down";
     } else if (downCount > 0) {
       const parts = [
         `${downCount} ${downCount === 1 ? "caído" : "caídos"}`,
@@ -48,17 +48,17 @@ function NOCDashboardHeader({
           : null,
       ].filter(Boolean);
       statusText = `Atención requerida · ${parts.join(" · ")}`;
-      statusClass = "text-rose-400";
+      statusClass = "text-down";
     } else if (degradedCount > 0 || attentionCount > 0) {
       const count = degradedCount || attentionCount;
       statusText = `Atención requerida · ${count} ${count === 1 ? "degradado" : "degradados"}`;
-      statusClass = "text-amber-400";
+      statusClass = "text-warn";
     } else if (totalTargets === 0) {
       statusText = "Sin recursos configurados";
       statusClass = "text-text-muted";
     } else {
       statusText = "Todo en orden";
-      statusClass = "text-emerald-400";
+      statusClass = "text-ok";
     }
   }
 

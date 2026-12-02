@@ -196,9 +196,9 @@ export default function DNSTableView({
             : isSelected
               ? "bg-accent-green/[0.04]"
               : state === "error" || state === "mismatch"
-                ? "bg-rose-500/[0.025]"
+                ? "bg-down/[0.025]"
                 : state === "propagating"
-                  ? "bg-amber-500/[0.02]"
+                  ? "bg-warn/[0.02]"
                   : ""
         }`}
       >
@@ -269,7 +269,7 @@ export default function DNSTableView({
                 className={`hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-medium shrink-0 max-w-[150px] transition-colors ${
                   linkedTarget.enabled
                     ? "bg-bg-dark border-border-base/80 text-text-muted hover:text-accent-green hover:border-accent-green/40"
-                    : "bg-amber-500/10 border-amber-500/35 text-amber-300 hover:bg-amber-500/20"
+                    : "bg-warn/10 border-warn/35 text-warn hover:bg-warn/20"
                 }`}
               >
                 <ArrowUpRight size={10} className="shrink-0" />
@@ -316,7 +316,7 @@ export default function DNSTableView({
                         key={idx}
                         className={`truncate ${
                           isUnexpected
-                            ? "text-rose-300 bg-rose-500/15 px-1 rounded"
+                            ? "text-down bg-down/15 px-1 rounded"
                             : "text-text-muted"
                         }`}
                       >
@@ -338,7 +338,7 @@ export default function DNSTableView({
                 </>
               )}
               {isSpf && (
-                <span className="px-1.5 py-0.2 rounded bg-slate-700/60 text-slate-200 border border-slate-600/80 text-[10px] font-bold shrink-0">
+                <span className="px-1.5 py-0.2 rounded bg-surface-2/60 text-fg border border-border-input/80 text-[10px] font-bold shrink-0">
                   SPF
                 </span>
               )}
@@ -351,7 +351,7 @@ export default function DNSTableView({
           ) : (
             <span
               className={`text-xs font-mono ${
-                state === "error" ? "text-rose-400" : "text-text-dim"
+                state === "error" ? "text-down" : "text-text-dim"
               }`}
               title={record.last_error_message || undefined}
             >

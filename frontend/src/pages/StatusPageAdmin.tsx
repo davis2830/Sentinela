@@ -68,7 +68,7 @@ export default function StatusPageAdmin() {
             <AdminButton capability="status_page.create"
               type="button"
               onClick={() => setShowCreatePageModal(true)}
-              className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-xs cursor-pointer"
             >
               <Plus size={14} />
               Nueva Status Page
@@ -77,7 +77,7 @@ export default function StatusPageAdmin() {
               href={publicUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-black font-semibold px-4 py-2 rounded-full text-xs transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-2 bg-accent-green/10 border border-accent-green/30 text-accent-green hover:bg-accent-green hover:text-accent-fg font-semibold px-4 py-2 rounded-full text-xs transition-all shadow-xs cursor-pointer"
             >
               <ExternalLink size={14} />
               Ver en Vivo
@@ -118,16 +118,16 @@ export default function StatusPageAdmin() {
                 {activePage?.company_name || companyName || (isLoadingPages ? 'Cargando...' : 'Sin páginas configuradas')}
               </h2>
               {activePage?.is_default && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-warn/10 text-warn border border-warn/20">
                   Principal
                 </span>
               )}
               {activePage?.is_public ? (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-ok/10 text-ok border border-ok/20">
                   Pública
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-text-muted border border-border-base">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-nodata/10 text-text-muted border border-border-base">
                   Privada
                 </span>
               )}
@@ -173,7 +173,7 @@ export default function StatusPageAdmin() {
           onClick={() => setActiveTab('branding')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
             activeTab === 'branding'
-              ? 'bg-accent-green text-black shadow-sm'
+              ? 'bg-accent-green text-accent-fg shadow-sm'
               : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
           }`}
         >
@@ -186,7 +186,7 @@ export default function StatusPageAdmin() {
           onClick={() => setActiveTab('components')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
             activeTab === 'components'
-              ? 'bg-accent-green text-black shadow-sm'
+              ? 'bg-accent-green text-accent-fg shadow-sm'
               : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
           }`}
         >
@@ -199,7 +199,7 @@ export default function StatusPageAdmin() {
           onClick={() => setActiveTab('maintenances')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
             activeTab === 'maintenances'
-              ? 'bg-accent-green text-black shadow-sm'
+              ? 'bg-accent-green text-accent-fg shadow-sm'
               : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
           }`}
         >
@@ -212,7 +212,7 @@ export default function StatusPageAdmin() {
           onClick={() => setActiveTab('broadcast')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
             activeTab === 'broadcast'
-              ? 'bg-accent-green text-black shadow-sm'
+              ? 'bg-accent-green text-accent-fg shadow-sm'
               : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
           }`}
         >
@@ -370,7 +370,7 @@ export default function StatusPageAdmin() {
               <AdminButton capability="status_page.update"
                 type="submit"
                 disabled={saveConfigMutation.isPending}
-                className="px-6 py-2.5 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="px-6 py-2.5 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 {saveConfigMutation.isPending ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -401,7 +401,7 @@ export default function StatusPageAdmin() {
             <AdminButton capability="status_page.update"
               type="button"
               onClick={() => setShowComponentPicker(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-accent-blue/10 border border-accent-blue/30 text-accent-blue hover:bg-accent-blue hover:text-black font-semibold rounded-full text-xs transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-accent-blue/10 border border-accent-blue/30 text-accent-blue hover:bg-accent-blue hover:text-accent-fg font-semibold rounded-full text-xs transition-all shadow-xs cursor-pointer"
             >
               <Sliders size={14} />
               Gestionar Componentes & Categorías
@@ -449,7 +449,7 @@ export default function StatusPageAdmin() {
               <AdminButton capability="status_page.update"
                 type="button"
                 onClick={() => setShowComponentPicker(true)}
-                className="px-4 py-2 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                className="px-4 py-2 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Sliders size={14} />
                 Seleccionar Servicios Específicos
@@ -465,7 +465,7 @@ export default function StatusPageAdmin() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-text-main flex items-center gap-2">
-                <Calendar size={18} className="text-amber-400" />
+                <Calendar size={18} className="text-warn" />
                 Ventanas de Mantenimiento Programadas
               </h3>
               <p className="text-xs text-text-muted mt-0.5">
@@ -484,7 +484,7 @@ export default function StatusPageAdmin() {
               <AdminButton capability="status_page.create"
                 type="button"
                 onClick={handleOpenCreateMaint}
-                className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-black font-semibold rounded-full text-xs hover:bg-amber-400 transition-all shadow-sm cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 bg-warn text-accent-fg font-semibold rounded-full text-xs hover:bg-warn transition-all shadow-sm cursor-pointer"
               >
                 <Plus size={15} />
                 Nuevo Mantenimiento
@@ -536,7 +536,7 @@ export default function StatusPageAdmin() {
                   type="button"
                   onClick={() => handleBulkMaintAction('completed')}
                   disabled={bulkProcessing}
-                  className="px-3.5 py-1.5 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   Marcar Completados
                 </AdminButton>
@@ -552,7 +552,7 @@ export default function StatusPageAdmin() {
                   type="button"
                   onClick={() => setConfirmBulkMaintDelete(true)}
                   disabled={bulkProcessing}
-                  className="px-3.5 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {bulkProcessing ? 'Eliminando...' : 'Eliminar'}
                 </AdminButton>
@@ -569,7 +569,7 @@ export default function StatusPageAdmin() {
           <div className="bg-bg-card border border-border-base/70 rounded-3xl p-6 shadow-sm space-y-4">
             <div className="border-b border-border-base/60 pb-3">
               <h3 className="text-base font-bold text-text-main flex items-center gap-2">
-                <Radio size={18} className="text-amber-400" />
+                <Radio size={18} className="text-warn" />
                 Banner de Anuncio Global (Broadcast)
               </h3>
               <p className="text-xs text-text-muted mt-0.5">
@@ -648,7 +648,7 @@ export default function StatusPageAdmin() {
                 <AdminButton capability="status_page.update"
                   type="submit"
                   disabled={saveConfigMutation.isPending}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-semibold rounded-full text-xs transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-warn hover:bg-warn text-accent-fg font-semibold rounded-full text-xs transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {saveConfigMutation.isPending ? (
                     <Loader2 size={14} className="animate-spin" />
@@ -739,7 +739,7 @@ export default function StatusPageAdmin() {
       {/* Maintenance Create / Edit Modal */}
       {showMaintModal && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
+          className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
           onClick={() => setShowMaintModal(false)}
         >
           <div
@@ -748,7 +748,7 @@ export default function StatusPageAdmin() {
           >
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-border-base/60">
               <h3 className="text-base font-bold text-text-main flex items-center gap-2">
-                <Calendar size={18} className="text-amber-400" />
+                <Calendar size={18} className="text-warn" />
                 {editingMaint ? 'Editar Mantenimiento' : 'Programar Nueva Ventana de Mantenimiento'}
               </h3>
               <button
@@ -842,7 +842,7 @@ export default function StatusPageAdmin() {
                 <AdminButton capability={editingMaint ? "status_page.update" : "status_page.create"}
                   type="submit"
                   disabled={saveMaintMutation.isPending}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm"
+                  className="px-5 py-2 bg-warn hover:bg-warn text-accent-fg font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {saveMaintMutation.isPending ? (
                     <Loader2 size={14} className="animate-spin" />

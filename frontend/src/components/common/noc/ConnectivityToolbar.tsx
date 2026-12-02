@@ -14,9 +14,9 @@ export interface ConnectivityToolbarProps extends NOCToolbarProps {
 }
 
 const tones: Record<string, string> = {
-  success: "text-emerald-400",
-  warning: "text-amber-400",
-  danger: "text-rose-400",
+  success: "text-ok",
+  warning: "text-warn",
+  danger: "text-down",
   info: "text-text-dim",
   all: "text-text-muted",
   neutral: "text-text-dim",

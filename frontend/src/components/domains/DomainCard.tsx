@@ -59,16 +59,16 @@ export default function DomainCard({
 
   const barColor =
     state === "expired" || state === "critical"
-      ? "bg-rose-500"
+      ? "bg-down"
       : state === "expiring" || state === "changed"
-        ? "bg-amber-400"
-        : "bg-emerald-400";
+        ? "bg-warn"
+        : "bg-ok";
 
   const countColor =
     state === "expired" || state === "critical"
-      ? "text-rose-400"
+      ? "text-down"
       : state === "expiring" || state === "changed"
-        ? "text-amber-400"
+        ? "text-warn"
         : "text-text-main";
 
   return (
@@ -238,14 +238,14 @@ export default function DomainCard({
           </span>
           {domain.is_locked === true ? (
             <span
-              className="inline-flex items-center gap-0.5 text-emerald-400/90 shrink-0"
+              className="inline-flex items-center gap-0.5 text-ok/90 shrink-0"
               title="Transferencia bloqueada"
             >
               <Lock size={11} />
             </span>
           ) : domain.is_locked === false ? (
             <span
-              className="inline-flex items-center gap-0.5 text-amber-400 shrink-0"
+              className="inline-flex items-center gap-0.5 text-warn shrink-0"
               title="Sin bloqueo: podría transferirse"
             >
               <Unlock size={11} />

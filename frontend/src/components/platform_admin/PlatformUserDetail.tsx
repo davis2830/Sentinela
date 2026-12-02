@@ -68,7 +68,7 @@ export default function PlatformUserDetail({
   });
   const data = query.data;
   return createPortal(
-    <div className="platform-console fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-6">
+    <div className="platform-console fixed inset-0 z-50 flex items-center justify-center bg-[rgb(0_0_0/var(--overlay-alpha))] p-3 sm:p-6">
       <ModalSurface
         label="Ficha de usuario"
         onClose={onClose}
@@ -259,7 +259,7 @@ export default function PlatformUserDetail({
                     data.roles.map((role) => (
                       <span
                         key={role.id}
-                        className="inline-flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm"
+                        className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm"
                       >
                         <Shield size={14} aria-hidden="true" />
                         {role.name}

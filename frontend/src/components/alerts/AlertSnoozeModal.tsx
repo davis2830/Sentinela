@@ -29,10 +29,10 @@ export default function AlertSnoozeModal({
   if (!target || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="w-full max-w-md bg-bg-card border border-border-base rounded-3xl p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2 text-amber-400">
+          <div className="flex items-center gap-2 text-warn">
             <Moon size={20} />
             <h3 className="text-base font-bold text-text-main font-sans">
               Silenciar Notificaciones (Snooze)
@@ -67,7 +67,7 @@ export default function AlertSnoozeModal({
                 onClick={() => onSetSnoozeMinutes(item.mins)}
                 className={`py-2 px-3 rounded-xl border text-xs font-mono font-medium transition-all cursor-pointer ${
                   snoozeMinutes === item.mins
-                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-400 font-bold'
+                    ? 'bg-warn/20 border-warn/60 text-warn font-bold'
                     : 'bg-bg-dark border-border-base text-text-muted hover:text-text-main'
                 }`}
               >
@@ -82,7 +82,7 @@ export default function AlertSnoozeModal({
             <AdminButton capability="alerts.snooze"
               type="button"
               onClick={onRemoveSnooze}
-              className="text-xs text-rose-400 hover:text-rose-300 underline cursor-pointer"
+              className="text-xs text-down hover:text-down underline cursor-pointer"
             >
               Quitar Silencio
             </AdminButton>
@@ -101,7 +101,7 @@ export default function AlertSnoozeModal({
             <AdminButton capability="alerts.snooze"
               type="button"
               onClick={onConfirm}
-              className="px-5 py-2 rounded-full bg-amber-500 text-black font-semibold text-xs hover:bg-amber-400 transition-all shadow-md shadow-amber-500/20 cursor-pointer"
+              className="px-5 py-2 rounded-full bg-warn text-accent-fg font-semibold text-xs hover:bg-warn transition-all shadow-md shadow-warn/20 cursor-pointer"
             >
               Confirmar Silencio
             </AdminButton>

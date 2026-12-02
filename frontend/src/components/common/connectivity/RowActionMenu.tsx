@@ -145,8 +145,8 @@ export default function RowActionMenu({
           aria-expanded={menuOpen}
           aria-label={`Más acciones para ${resourceLabel}`}
           title={triggerTitle}
-          className={`${TABLE_ACTION_BTN} text-text-muted hover:text-text-main hover:bg-white/10 ${
-            menuOpen ? "bg-white/10 text-text-main" : ""
+          className={`${TABLE_ACTION_BTN} text-text-muted hover:text-text-main hover:bg-fg/10 ${
+            menuOpen ? "bg-fg/10 text-text-main" : ""
           }`}
         >
           <MoreHorizontal size={16} />
@@ -180,7 +180,7 @@ export default function RowActionMenu({
                   }}
                   className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer disabled:opacity-50 !min-h-0 ${
                     item.danger
-                      ? "text-rose-400 hover:bg-rose-500/15"
+                      ? "text-down hover:bg-down/15"
                       : "text-text-main hover:bg-bg-card-hover"
                   }`}
                 >

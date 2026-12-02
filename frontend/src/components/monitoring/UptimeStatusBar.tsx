@@ -147,18 +147,18 @@ export default function UptimeStatusBar({
   const uptimeColor =
     uptimePct != null
       ? uptimePct >= 99
-        ? 'text-emerald-400'
+        ? 'text-ok'
         : uptimePct >= 95
-          ? 'text-amber-400'
-          : 'text-rose-400'
-      : 'text-slate-400';
+          ? 'text-warn'
+          : 'text-down'
+      : 'text-muted';
 
   if (isLoading) {
     return (
       <div className="rounded-xl border border-border-base bg-bg-dark/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between text-xs text-text-muted">
           <div className="flex items-center gap-1.5">
-            <Activity size={14} className="text-emerald-400 animate-pulse" />
+            <Activity size={14} className="text-ok animate-pulse" />
             <span className="font-medium text-text-main">Disponibilidad 24 h</span>
           </div>
           <span className="animate-pulse">Cargando…</span>
@@ -206,13 +206,13 @@ export default function UptimeStatusBar({
             : 'Sin mediciones';
 
           if (b.status === 'up') {
-            bgClass = 'bg-emerald-500 hover:bg-emerald-400';
+            bgClass = 'bg-ok hover:bg-ok';
             statusText = '100% Operacional';
           } else if (b.status === 'slow') {
-            bgClass = 'bg-amber-400 hover:bg-amber-300';
+            bgClass = 'bg-warn hover:bg-warn';
             statusText = 'Respuesta lenta';
           } else if (b.status === 'down') {
-            bgClass = 'bg-rose-500 hover:bg-rose-400';
+            bgClass = 'bg-down hover:bg-down';
             statusText = b.downCount > 0 ? `Caído (${b.downCount} fallos)` : 'Caído';
           }
 
@@ -231,7 +231,7 @@ export default function UptimeStatusBar({
             >
               {/* Tooltip on hover */}
               <div
-                className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2 z-50 min-w-[190px] p-2.5 rounded-xl bg-slate-900 border border-border-base shadow-2xl text-[11px] text-text-main space-y-1.5 whitespace-nowrap ${tooltipPositionClass}`}
+                className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2 z-50 min-w-[190px] p-2.5 rounded-xl bg-bg border border-border-base shadow-2xl text-[11px] text-text-main space-y-1.5 whitespace-nowrap ${tooltipPositionClass}`}
               >
                 <div className="font-mono text-text-muted text-[10px] border-b border-border-base pb-1">
                   {b.label}
@@ -241,11 +241,11 @@ export default function UptimeStatusBar({
                   <span
                     className={
                       b.status === 'up'
-                        ? 'text-emerald-400'
+                        ? 'text-ok'
                         : b.status === 'slow'
-                          ? 'text-amber-400'
+                          ? 'text-warn'
                           : b.status === 'down'
-                            ? 'text-rose-400'
+                            ? 'text-down'
                             : 'text-text-muted'
                     }
                   >
@@ -273,7 +273,7 @@ export default function UptimeStatusBar({
       {/* Axis Footer */}
       <footer className="flex justify-between text-[10px] text-text-muted font-mono pt-0.5">
         <span>Hace 24 h</span>
-        <span className="text-slate-500">Intervalos de 1 h</span>
+        <span className="text-muted">Intervalos de 1 h</span>
         <span>Ahora</span>
       </footer>
     </section>

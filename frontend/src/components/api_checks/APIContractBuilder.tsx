@@ -344,7 +344,7 @@ export default function APIContractBuilder({
             className="w-full bg-bg-card border border-border-base rounded-lg p-2.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
           />
           {exampleError && (
-            <p className="text-[11px] text-rose-400 flex items-center gap-1">
+            <p className="text-[11px] text-down flex items-center gap-1">
               <AlertCircle size={12} className="shrink-0" />
               <span>{exampleError}</span>
             </p>
@@ -353,7 +353,7 @@ export default function APIContractBuilder({
             <button
               type="button"
               onClick={handleGenerateFromExample}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
             >
               <Sparkles size={12} />
               <span>Generar contrato</span>
@@ -412,7 +412,7 @@ export default function APIContractBuilder({
                 type="button"
                 onClick={() => removeRow(idx)}
                 aria-label="Eliminar campo"
-                className="p-1.5 text-text-dim hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer shrink-0 !min-h-0"
+                className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer shrink-0 !min-h-0"
               >
                 <Trash2 size={14} />
               </button>
@@ -459,12 +459,12 @@ export default function APIContractBuilder({
             onChange={(e) => handleRawChange(e.target.value)}
             className={`w-full bg-bg-card border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none ${
               rawError
-                ? "border-rose-500/70 focus:border-rose-400"
+                ? "border-down/70 focus:border-down"
                 : "border-border-base focus:border-accent-green"
             }`}
           />
           {rawError && (
-            <p className="text-[11px] text-rose-400 flex items-center gap-1.5">
+            <p className="text-[11px] text-down flex items-center gap-1.5">
               <AlertCircle size={12} className="shrink-0" />
               <span>{rawError}</span>
             </p>

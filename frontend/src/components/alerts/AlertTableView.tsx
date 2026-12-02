@@ -152,7 +152,7 @@ export default function AlertTableView({
                         </span>
                       )}
                       {alert.is_flapping && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 text-[10px] font-semibold shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-full bg-down/15 text-down text-[10px] font-semibold shrink-0">
                           Flapping
                         </span>
                       )}

@@ -60,39 +60,39 @@ export interface ConnectivityModuleToolbarProps {
 }
 
 const CHIP_ACTIVE_CLASSES: Record<ToolbarChipTone, string> = {
-  danger: "bg-rose-500 text-white ring-2 ring-rose-500/40",
-  warning: "bg-amber-500 text-black ring-2 ring-amber-500/40",
-  info: "bg-sky-500 text-black ring-2 ring-sky-500/40",
-  success: "bg-emerald-500 text-black ring-2 ring-emerald-500/40",
-  neutral: "bg-slate-400 text-black ring-2 ring-slate-400/40",
+  danger: "bg-down text-accent-fg ring-2 ring-down/40",
+  warning: "bg-warn text-accent-fg ring-2 ring-warn/40",
+  info: "bg-sky-500 text-accent-fg ring-2 ring-sky-500/40",
+  success: "bg-ok text-accent-fg ring-2 ring-ok/40",
+  neutral: "bg-nodata text-accent-fg ring-2 ring-border-input/40",
 };
 
 const CHIP_NONZERO_CLASSES: Record<ToolbarChipTone, string> = {
   danger:
-    "bg-rose-500/15 border border-rose-500/40 text-rose-400 hover:bg-rose-500/25",
+    "bg-down/15 border border-down/40 text-down hover:bg-down/25",
   warning:
-    "bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25",
+    "bg-warn/15 border border-warn/40 text-warn hover:bg-warn/25",
   info: "bg-sky-500/15 border border-sky-500/35 text-sky-300 hover:bg-sky-500/25",
   success:
-    "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20",
+    "bg-ok/10 border border-ok/30 text-ok hover:bg-ok/20",
   neutral:
     "bg-bg-dark border border-border-base text-text-muted hover:text-text-main",
 };
 
 const CHIP_DOT_ACTIVE: Record<ToolbarChipTone, string> = {
   danger: "bg-white",
-  warning: "bg-black",
-  info: "bg-black",
-  success: "bg-black",
-  neutral: "bg-black",
+  warning: "bg-accent-fg",
+  info: "bg-accent-fg",
+  success: "bg-accent-fg",
+  neutral: "bg-accent-fg",
 };
 
 const CHIP_DOT_NONZERO: Record<ToolbarChipTone, string> = {
-  danger: "bg-rose-500",
-  warning: "bg-amber-400",
+  danger: "bg-down",
+  warning: "bg-warn",
   info: "bg-sky-400",
-  success: "bg-emerald-400",
-  neutral: "bg-slate-500",
+  success: "bg-ok",
+  neutral: "bg-nodata",
 };
 
 /**
@@ -204,7 +204,7 @@ export default function ConnectivityModuleToolbar({
                     ? CHIP_DOT_ACTIVE[chip.tone]
                     : chip.count > 0
                       ? `${CHIP_DOT_NONZERO[chip.tone]}${chip.pulse ? " animate-pulse" : ""}`
-                      : "bg-slate-600";
+                      : "bg-nodata";
 
                   return (
                     <button
@@ -248,7 +248,7 @@ export default function ConnectivityModuleToolbar({
               <SlidersHorizontal size={12} className="shrink-0" />
               <span>Filtros</span>
               {activeFiltersCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-accent-green text-black font-mono text-[10px] font-bold">
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-accent-green text-accent-fg font-mono text-[10px] font-bold">
                   {activeFiltersCount}
                 </span>
               )}

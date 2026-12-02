@@ -101,7 +101,7 @@ export function PlatformPicker({
               className={`relative flex items-center gap-3.5 p-3.5 rounded-xl border transition-all cursor-pointer ${
                 selected
                   ? "border-accent-green/60 bg-accent-green/5 shadow-[0_0_15px_rgba(16,185,129,0.08)]"
-                  : "border-border-base bg-bg-dark/40 hover:border-white/20 hover:bg-white/5"
+                  : "border-border-base bg-bg-dark/40 hover:border-border hover:bg-surface-2"
               }`}
             >
               <input
@@ -116,7 +116,7 @@ export function PlatformPicker({
                 className={`w-9 h-9 rounded-lg grid place-items-center shrink-0 ${
                   selected
                     ? "bg-accent-green/20 text-accent-green"
-                    : "bg-white/5 text-text-muted"
+                    : "bg-surface-2 text-text-muted"
                 }`}
               >
                 <Icon size={20} aria-hidden="true" />
@@ -130,8 +130,8 @@ export function PlatformPicker({
               <span
                 className={`w-4 h-4 rounded-full border grid place-items-center shrink-0 ${
                   selected
-                    ? "border-accent-green bg-accent-green text-black"
-                    : "border-white/20 bg-black/30"
+                    ? "border-accent-green bg-accent-green text-accent-fg"
+                    : "border-border bg-surface-2"
                 }`}
                 aria-hidden="true"
               >
@@ -204,7 +204,7 @@ export function InstallationPrerequisites({
                   {info?.scheme === "http" ? "HTTP (laboratorio)" : "HTTPS (puerto 443)"}
                 </strong>{" "}
                 hacia{" "}
-                <code className="px-1 py-0.5 rounded bg-black/40 border border-border-base/70 text-text-main font-mono text-[11px]">
+                <code className="px-1 py-0.5 rounded bg-[rgb(0_0_0/var(--overlay-alpha))] border border-border-base/70 text-text-main font-mono text-[11px]">
                   {controlTarget}
                 </code>
                 . No requiere puertos entrantes.
@@ -218,7 +218,7 @@ export function InstallationPrerequisites({
           </span>
         </li>
         <li className="flex items-start gap-2">
-          <ShieldCheck size={14} className="text-amber-400 shrink-0 mt-0.5" />
+          <ShieldCheck size={14} className="text-warn shrink-0 mt-0.5" />
           <span>
             <strong className="text-text-main font-medium">Proxy y TLS:</strong>{" "}
             Senti9 no hereda variables <code className="font-mono text-[11px]">HTTP_PROXY</code> /{" "}
@@ -255,7 +255,7 @@ export function CommandBlock({
   const heading = useId();
   return (
     <section className="rounded-xl border border-border-base bg-bg-dark/80 overflow-hidden" aria-labelledby={heading}>
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-black/25">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface-2">
         <h4 id={heading} className="font-medium text-xs text-text-main flex items-center gap-2">
           <Terminal size={14} className="text-accent-green" />
           {label}
@@ -274,7 +274,7 @@ export function CommandBlock({
               setTimeout(() => setFeedback(""), 2500);
             }
           }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-text-muted hover:text-text-main hover:bg-white/10 transition-colors disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-text-muted hover:text-text-main hover:bg-fg/10 transition-colors disabled:opacity-40"
         >
           <Copy size={13} />
           {feedback || "Copiar"}
@@ -285,7 +285,7 @@ export function CommandBlock({
       )}
       <div className="p-3">
         {command && compact ? (
-          <details className="group rounded-lg border border-white/5 bg-black/40 overflow-hidden">
+          <details className="group rounded-lg border border-border bg-[rgb(0_0_0/var(--overlay-alpha))] overflow-hidden">
             <summary className="list-none [&::-webkit-details-marker]:hidden [&::marker]:hidden flex items-center justify-between p-3 cursor-pointer text-xs font-mono text-text-muted hover:text-text-main transition-colors select-none">
               <span className="flex items-center gap-2">
                 <Terminal size={13} className="text-accent-green" />
@@ -293,14 +293,14 @@ export function CommandBlock({
               </span>
               <ChevronDown size={14} className="text-text-dim transition-transform duration-200 group-open:rotate-180" />
             </summary>
-            <div className="p-3 pt-0 border-t border-white/5 mt-1">
-              <pre tabIndex={0} className="mt-2 overflow-x-auto font-mono text-[11px] text-emerald-400/90 whitespace-pre p-2 rounded bg-black/60">
+            <div className="p-3 pt-0 border-t border-border mt-1">
+              <pre tabIndex={0} className="mt-2 overflow-x-auto font-mono text-[11px] text-ok/90 whitespace-pre p-2 rounded bg-[rgb(0_0_0/var(--overlay-alpha))]">
                 <code>{command}</code>
               </pre>
             </div>
           </details>
         ) : command ? (
-          <pre tabIndex={0} className="p-3 rounded-lg bg-black/50 border border-white/5 overflow-x-auto font-mono text-xs text-emerald-400/95 leading-relaxed">
+          <pre tabIndex={0} className="p-3 rounded-lg bg-[rgb(0_0_0/var(--overlay-alpha))] border border-border overflow-x-auto font-mono text-xs text-ok/95 leading-relaxed">
             <code>{command}</code>
           </pre>
         ) : (
@@ -384,7 +384,7 @@ export function InstallationInstructions({
             · Linux AMD64 / ARM64
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-full text-xs font-mono font-medium border border-white/10 bg-white/5 text-text-muted">
+        <span className="px-2.5 py-1 rounded-full text-xs font-mono font-medium border border-border bg-surface-2 text-text-muted">
           {profile.distribution === "local"
             ? "Paquete local"
             : publicImage
@@ -402,13 +402,13 @@ export function InstallationInstructions({
           </span>
           <ChevronDown size={15} className="text-text-dim transition-transform duration-200 group-open:rotate-180" />
         </summary>
-        <div className="p-3.5 pt-0 border-t border-white/5 mt-1">
+        <div className="p-3.5 pt-0 border-t border-border mt-1">
           <InstallationPrerequisites platform={profile.platform} />
         </div>
       </details>
 
       {!profile.configured ? (
-        <div role="alert" className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs space-y-1">
+        <div role="alert" className="p-4 rounded-xl border border-warn/30 bg-warn/10 text-warn text-xs space-y-1">
           <strong>La dirección de Sentinel está pendiente.</strong>
           <p>
             Solicita al administrador que configure el servidor de control antes de instalar.
@@ -418,12 +418,12 @@ export function InstallationInstructions({
       ) : (
         <>
           {!profile.distribution_ready && (
-            <p className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs">
+            <p className="p-3 rounded-xl border border-warn/30 bg-warn/10 text-warn text-xs">
               La disponibilidad de esta distribución aún no está confirmada por el administrador.
             </p>
           )}
           {profile.server_url?.startsWith("http:") && (
-            <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs space-y-1">
+            <div className="p-4 rounded-xl border border-warn/30 bg-warn/10 text-warn text-xs space-y-1">
               <strong>Instrucciones de laboratorio local</strong>
               <p>
                 El destino es {profile.server_url}. Para clientes fuera de este equipo, incluida una
@@ -471,7 +471,7 @@ export function InstallationInstructions({
                 </span>
                 <ChevronDown size={15} className="text-text-dim transition-transform duration-200 group-open:rotate-180" />
               </summary>
-              <div className="space-y-4 p-4 border-t border-white/5">
+              <div className="space-y-4 p-4 border-t border-border">
                 <CommandBlock
                   label="1. Comprueba Docker"
                   command={`docker info --format '{{.OSType}}'`}
@@ -496,7 +496,7 @@ export function InstallationInstructions({
                     </p>
                   </section>
                 )}
-                <section className="p-4 rounded-xl border border-white/10 bg-black/20 space-y-3">
+                <section className="p-4 rounded-xl border border-border bg-surface-2 space-y-3">
                   <div>
                     <h4 className="font-medium text-text-main text-xs">3. Prepara tu archivo de token</h4>
                     <p className="text-text-muted text-xs mt-0.5">
@@ -525,7 +525,7 @@ export function InstallationInstructions({
                     Evita comas y saltos de línea.
                   </p>
                   {path && !preparation && (
-                    <p role="alert" className="text-amber-400 text-xs">
+                    <p role="alert" className="text-warn text-xs">
                       Introduce una ruta absoluta válida para{" "}
                       {profile.platform === "windows" ? "Windows" : "Linux"}.
                     </p>
@@ -571,12 +571,12 @@ export function InstallationInstructions({
       <details className="group rounded-xl border border-border-base/70 bg-bg-dark/30 overflow-hidden">
         <summary className="list-none [&::-webkit-details-marker]:hidden [&::marker]:hidden flex items-center justify-between p-3.5 cursor-pointer text-xs font-medium text-text-muted hover:text-text-main transition-colors select-none">
           <span className="flex items-center gap-2">
-            <Wrench size={15} className="text-amber-400" />
+            <Wrench size={15} className="text-warn" />
             <span>Diagnóstico, actualización y opciones avanzadas</span>
           </span>
           <ChevronDown size={15} className="text-text-dim transition-transform duration-200 group-open:rotate-180" />
         </summary>
-        <div className="space-y-4 p-4 border-t border-white/5">
+        <div className="space-y-4 p-4 border-t border-border">
           <p className="text-text-muted text-xs">
             Si el contenedor ya existe, evita repetir <code>docker run</code>. Para actualizar, drena,
             espera a que no haya pendientes y detén el anterior. Conserva el archivo de token y el volumen{" "}
@@ -598,7 +598,7 @@ export function InstallationInstructions({
             label="Reanudar tras comprobar la configuración"
             command={profile.resume_command}
           />
-          <dl className="grid gap-2 sm:grid-cols-2 p-3 rounded-lg bg-black/20 text-xs text-text-muted">
+          <dl className="grid gap-2 sm:grid-cols-2 p-3 rounded-lg bg-surface-2 text-xs text-text-muted">
             <div>
               <dt>Servidor de control</dt>
               <dd className="break-all font-mono text-text-main">{profile.server_url || "Pendiente"}</dd>
@@ -635,7 +635,7 @@ export function InstallationInstructions({
             Descargar perfil para instalador avanzado (JSON)
           </button>
           {downloadError && (
-            <p role="alert" className="text-amber-400 text-xs">
+            <p role="alert" className="text-warn text-xs">
               {downloadError}
             </p>
           )}
@@ -662,7 +662,7 @@ export function Senti9InstallGuide({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm grid place-items-center p-3"
+      className="fixed inset-0 z-50 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm grid place-items-center p-3"
       onClick={onClose}
     >
       <ModalSurface
@@ -685,7 +685,7 @@ export function Senti9InstallGuide({
             </div>
           </div>
           <button
-            className="w-8 h-8 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg grid place-items-center text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors cursor-pointer"
             aria-label="Cerrar guía de instalación"
             onClick={onClose}
           >
@@ -701,7 +701,7 @@ export function Senti9InstallGuide({
           />
           <ol className="space-y-2.5 text-xs">
             <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
-              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-surface-2 border border-border text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
                 1
               </span>
               <div>
@@ -712,7 +712,7 @@ export function Senti9InstallGuide({
               </div>
             </li>
             <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
-              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-surface-2 border border-border text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
                 2
               </span>
               <div>
@@ -723,7 +723,7 @@ export function Senti9InstallGuide({
               </div>
             </li>
             <li className="flex items-start gap-3 p-3 rounded-xl border border-border-base/60 bg-bg-dark/30">
-              <span className="w-6 h-6 rounded-md bg-white/5 border border-white/10 text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-surface-2 border border-border text-accent-green font-mono text-[11px] font-semibold grid place-items-center shrink-0">
                 3
               </span>
               <div>
@@ -742,18 +742,18 @@ export function Senti9InstallGuide({
               </div>
             </li>
           </ol>
-          <p className="p-3 rounded-xl border border-white/5 bg-white/[0.03] text-xs text-text-muted">
+          <p className="p-3 rounded-xl border border-border bg-white/[0.03] text-xs text-text-muted">
             ¿Ya registraste un guardián? Haz clic en <strong>Ver comando</strong> en su fila para consultar los comandos usando tu archivo de token existente.
           </p>
         </div>
-        <footer className="flex items-center justify-between p-4 border-t border-border-base bg-black/20">
+        <footer className="flex items-center justify-between p-4 border-t border-border-base bg-surface-2">
           <p className="text-text-muted text-xs">
             El host debe permanecer encendido y con salida al puerto 443.
           </p>
           {onRegister ? (
             <button
               type="button"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-black font-semibold text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-accent-green/90 text-accent-fg font-semibold text-xs transition-colors cursor-pointer"
               onClick={onRegister}
             >
               Registrar guardián <Terminal size={13} />

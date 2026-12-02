@@ -40,7 +40,7 @@ export default function MaintenanceUpdateModal({
 
   const content = (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
+      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200 font-sans"
       onClick={onClose}
     >
       <div
@@ -135,7 +135,7 @@ export default function MaintenanceUpdateModal({
             <AdminButton capability={`status_page.${({in_progress:"start",completed:"complete",cancelled:"cancel",scheduled:"update"} as const)[status]}`}
               type="submit"
               disabled={submitting || !message.trim()}
-              className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-sm cursor-pointer"
+              className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-accent-fg font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-sm cursor-pointer"
             >
               {submitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
               Publicar Avance

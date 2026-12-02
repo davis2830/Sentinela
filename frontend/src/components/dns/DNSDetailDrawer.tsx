@@ -252,7 +252,7 @@ export default function DNSDetailDrawer({
                 onClick={goPrev}
                 title="Registro anterior (↑)"
                 aria-label="Registro anterior"
-                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 disabled:opacity-30 cursor-pointer !min-h-0 !min-w-0"
+                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer !min-h-0 !min-w-0"
               >
                 <ChevronUp size={15} />
               </button>
@@ -262,7 +262,7 @@ export default function DNSDetailDrawer({
                 onClick={goNext}
                 title="Siguiente registro (↓)"
                 aria-label="Siguiente registro"
-                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 disabled:opacity-30 cursor-pointer !min-h-0 !min-w-0"
+                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer !min-h-0 !min-w-0"
               >
                 <ChevronDown size={15} />
               </button>
@@ -272,7 +272,7 @@ export default function DNSDetailDrawer({
                 rel="noopener noreferrer"
                 title={`Abrir ${record.domain} en nueva pestaña`}
                 aria-label={`Abrir ${record.domain}`}
-                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-accent-green hover:bg-white/10 !min-h-0 !min-w-0"
+                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-accent-green hover:bg-fg/10 !min-h-0 !min-w-0"
               >
                 <ExternalLink size={14} />
               </a>
@@ -281,7 +281,7 @@ export default function DNSDetailDrawer({
                 onClick={onClose}
                 title="Cerrar panel (Esc)"
                 aria-label="Cerrar panel"
-                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-white/10 cursor-pointer !min-h-0 !min-w-0"
+                className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 cursor-pointer !min-h-0 !min-w-0"
               >
                 <X size={16} />
               </button>
@@ -336,7 +336,7 @@ export default function DNSDetailDrawer({
                   type="button"
                   disabled={isScanning}
                   onClick={() => onScan(record)}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-black font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-60 transition-colors cursor-pointer !min-h-0"
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 disabled:opacity-60 transition-colors cursor-pointer !min-h-0"
                 >
                   <RefreshCw
                     size={13}
@@ -359,7 +359,7 @@ export default function DNSDetailDrawer({
                   className={`inline-flex items-center gap-1 h-8 px-3 rounded-full border text-xs font-medium transition-colors !min-h-0 ${
                     linkedTarget.enabled
                       ? "bg-bg-card border-border-base text-text-main hover:border-accent-green/50 hover:text-accent-green"
-                      : "bg-amber-500/10 border-amber-500/40 text-amber-300 hover:bg-amber-500/20"
+                      : "bg-warn/10 border-warn/40 text-warn hover:bg-warn/20"
                   }`}
                 >
                   <ArrowUpRight size={13} className="shrink-0" />
@@ -419,7 +419,7 @@ export default function DNSDetailDrawer({
                     >
                       <CheckCircle2
                         size={13}
-                        className="text-emerald-400 shrink-0"
+                        className="text-ok shrink-0"
                       />
                       <span>Definir como referencia</span>
                     </button>
@@ -465,7 +465,7 @@ export default function DNSDetailDrawer({
                           setMenuOpen(false);
                           onDelete(record);
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer !min-h-0"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-down hover:bg-down/15 cursor-pointer !min-h-0"
                       >
                         <Trash2 size={13} className="shrink-0" />
                         <span>Eliminar registro</span>
@@ -485,8 +485,8 @@ export default function DNSDetailDrawer({
             !linkedTarget.enabled &&
             suggestedTarget &&
             onLinkTarget && (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 flex items-center justify-between gap-2">
-                <div className="text-amber-200 leading-relaxed">
+              <div className="rounded-xl border border-warn/35 bg-warn/10 p-3 flex items-center justify-between gap-2">
+                <div className="text-warn leading-relaxed">
                   Vinculado a <strong>{linkedTarget.name}</strong> (pausado).
                   Existe el target activo <strong>{suggestedTarget.name}</strong>.
                 </div>
@@ -494,7 +494,7 @@ export default function DNSDetailDrawer({
                   type="button"
                   disabled={isLinking}
                   onClick={() => onLinkTarget(record, suggestedTarget)}
-                  className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 hover:bg-amber-500/30 font-semibold cursor-pointer !min-h-0"
+                  className="shrink-0 px-2.5 py-1 rounded-lg bg-warn/20 border border-warn/40 text-warn hover:bg-warn/30 font-semibold cursor-pointer !min-h-0"
                 >
                   Vincular activo
                 </button>
@@ -503,15 +503,15 @@ export default function DNSDetailDrawer({
 
           {/* Contextual Error / Propagating Banner */}
           {state === "error" && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-rose-300">
+            <div className="rounded-xl border border-down/40 bg-down/10 p-3 space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-down">
                 <AlertTriangle size={14} className="shrink-0" />
                 <span>
                   Error de resolución · {getDNSErrorCodeLabel(record)}
                 </span>
               </div>
               {record.last_error_message && (
-                <p className="text-rose-200/90 font-mono text-[11px] break-words">
+                <p className="text-down/90 font-mono text-[11px] break-words">
                   {record.last_error_message}
                 </p>
               )}
@@ -524,8 +524,8 @@ export default function DNSDetailDrawer({
           )}
 
           {state === "propagating" && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+            <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 font-semibold text-warn">
                 <AlertTriangle size={14} className="shrink-0" />
                 <span>
                   {record.propagation_status === "propagating"
@@ -533,7 +533,7 @@ export default function DNSDetailDrawer({
                     : "Cambio reciente dentro de la ventana de TTL"}
                 </span>
               </div>
-              <p className="text-amber-200/90 text-[11px] leading-relaxed">
+              <p className="text-warn/90 text-[11px] leading-relaxed">
                 {record.propagation_status === "propagating"
                   ? "Los resolvers consultados aún devuelven conjuntos de respuestas distintos. Revisa Resolvers consultados abajo."
                   : `El registro cambió hace menos de ${formatDNSTTL(record.ttl || 300)}. Pasará a Fuera de referencia solo si persiste tras el TTL.`}
@@ -544,7 +544,7 @@ export default function DNSDetailDrawer({
                     {activeDiff.removed.map((v, i) => (
                       <div
                         key={`prop-rem-${i}`}
-                        className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 break-all"
+                        className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-down/10 border border-down/25 text-down break-all"
                       >
                         <span className="font-bold select-none">−</span>
                         <span>{v}</span>
@@ -556,7 +556,7 @@ export default function DNSDetailDrawer({
                     {activeDiff.added.map((v, i) => (
                       <div
                         key={`prop-add-${i}`}
-                        className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 break-all"
+                        className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-ok/10 border border-ok/25 text-ok break-all"
                       >
                         <span className="font-bold select-none">+</span>
                         <span>{v}</span>
@@ -575,7 +575,7 @@ export default function DNSDetailDrawer({
                     onClick={() => onAcceptReference(record, "exact")}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-bg-dark border border-border-accent text-text-main hover:border-accent-green hover:text-accent-green font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
                   >
-                    <CheckCircle2 size={12} className="text-emerald-400" />
+                    <CheckCircle2 size={12} className="text-ok" />
                     <span>Definir como referencia</span>
                   </button>
                   {supportsCidr && (
@@ -623,7 +623,7 @@ export default function DNSDetailDrawer({
                         key={`rot-rem-${i}`}
                         className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-bg-dark/70 border border-border-base/70 text-text-muted break-all"
                       >
-                        <span className="font-bold select-none text-rose-300">−</span>
+                        <span className="font-bold select-none text-down">−</span>
                         <span>{v}</span>
                         <span className="ml-auto text-[10px] font-sans opacity-75 shrink-0">
                           {expectedDiff ? "Ref." : "Anterior"}
@@ -651,7 +651,7 @@ export default function DNSDetailDrawer({
                       type="button"
                       disabled={isAcceptingRef}
                       onClick={() => onAcceptReference(record, "cidr")}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-black hover:bg-accent-green/90 font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg hover:bg-accent-green/90 font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
                     >
                       <Network size={12} />
                       <span>Aceptar como rango /24</span>
@@ -736,7 +736,7 @@ export default function DNSDetailDrawer({
                 )}
                 {record.propagation_status === "consistent" &&
                   resolverResults.length > 1 && (
-                    <span className="text-emerald-400/90 font-medium">
+                    <span className="text-ok/90 font-medium">
                       Consistente en {resolverResults.length} resolvers
                     </span>
                   )}
@@ -746,9 +746,9 @@ export default function DNSDetailDrawer({
 
           {/* 2B. REFERENCE SECTION: 1 compact line when matching; expanded diff ONLY when out of reference */}
           {state === "mismatch" ? (
-            <section className="rounded-xl border border-rose-500/40 bg-bg-dark/70 p-3.5 space-y-2.5">
+            <section className="rounded-xl border border-down/40 bg-bg-dark/70 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 font-semibold text-rose-300">
+                <div className="flex items-center gap-1.5 font-semibold text-down">
                   <AlertTriangle size={14} className="shrink-0" />
                   <span>Fuera de referencia</span>
                   <span className="text-[11px] font-normal text-text-dim">
@@ -774,7 +774,7 @@ export default function DNSDetailDrawer({
                   {expectedDiff.removed.map((v, i) => (
                     <div
                       key={`exp-rem-${i}`}
-                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 break-all"
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-down/10 border border-down/25 text-down break-all"
                     >
                       <span className="font-bold select-none">−</span>
                       <span>{v}</span>
@@ -786,7 +786,7 @@ export default function DNSDetailDrawer({
                   {expectedDiff.added.map((v, i) => (
                     <div
                       key={`exp-add-${i}`}
-                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 break-all"
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-ok/10 border border-ok/25 text-ok break-all"
                     >
                       <span className="font-bold select-none">+</span>
                       <span>{v}</span>
@@ -807,7 +807,7 @@ export default function DNSDetailDrawer({
                     onClick={() => onAcceptReference(record, "exact")}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-bg-card border border-border-accent text-text-main hover:border-accent-green hover:text-accent-green font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
                   >
-                    <CheckCircle2 size={12} className="text-emerald-400" />
+                    <CheckCircle2 size={12} className="text-ok" />
                     <span>Aceptar como referencia</span>
                   </button>
 
@@ -831,8 +831,8 @@ export default function DNSDetailDrawer({
             <section className="rounded-xl border border-border-base/80 bg-bg-dark/60 px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 text-text-main">
                 <span className="font-semibold">Referencia</span>
-                <Check size={13} className="text-emerald-400 shrink-0" />
-                <span className="text-emerald-400 font-medium">coincide</span>
+                <Check size={13} className="text-ok shrink-0" />
+                <span className="text-ok font-medium">coincide</span>
                 <span className="text-text-dim">
                   · definida el {refDefinedDate}
                 </span>
@@ -870,7 +870,7 @@ export default function DNSDetailDrawer({
                     onClick={() => onAcceptReference(record, "exact")}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-accent bg-bg-card text-text-main hover:border-accent-green hover:text-accent-green font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer !min-h-0"
                   >
-                    <CheckCircle2 size={12} className="text-emerald-400" />
+                    <CheckCircle2 size={12} className="text-ok" />
                     <span>Definir como referencia</span>
                   </button>
                   {supportsCidr && (
@@ -973,7 +973,7 @@ export default function DNSDetailDrawer({
                             {diff.removed.map((v, i) => (
                               <div
                                 key={`h-rem-${i}`}
-                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-rose-500/10 border border-rose-500/25 text-rose-300 break-all"
+                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-down/10 border border-down/25 text-down break-all"
                               >
                                 <span className="font-bold select-none">−</span>
                                 <span>{v}</span>
@@ -982,7 +982,7 @@ export default function DNSDetailDrawer({
                             {diff.added.map((v, i) => (
                               <div
                                 key={`h-add-${i}`}
-                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 break-all"
+                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-ok/10 border border-ok/25 text-ok break-all"
                               >
                                 <span className="font-bold select-none">+</span>
                                 <span>{v}</span>
@@ -1041,7 +1041,7 @@ export default function DNSDetailDrawer({
                         <span className="inline-flex items-center gap-1.5 text-text-main font-semibold">
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              rr.success ? "bg-emerald-400" : "bg-rose-400"
+                              rr.success ? "bg-ok" : "bg-down"
                             }`}
                           />
                           <span>{rr.resolver}</span>
@@ -1071,7 +1071,7 @@ export default function DNSDetailDrawer({
                           {rr.values.join(", ")}
                         </div>
                       ) : (
-                        <div className="font-mono text-[11px] text-rose-400">
+                        <div className="font-mono text-[11px] text-down">
                           {rr.error_type || "ERROR"}
                           {rr.error_message ? ` · ${rr.error_message}` : ""}
                         </div>

@@ -159,7 +159,7 @@ export default function IncidentsPage() {
             capability="incidents.create"
             type="button"
             onClick={handleOpenCreate}
-            className="flex items-center gap-1.5 bg-accent-green text-black font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo incidente</span>
@@ -235,7 +235,7 @@ export default function IncidentsPage() {
                   }
                   className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                     statusFilter === "active"
-                      ? "bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold"
+                      ? "bg-warn/15 border-warn/40 text-warn font-semibold"
                       : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
                   }`}
                 >
@@ -277,7 +277,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => handleBulkAction("resolve")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-black font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 size={13} />
               Resolver
@@ -287,7 +287,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => handleBulkAction("mitigate")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-500 text-black font-semibold rounded-full text-xs hover:bg-teal-400 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent text-accent-fg font-semibold rounded-full text-xs hover:bg-accent/90 transition-all disabled:opacity-50 cursor-pointer"
             >
               <ShieldAlert size={13} />
               Mitigar
@@ -307,7 +307,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-red text-white font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               {bulkProcessing ? "Eliminando..." : "Eliminar"}

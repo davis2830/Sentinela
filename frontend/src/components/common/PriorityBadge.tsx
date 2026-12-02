@@ -20,7 +20,7 @@ export default function PriorityBadge({ priority, className = '' }: PriorityBadg
       label = 'Crítica';
       break;
     case 'high':
-      styles = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+      styles = 'bg-warn/10 text-warn border-warn/30';
       Icon = AlertTriangle;
       label = 'Alta';
       break;
