@@ -19,7 +19,7 @@ export const THEME_OPTIONS: readonly ThemeOptionMeta[] = [
     value: "system",
     label: "Sistema",
     description: "Sigue la apariencia del sistema operativo",
-    swatchBg: "linear-gradient(135deg, rgb(10 14 20) 50%, rgb(245 247 250) 50%)",
+    swatchBg: "linear-gradient(135deg, rgb(10 14 20) 50%, rgb(226 232 238) 50%)",
     swatchAccent: "rgb(45 212 191)",
   },
   {
@@ -32,9 +32,9 @@ export const THEME_OPTIONS: readonly ThemeOptionMeta[] = [
   {
     value: "light",
     label: "Claro",
-    description: "Superficie diurna de alta legibilidad",
-    swatchBg: "rgb(245 247 250)",
-    swatchAccent: "rgb(15 118 110)",
+    description: "Superficie diurna suave sin reflejo blanco",
+    swatchBg: "rgb(226 232 238)",
+    swatchAccent: "rgb(13 108 100)",
   },
   {
     value: "midnight",

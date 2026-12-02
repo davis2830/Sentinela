@@ -9,7 +9,7 @@
   <script>
     (function () {
       try {
-        var valid = { dark: '#0A0E14', light: '#F5F7FA', midnight: '#0B0E1A' };
+        var valid = { dark: '#0A0E14', light: '#E2E8EE', midnight: '#0B0E1A' };
         var p = localStorage.getItem('sentinel-theme') || 'system';
         var t = p === 'system'
           ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')

@@ -15,7 +15,7 @@ const VALID_PREFERENCES: ReadonlySet<string> = new Set([
 
 const THEME_BG_HEX: Record<ResolvedTheme, string> = {
   dark: "#0A0E14",
-  light: "#F5F7FA",
+  light: "#E2E8EE",
   midnight: "#0B0E1A",
 };
 
