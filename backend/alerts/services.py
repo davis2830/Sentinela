@@ -565,6 +565,22 @@ class AlertService:
             except Exception as exc:
                 logger.warning("Failed to dispatch auto RESOLVED notification: %s", exc)
 
+            # Event-driven recovery check for linked open incidents (no 30s polling daemon)
+            try:
+                from incidents.models import Incident, IncidentAlert
+                from incidents.tasks import schedule_recovery_check
+
+                open_inc_ids = IncidentAlert.objects.filter(
+                    alert_id=alert.id,
+                    incident__organization_id=organization_id,
+                ).exclude(
+                    incident__status__in=[Incident.Status.RESOLVED, Incident.Status.CLOSED]
+                ).values_list("incident_id", flat=True)
+                for inc_id in open_inc_ids:
+                    schedule_recovery_check(inc_id, countdown_seconds=600)
+            except Exception as rec_exc:
+                logger.debug("Skipping recovery schedule for alert %s: %s", alert.id, rec_exc)
+
         return updated_count
 
     @staticmethod
@@ -815,6 +831,48 @@ class AlertService:
         return alert
 
     @staticmethod
+    def _resolve_target_context(organization_id, target_type, target_id):
+        """Resolve human display name and owner_team_id across all 7 connectivity modules."""
+        if not target_type or not target_id:
+            return "", None
+        from django.apps import apps
+        from common.tenant_references import TARGET_MODELS
+
+        label = TARGET_MODELS.get(target_type)
+        if not label:
+            return "", None
+        try:
+            model = apps.get_model(label)
+            obj = model.objects.filter(pk=target_id, organization_id=organization_id).first()
+        except Exception:
+            return "", None
+        if not obj:
+            return "", None
+        name = (
+            getattr(obj, "name", None)
+            or getattr(obj, "domain", None)
+            or getattr(obj, "url", None)
+            or getattr(obj, "endpoint", None)
+            or ""
+        )
+        owner_team_id = getattr(obj, "owner_team_id", None)
+        return str(name).strip()[:255], owner_team_id
+
+    @staticmethod
+    def _build_incident_title(alert, impacted_service=""):
+        """Build a clean Spanish incident title without redundant prefixes or jargon."""
+        raw = (alert.title or "").strip()
+        for prefix in ("Incidente:", "Alerta:", "Alert:"):
+            if raw.lower().startswith(prefix.lower()):
+                raw = raw[len(prefix):].strip()
+        raw = raw.replace(" target ", " recurso ").replace("Target ", "Recurso ")
+        if raw:
+            return raw[:500]
+        if impacted_service:
+            return f"Afectación detectada · {impacted_service}"[:500]
+        return "Afectación operativa detectada"
+
+    @staticmethod
     @transaction.atomic
     def correlate_alert_with_incident(alert):
         """Auto-correlates an alert with an active incident or creates a new incident if critical."""
@@ -846,13 +904,19 @@ class AlertService:
 
         if alert.severity == "critical":
             priority = "critical"
+            impacted_service, owner_team_id = AlertService._resolve_target_context(
+                alert.organization_id, alert.target_type, alert.target_id
+            )
+            title = AlertService._build_incident_title(alert, impacted_service)
             incident = IncidentService.create_incident(
                 organization_id=alert.organization_id,
-                title=f"Incidente: {alert.title}",
+                title=title,
                 description=f"Incidente generado automáticamente por alerta de severidad crítica.\n\nMensaje: {alert.message}",
                 priority=priority,
-                target_type=alert.target_type,
+                impacted_service=impacted_service,
+                target_type=alert.target_type or "",
                 target_id=alert.target_id,
+                assigned_team_id=owner_team_id,
             )
             IncidentService.add_alert(incident.id, alert.id)
             return incident
@@ -878,12 +942,20 @@ class AlertService:
             "info": "medium",
         }
         priority = priority_map.get(alert.severity, "medium")
+        impacted_service, owner_team_id = AlertService._resolve_target_context(
+            organization_id, alert.target_type, alert.target_id
+        )
+        title = AlertService._build_incident_title(alert, impacted_service)
 
         incident = IncidentService.create_incident(
             organization_id=organization_id,
-            title=f"Incidente: {alert.title}",
+            title=title,
             description=f"Incidente elevado manualmente desde alerta.\n\nMensaje: {alert.message}",
             priority=priority,
+            impacted_service=impacted_service,
+            target_type=alert.target_type or "",
+            target_id=alert.target_id,
+            assigned_team_id=owner_team_id,
         )
         IncidentService.add_alert(incident.id, alert.id)
         return incident

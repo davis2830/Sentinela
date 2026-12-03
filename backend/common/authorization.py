@@ -47,7 +47,7 @@ HANDLERS = {
     "security_headers": "SecurityHeaderTestView SecurityHeaderTargetListView SecurityHeaderTargetDetailView SecurityHeaderTargetScanView SecurityHeaderResultListView SecurityHeaderStatsView SecurityHeaderBulkScanView SecurityHeaderBulkActionView",
     "alerts": "AlertRuleListView AlertRuleDetailView AlertRuleSimulateView AlertRuleSnoozeView AlertRuleEvaluateView AlertListView AlertDetailView AlertSnoozeView AlertBulkAcknowledgeView AlertBulkResolveView AlertBulkActionView AlertStatsView AlertCreateIncidentView",
     "notifications": "NotificationChannelListView NotificationChannelDetailView NotificationChannelBulkActionView NotificationListView NotificationDetailView NotificationRetryView NotificationChannelTestView NotificationTestConnectionView NotificationStatsView NotificationExportCsvView",
-    "incidents": "IncidentStatsView IncidentBulkActionView IncidentListView IncidentDetailView IncidentRCAView IncidentCorrelateView IncidentPostmortemDraftView IncidentAssignView IncidentTimelineView IncidentAlertsView",
+    "incidents": "IncidentStatsView IncidentAnalyticsView IncidentSLAPolicyView IncidentBulkActionView IncidentListView IncidentDetailView IncidentAcknowledgeView IncidentRespondersView IncidentResponderDetailView IncidentRCAView IncidentCorrelateView IncidentPostmortemDraftView IncidentAssignView IncidentTimelineView IncidentAlertsView",
     "maintenance": "MaintenanceWindowStatsView MaintenanceWindowBulkActionView MaintenanceWindowListView MaintenanceWindowDetailView MaintenanceWindowStartView MaintenanceWindowCompleteView MaintenanceWindowCancelView MaintenanceWindowProgressUpdateView",
     "reports": "ReportListView ReportLiveSLAMetricsView ReportBulkActionView ReportDetailView ReportExportCSVView ReportExportPDFView",
     "status_page": "StatusPageListView StatusPageDetailView StatusPageSetDefaultView StatusPageConfigView StatusPageStatsView StatusPageAvailableTargetsView MaintenanceListView MaintenanceBulkActionView MaintenanceDetailView MaintenanceUpdateView SubscriberListView SubscriberDeleteView SubscriberExportCSVView",
@@ -179,6 +179,10 @@ def required_permissions(request, view):
         action = {"acknowledged": "acknowledge", "resolved": "resolve"}.get(status, "update")
     elif name in {
         "IncidentAssignView",
+        "IncidentAcknowledgeView",
+        "IncidentRespondersView",
+        "IncidentResponderDetailView",
+        "IncidentCorrelateView",
         "IncidentRCAView",
         "IncidentTimelineView",
         "IncidentAlertsView",

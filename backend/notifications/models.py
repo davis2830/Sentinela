@@ -104,6 +104,11 @@ class Notification(BaseModel):
     )
     severity = models.CharField(max_length=20, default="info", blank=True)
     event_type = models.CharField(max_length=50, default="alert_triggered", blank=True)
+    payload = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Structured JSON payload for webhook automation deliveries.",
+    )
     duration_ms = models.PositiveIntegerField(
         default=0,
         help_text="Tiempo de respuesta de la API/SMTP en ms",

@@ -5,6 +5,9 @@ import hooks from 'eslint-plugin-react-hooks';
 const LITERAL_COLOR_CLASS_PATTERN =
   '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
 
+const STRICT_INCIDENTS_COLOR_PATTERN =
+  '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose|sky|blue|indigo|purple|violet|cyan|pink|orange)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
+
 const LITERAL_COLOR_MESSAGE =
   'Usa tokens semánticos del tema (bg, surface, surface-2, border, border-input, fg, muted, accent, accent-fg, ok, warn, down, nodata) en lugar de colores literales.';
 
@@ -36,6 +39,26 @@ export default [
         },
         {
           selector: `TemplateElement[value.raw=/${LITERAL_COLOR_CLASS_PATTERN}/]`,
+          message: LITERAL_COLOR_MESSAGE,
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/pages/IncidentsPage.tsx',
+      'src/pages/workspaces/useIncidentsWorkspace.tsx',
+      'src/components/incidents/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `Literal[value=/${STRICT_INCIDENTS_COLOR_PATTERN}/]`,
+          message: LITERAL_COLOR_MESSAGE,
+        },
+        {
+          selector: `TemplateElement[value.raw=/${STRICT_INCIDENTS_COLOR_PATTERN}/]`,
           message: LITERAL_COLOR_MESSAGE,
         },
       ],

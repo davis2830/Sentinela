@@ -74,8 +74,11 @@ const CHANNEL_TYPES: { type: ChannelType; name: string; description: string; ico
 const AVAILABLE_EVENTS = [
   { id: 'alert_triggered', label: 'Alerta Disparada', desc: 'Cuando una métrica cruza el umbral' },
   { id: 'alert_resolved', label: 'Alerta Resuelta', desc: 'Cuando el servicio vuelve a la normalidad' },
-  { id: 'incident_opened', label: 'Incidente Creado', desc: 'Cuando se abre un incidente operativo' },
-  { id: 'incident_resolved', label: 'Incidente Resuelto', desc: 'Cuando el post-mortem/resolución concluye' },
+  { id: 'incident_opened', label: 'Incidente Abierto', desc: 'Cuando se abre un incidente operativo' },
+  { id: 'incident_acknowledged', label: 'Incidente Reconocido', desc: 'Cuando una persona reconoce el incidente (MTTA)' },
+  { id: 'incident_assigned', label: 'Asignación de Incidente', desc: 'Cuando cambia el responsable o equipo asignado' },
+  { id: 'incident_sla_breached', label: 'Incumplimiento de SLA', desc: 'Cuando un incidente abierto excede su meta SLA' },
+  { id: 'incident_resolved', label: 'Incidente Resuelto', desc: 'Cuando el incidente queda resuelto con veredicto SLA' },
   { id: 'maintenance', label: 'Mantenimiento Programado', desc: 'Avisos de ventanas de mantenimiento' },
 ];
 
@@ -106,9 +109,11 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
   const [useTls, setUseTls] = useState(true);
   const [fromEmail, setFromEmail] = useState('');
 
-  // Custom Webhook headers
+  // Custom Webhook headers & HMAC secret
   const [customHeaderKey, setCustomHeaderKey] = useState('');
   const [customHeaderValue, setCustomHeaderValue] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const hasExistingSecret = Boolean(channel?.config && (channel.config as Record<string, unknown>).has_secret);
 
   // Smart Routing & Fatigue
   const [minSeverity, setMinSeverity] = useState<NotificationSeverity>('info');
@@ -178,6 +183,9 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
       conf.webhook_url = webhookUrl.trim();
       if (channelType === 'webhook' && customHeaderKey.trim()) {
         conf.headers = { [customHeaderKey.trim()]: customHeaderValue.trim() };
+      }
+      if (channelType === 'webhook' && webhookSecret.trim()) {
+        conf.secret = webhookSecret.trim();
       }
     } else if (channelType === 'email') {
       const emailList = recipients
@@ -520,24 +528,43 @@ export default function ChannelForm({ channel, onSubmit, onClose }: ChannelFormP
                 )}
 
                 {channelType === 'webhook' && (
-                  <div className="grid grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-xs font-mono text-text-dim mb-1">Encabezado Custom (Key)</label>
-                      <input
-                        type="text"
-                        placeholder="ej. Authorization / X-Sentinel-Secret"
-                        value={customHeaderKey}
-                        onChange={(e) => setCustomHeaderKey(e.target.value)}
-                        className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs font-mono text-text-main"
-                      />
+                  <div className="space-y-3 pt-2">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-mono text-text-dim mb-1">Encabezado Custom (Key)</label>
+                        <input
+                          type="text"
+                          placeholder="ej. Authorization / X-Custom-Key"
+                          value={customHeaderKey}
+                          onChange={(e) => setCustomHeaderKey(e.target.value)}
+                          className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs font-mono text-text-main"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-mono text-text-dim mb-1">Valor del Encabezado</label>
+                        <input
+                          type="text"
+                          placeholder="ej. Bearer token123"
+                          value={customHeaderValue}
+                          onChange={(e) => setCustomHeaderValue(e.target.value)}
+                          className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs font-mono text-text-main"
+                        />
+                      </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-mono text-text-dim mb-1">Valor del Encabezado</label>
+                      <label className="block text-xs font-mono text-text-dim mb-1">
+                        Secreto de firma HMAC (opcional · cabecera X-Sentinel-Signature)
+                      </label>
                       <input
-                        type="text"
-                        placeholder="ej. Bearer token123"
-                        value={customHeaderValue}
-                        onChange={(e) => setCustomHeaderValue(e.target.value)}
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder={
+                          hasExistingSecret
+                            ? 'Configurado (dejar vacío para mantener el secreto actual)'
+                            : 'Firma SHA-256 sobre timestamp.cuerpo para verificar autenticidad'
+                        }
+                        value={webhookSecret}
+                        onChange={(e) => setWebhookSecret(e.target.value)}
                         className="w-full bg-bg-card border border-border-base rounded-xl px-3 py-1.5 text-xs font-mono text-text-main"
                       />
                     </div>

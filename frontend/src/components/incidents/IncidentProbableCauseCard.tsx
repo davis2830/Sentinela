@@ -114,6 +114,40 @@ export default function IncidentProbableCauseCard({
     }
   };
 
+  const hasEvidence = Boolean(pc?.summary && pc.confidence !== "none") || signals.length > 0;
+
+  if (!hasEvidence) {
+    return (
+      <div
+        aria-label="Causa probable correlacionada"
+        className="rounded-xl border border-border bg-surface-2/40 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+      >
+        <span className="flex items-center gap-2 min-w-0 text-muted truncate">
+          <Sparkles size={13} className="text-muted shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            Causa probable: sin evidencia previa detectada
+          </span>
+        </span>
+        {hasTarget && (
+          <AdminButton
+            capability="incidents.update"
+            type="button"
+            disabled={correlating}
+            onClick={() => void handleRecorrelate()}
+            className="inline-flex items-center gap-1 rounded-lg border border-border-input bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:text-fg hover:border-accent disabled:opacity-50 cursor-pointer shrink-0 !min-h-0"
+          >
+            {correlating ? (
+              <Loader2 size={11} className="animate-spin" />
+            ) : (
+              <RefreshCw size={11} />
+            )}
+            <span>Re-analizar</span>
+          </AdminButton>
+        )}
+      </div>
+    );
+  }
+
   return (
     <section
       aria-label="Causa probable correlacionada"

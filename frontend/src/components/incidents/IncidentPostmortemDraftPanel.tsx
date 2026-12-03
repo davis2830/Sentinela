@@ -3,6 +3,8 @@ import { Check, Copy, FileText, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { api } from "../../services/api";
 import { apiFailure } from "../../services/errors";
 import type { PostmortemDraft } from "../../types/incidents";
+import IncidentSLABadge from "./IncidentSLABadge";
+import { formatIncidentDuration } from "./incidentFormatters";
 
 export default function IncidentPostmortemDraftPanel({
   incidentId,
@@ -103,29 +105,33 @@ export default function IncidentPostmortemDraftPanel({
 
       {draft && (
         <div className="space-y-3">
+          {draft.sla_summary && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <IncidentSLABadge sla={draft.sla_summary} compact={false} />
+              {draft.people_activity && draft.people_activity.length > 0 && (
+                <span className="text-[11px] text-muted font-mono">
+                  {draft.people_activity.length} personas involucradas
+                </span>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-lg border border-border bg-surface px-2.5 py-2">
               <span className="block text-[10px] text-muted">Duración</span>
               <strong className="font-mono text-fg">
-                {draft.metrics.duration_minutes != null
-                  ? `${draft.metrics.duration_minutes} min`
-                  : "—"}
+                {formatIncidentDuration(draft.metrics.duration_minutes)}
               </strong>
             </div>
             <div className="rounded-lg border border-border bg-surface px-2.5 py-2">
               <span className="block text-[10px] text-muted">MTTA</span>
               <strong className="font-mono text-fg">
-                {draft.metrics.mtta_minutes != null
-                  ? `${draft.metrics.mtta_minutes} min`
-                  : "—"}
+                {formatIncidentDuration(draft.metrics.mtta_minutes)}
               </strong>
             </div>
             <div className="rounded-lg border border-border bg-surface px-2.5 py-2">
               <span className="block text-[10px] text-muted">MTTR</span>
               <strong className="font-mono text-fg">
-                {draft.metrics.mttr_minutes != null
-                  ? `${draft.metrics.mttr_minutes} min`
-                  : "—"}
+                {formatIncidentDuration(draft.metrics.mttr_minutes)}
               </strong>
             </div>
             <div className="rounded-lg border border-border bg-surface px-2.5 py-2">

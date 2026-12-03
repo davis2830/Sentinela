@@ -23,14 +23,6 @@ def evaluate_alert_rules():
     try:
         alerts_created = AlertEvaluatorService.evaluate_all_rules()
         logger.info("Alert evaluation complete: %d alerts created.", alerts_created)
-        try:
-            from incidents.services import IncidentService
-
-            auto_closed = IncidentService.auto_close_recovered_incidents()
-            if auto_closed:
-                logger.info("Auto-closed %d recovered incident(s).", auto_closed)
-        except Exception as inc_exc:
-            logger.exception("Error auto-closing recovered incidents: %s", inc_exc)
         return alerts_created
     except Exception as exc:
         logger.exception("Error evaluating alert rules: %s", exc)

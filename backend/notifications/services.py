@@ -100,12 +100,21 @@ class NotificationChannelService:
         quiet_hours_critical_override=True,
     ):
         """Create a new notification channel with smart routing configuration."""
-        validate_beta_channel(organization_id, channel_type, config or {})
+        from common.crypto import encrypt_string
+
+        safe_cfg = dict(config or {})
+        safe_cfg.pop("has_secret", None)
+        if isinstance(safe_cfg.get("secret"), str) and safe_cfg["secret"].strip():
+            safe_cfg["secret"] = encrypt_string(safe_cfg["secret"].strip())
+        elif "secret" in safe_cfg and not safe_cfg["secret"]:
+            safe_cfg.pop("secret", None)
+
+        validate_beta_channel(organization_id, channel_type, safe_cfg)
         return NotificationChannel.objects.create(
             organization_id=organization_id,
             name=name,
             channel_type=channel_type,
-            config=config or {},
+            config=safe_cfg,
             enabled=enabled,
             description=description,
             min_severity=min_severity,
@@ -120,10 +129,28 @@ class NotificationChannelService:
     @staticmethod
     @transaction.atomic
     def update_channel(channel_id, organization_id, **fields):
-        """Update an existing notification channel."""
+        """Update an existing notification channel (encrypts webhook secret & preserves existing when omitted)."""
+        from common.crypto import encrypt_string
+
         channel = NotificationChannel.objects.get(
             id=channel_id, organization_id=organization_id
         )
+        if "config" in fields and isinstance(fields["config"], dict):
+            next_cfg = dict(fields["config"])
+            next_cfg.pop("has_secret", None)
+            existing_secret = (channel.config or {}).get("secret")
+            if "secret" in next_cfg:
+                raw_secret = next_cfg["secret"]
+                if isinstance(raw_secret, str) and raw_secret.strip():
+                    next_cfg["secret"] = encrypt_string(raw_secret.strip())
+                elif existing_secret:
+                    next_cfg["secret"] = existing_secret
+                else:
+                    next_cfg.pop("secret", None)
+            elif existing_secret:
+                next_cfg["secret"] = existing_secret
+            fields["config"] = next_cfg
+
         validate_beta_channel(organization_id, fields.get("channel_type", channel.channel_type),
                               fields.get("config", channel.config))
         for field, value in fields.items():
@@ -652,32 +679,59 @@ class TeamsDeliveryHandler:
 
 
 class WebhookDeliveryHandler:
-    """Handles generic webhook notification delivery."""
+    """Handles generic webhook notification delivery with structured JSON, event_id and HMAC-SHA256 signing."""
 
     @staticmethod
     def send(channel, notification):
+        import hashlib
+        import hmac
+        import json
+        from common.crypto import decrypt_string
+
         t0 = time.monotonic()
         config = channel.config or {}
         webhook_url = config.get("webhook_url")
-        headers = config.get("headers", {})
+        headers = dict(config.get("headers") or {})
 
         if not webhook_url:
             raise ValueError("No webhook_url configured for webhook channel.")
 
-        payload = {
+        unix_ts = str(int(time.time()))
+        event_id = str(notification.id)
+        event_type = getattr(notification, "event_type", "alert_triggered") or "alert_triggered"
+
+        body = {
+            "event_id": event_id,
+            "event_type": event_type,
+            "timestamp": int(unix_ts),
             "title": notification.title,
             "message": notification.message,
             "severity": getattr(notification, "severity", "info"),
-            "event_type": getattr(notification, "event_type", "alert_triggered"),
             "alert_id": str(notification.alert_id) if notification.alert_id else None,
-            "notification_id": str(notification.id),
+            "notification_id": event_id,
         }
+        structured = getattr(notification, "payload", None)
+        if isinstance(structured, dict) and structured:
+            body["data"] = structured
+
+        raw_body = json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+        headers["Content-Type"] = "application/json"
+        headers["X-Sentinel-Event"] = event_type
+        headers["X-Sentinel-Event-Id"] = event_id
+        headers["X-Sentinel-Timestamp"] = unix_ts
+
+        raw_secret = config.get("secret")
+        if raw_secret:
+            secret = decrypt_string(str(raw_secret))
+            signing_input = f"{unix_ts}.{raw_body}".encode("utf-8")
+            digest = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).hexdigest()
+            headers["X-Sentinel-Signature"] = f"sha256={digest}"
 
         response = safe_http.post(
             webhook_url,
-            json=payload,
+            data=raw_body.encode("utf-8"),
             headers=headers,
-            timeout=10,
+            timeout=5,
         )
         duration_ms = int((time.monotonic() - t0) * 1000)
         response.raise_for_status()

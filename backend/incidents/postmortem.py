@@ -32,9 +32,13 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
     """Assemble a structured + Markdown postmortem draft strictly from real DB records."""
     from alerts.models import Alert
     from .correlation import analyze_probable_cause
+    from .services import IncidentService
+    from .sla import evaluate_incident_sla, format_duration_es
 
     now = now or timezone.now()
     org_id = incident.organization_id
+    sla_summary = evaluate_incident_sla(incident, now=now)
+    people_activity = IncidentService.get_people_activity(incident)
 
     probable = incident.probable_cause if isinstance(incident.probable_cause, dict) and incident.probable_cause else None
     if not probable and incident.target_type and incident.target_id:
@@ -158,6 +162,13 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
     participants_label = ", ".join(participants_set) if participants_set else "Solo automatización del sistema"
     team_label = incident.assigned_team_name or "Sin equipo asignado"
 
+    role_labels_es = {
+        "commander": "Responsable",
+        "responder": "Participante",
+        "observer": "Observador",
+        "contributor": "Colaborador",
+    }
+
     md_lines = [
         f"# Postmortem: {incident.title}",
         "",
@@ -166,18 +177,43 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
         f"- **Estado actual:** {incident.status} · **Prioridad:** {incident.priority}",
         f"- **Equipo:** {team_label} · **Participantes:** {participants_label}",
         f"- **Inicio:** {_fmt_utc(incident.opened_at)}",
-        f"- **Reconocimiento (MTTA):** {_fmt_utc(incident.acknowledged_at)} ({_format_minutes_es(mtta_min)})",
-        f"- **Resolución (MTTR):** {_fmt_utc(incident.resolved_at or incident.closed_at)} ({_format_minutes_es(mttr_min)})",
+        f"- **Reconocimiento (MTTA):** {_fmt_utc(incident.acknowledged_at)} ({_format_minutes_es(mtta_min)} · meta {format_duration_es(sla_summary['response']['target_minutes'])})",
+        f"- **Resolución (MTTR):** {_fmt_utc(incident.resolved_at or incident.closed_at)} ({_format_minutes_es(mttr_min)} · meta {format_duration_es(sla_summary['resolution']['target_minutes'])})",
+        f"- **Veredicto SLA:** {sla_summary['verdict_label']}{' (estimado)' if sla_summary.get('is_estimated') else ''}",
         f"- **Duración total:** {_format_minutes_es(duration_min)} · **Alertas vinculadas:** {len(alerts)}",
         "",
-        "## Causa raíz",
-        suggested_root_cause,
-        "",
-        "## Resolución",
-        suggested_resolution,
-        "",
-        "## Cronología de eventos",
+        "## Equipo y participación",
     ]
+    if people_activity:
+        md_lines.append("| Persona | Rol | Respuesta individual | Acciones |")
+        md_lines.append("| :--- | :--- | :--- | :--- |")
+        for person in people_activity:
+            role_es = role_labels_es.get(person["role"], person["role"])
+            resp_str = (
+                format_duration_es(person["response_minutes"])
+                if person["response_minutes"] is not None
+                else "—"
+            )
+            act_summary = (
+                f"{person['total_actions']} total "
+                f"({person['notes_count']} notas, {person['status_changes_count']} cambios de estado)"
+            )
+            md_lines.append(f"| {person['name']} | {role_es} | {resp_str} | {act_summary} |")
+    else:
+        md_lines.append("- Sin participación humana registrada.")
+
+    md_lines.extend(
+        [
+            "",
+            "## Causa raíz",
+            suggested_root_cause,
+            "",
+            "## Resolución",
+            suggested_resolution,
+            "",
+            "## Cronología de eventos",
+        ]
+    )
     if timeline:
         for item in timeline:
             ts = (item["at"] or "—")[:19].replace("T", " ") + (" UTC" if item["at"] else "")
@@ -202,6 +238,8 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
         "impacted_service": service_label,
         "assigned_team": incident.assigned_team_name or None,
         "participants": participants_set,
+        "sla_summary": sla_summary,
+        "people_activity": people_activity,
         "metrics": {
             "opened_at": incident.opened_at.isoformat() if incident.opened_at else None,
             "acknowledged_at": incident.acknowledged_at.isoformat() if incident.acknowledged_at else None,

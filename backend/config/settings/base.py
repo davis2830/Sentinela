@@ -278,6 +278,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "monitoring.purge_telemetry",
         "schedule": 86400.0 * 7,  # Every 7 days
     },
+    "reconcile-incidents-sla-every-10m": {
+        "task": "incidents.reconcile",
+        "schedule": 600.0,
+    },
 }
 
 

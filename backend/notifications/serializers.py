@@ -11,6 +11,12 @@ class NotificationChannelSerializer(serializers.ModelSerializer):
         user = getattr(self.context.get('request'), 'user', None)
         if not user or not (user.is_staff or user.is_superuser) or getattr(getattr(self.context.get('request'), 'auth', None), 'scope', None) == 'read':
             data['config'] = {}
+        elif isinstance(data.get('config'), dict):
+            safe_cfg = dict(data['config'])
+            if 'secret' in safe_cfg:
+                has_secret = bool(safe_cfg.pop('secret', None))
+                safe_cfg['has_secret'] = has_secret
+            data['config'] = safe_cfg
         return data
 
     class Meta:

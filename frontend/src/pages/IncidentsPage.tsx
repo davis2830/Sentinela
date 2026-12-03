@@ -9,27 +9,39 @@ import IncidentForm from "../components/incidents/IncidentForm";
 import IncidentCard from "../components/incidents/IncidentCard";
 import IncidentTableView from "../components/incidents/IncidentTableView";
 import IncidentDetailDrawer from "../components/incidents/IncidentDetailDrawer";
+import IncidentKPIStrip from "../components/incidents/IncidentKPIStrip";
+import IncidentPeoplePanel from "../components/incidents/IncidentPeoplePanel";
+import IncidentSLAPolicyModal from "../components/incidents/IncidentSLAPolicyModal";
+import { CONNECTIVITY_MODULES } from "../components/incidents/incidentFormatters";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
 import { usePersistentDensity } from "../hooks/usePersistentViewMode";
 import {
   AlertOctagon,
-  Plus,
-  Loader2,
-  Trash2,
   CheckCircle2,
-  XCircle,
+  Loader2,
+  Plus,
   ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  XCircle,
 } from "lucide-react";
 
 export default function IncidentsPage() {
   const queryClient = useQueryClient();
   const {
     navigate,
+    organizationId,
     selectedIncident,
+    activeIncident,
     setSelectedIncident,
+    timelineFilterActor,
+    setTimelineFilterActor,
+    acknowledgeMutation,
     showForm,
     setShowForm,
+    showSlaPolicyModal,
+    setShowSlaPolicyModal,
     editingIncident,
     setEditingIncident,
     deleteTarget,
@@ -42,6 +54,12 @@ export default function IncidentsPage() {
     setStatusFilter,
     priorityFilter,
     setPriorityFilter,
+    slaFilter,
+    setSlaFilter,
+    moduleFilter,
+    setModuleFilter,
+    onlyMine,
+    setOnlyMine,
     viewMode,
     setViewMode,
     selectedIds,
@@ -60,6 +78,8 @@ export default function IncidentsPage() {
     teamAssigneeState,
     setTeamAssigneeState,
     autoRefresh,
+    stats,
+    hasNotificationChannels,
     isLoading,
     teams,
     timelineEvents,
@@ -128,16 +148,35 @@ export default function IncidentsPage() {
       label: "Cerrados",
       count: allIncidents.filter((i) => i.status === "closed").length,
       tone: "neutral",
-      hideWhenZero: true,
     },
   ];
 
   const activeFiltersCount =
     (priorityFilter !== "all" ? 1 : 0) +
+    (slaFilter !== "all" ? 1 : 0) +
+    (moduleFilter !== "all" ? 1 : 0) +
+    (onlyMine ? 1 : 0) +
     (statusFilter === "active" || statusFilter === "identified" ? 1 : 0);
 
+  const resetAllFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("all");
+    setPriorityFilter("all");
+    setSlaFilter("all");
+    setModuleFilter("all");
+    setOnlyMine(false);
+  };
+
+  const hasAnyFilter =
+    Boolean(searchTerm) ||
+    statusFilter !== "all" ||
+    priorityFilter !== "all" ||
+    slaFilter !== "all" ||
+    moduleFilter !== "all" ||
+    onlyMine;
+
   return (
-    <div className="compact-workspace space-y-6 animate-in fade-in duration-300 font-sans">
+    <div className="compact-workspace space-y-5 animate-in fade-in duration-300 font-sans">
       <NOCPageHeader
         queryKeys={[
           "incidents-list",
@@ -147,26 +186,47 @@ export default function IncidentsPage() {
           "org-members-select",
           "teams-list-select",
         ]}
-        title="Gestión de Incidentes"
-        badgeText="CENTRO DE INCIDENTES"
-        description="Ciclo de vida ITIL/SRE, asignación de responsables, RCA colaborativo y control de MTTR."
-        icon={<AlertOctagon size={26} />}
+        title="Incidentes"
+        badgeText="INCIDENTES"
+        description="Seguimiento de incidentes, metas SLA, responsables y análisis postmortem."
+        icon={<AlertOctagon size={24} />}
         autoRefresh={{
           enabled: autoRefresh.enabled,
           countdown: autoRefresh.countdown,
           onToggle: autoRefresh.toggle,
         }}
         actions={
-          <AdminButton
-            capability="incidents.create"
-            type="button"
-            onClick={handleOpenCreate}
-            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
-          >
-            <Plus size={15} />
-            <span>Nuevo incidente</span>
-          </AdminButton>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSlaPolicyModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border-input bg-surface text-fg hover:border-accent text-xs font-medium transition-colors cursor-pointer"
+            >
+              <ShieldCheck size={14} className="text-accent" />
+              <span>Política SLA</span>
+            </button>
+            <AdminButton
+              capability="incidents.create"
+              type="button"
+              onClick={handleOpenCreate}
+              className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
+            >
+              <Plus size={15} />
+              <span>Abrir incidente</span>
+            </AdminButton>
+          </div>
         }
+      />
+
+      <IncidentKPIStrip
+        stats={stats}
+        onQuickFilterActive={() => {
+          setSlaFilter("all");
+          setStatusFilter(statusFilter === "active" ? "all" : "active");
+        }}
+        onQuickFilterSla={(next) => {
+          setSlaFilter(slaFilter === next ? "all" : next);
+        }}
       />
 
       <ModuleToolbar
@@ -190,14 +250,11 @@ export default function IncidentsPage() {
         }
         statusChips={statusChips}
         activeFiltersCount={activeFiltersCount}
-        onResetFilters={() => {
-          setPriorityFilter("all");
-          setStatusFilter("all");
-        }}
+        onResetFilters={resetAllFilters}
         filterContent={
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div>
-              <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono mb-1.5">
+              <span className="block text-[11px] uppercase tracking-wider text-muted font-mono mb-1.5">
                 Prioridad
               </span>
               <div className="grid grid-cols-2 gap-1.5">
@@ -216,8 +273,8 @@ export default function IncidentsPage() {
                     onClick={() => setPriorityFilter(opt.id)}
                     className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                       priorityFilter === opt.id
-                        ? "bg-accent-green/15 border-accent-green/40 text-accent-green font-semibold"
-                        : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                        ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                        : "bg-surface-2 border-border text-muted hover:text-fg"
                     }`}
                   >
                     {opt.label}
@@ -225,38 +282,81 @@ export default function IncidentsPage() {
                 ))}
               </div>
             </div>
+
             <div>
-              <span className="block text-[11px] uppercase tracking-wider text-text-dim font-mono mb-1.5">
-                Estados adicionales
+              <span className="block text-[11px] uppercase tracking-wider text-muted font-mono mb-1.5">
+                Estado SLA
               </span>
               <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStatusFilter(statusFilter === "active" ? "all" : "active")
-                  }
-                  className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                    statusFilter === "active"
-                      ? "bg-warn/15 border-warn/40 text-warn font-semibold"
-                      : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
-                  }`}
-                >
-                  Solo activos
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStatusFilter(statusFilter === "identified" ? "all" : "identified")
-                  }
-                  className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                    statusFilter === "identified"
-                      ? "bg-sky-500/15 border-sky-500/40 text-sky-300 font-semibold"
-                      : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
-                  }`}
-                >
-                  Identificados
-                </button>
+                {(
+                  [
+                    { id: "all", label: "Todos" },
+                    { id: "breached", label: "Fuera de SLA" },
+                    { id: "at_risk", label: "En riesgo" },
+                    { id: "met", label: "Dentro de SLA" },
+                    { id: "partial", label: "SLA parcial" },
+                    { id: "paused", label: "Pausado" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSlaFilter(opt.id)}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                      slaFilter === opt.id
+                        ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                        : "bg-surface-2 border-border text-muted hover:text-fg"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] uppercase tracking-wider text-muted font-mono mb-1.5">
+                Módulo de conectividad
+              </span>
+              <select
+                value={moduleFilter}
+                onChange={(e) => setModuleFilter(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-surface-2 border border-border-input text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+              >
+                <option value="all">Todos los módulos</option>
+                {CONNECTIVITY_MODULES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-border">
+              <button
+                type="button"
+                onClick={() =>
+                  setStatusFilter(statusFilter === "active" ? "all" : "active")
+                }
+                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                  statusFilter === "active"
+                    ? "bg-warn/15 border-warn/40 text-warn font-semibold"
+                    : "bg-surface-2 border-border text-muted hover:text-fg"
+                }`}
+              >
+                Solo activos
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnlyMine((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                  onlyMine
+                    ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                    : "bg-surface-2 border-border text-muted hover:text-fg"
+                }`}
+              >
+                Asignados a mí
+              </button>
             </div>
           </div>
         }
@@ -279,7 +379,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => handleBulkAction("resolve")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-green/90 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent text-accent-fg font-semibold rounded-full text-xs hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
             >
               <CheckCircle2 size={13} />
               Resolver
@@ -289,7 +389,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => handleBulkAction("mitigate")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent text-accent-fg font-semibold rounded-full text-xs hover:bg-accent/90 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-surface border border-border-input text-fg hover:border-accent font-semibold rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
             >
               <ShieldAlert size={13} />
               Mitigar
@@ -299,7 +399,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => handleBulkAction("close")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-bg-card border border-border-base text-text-muted hover:text-text-main font-semibold rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-surface border border-border-input text-muted hover:text-fg font-semibold rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
             >
               <XCircle size={13} />
               Cerrar
@@ -309,7 +409,7 @@ export default function IncidentsPage() {
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-down text-accent-fg font-semibold rounded-full text-xs hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               {bulkProcessing ? "Eliminando..." : "Eliminar"}
@@ -320,7 +420,7 @@ export default function IncidentsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
+          <Loader2 className="animate-spin text-accent" size={32} />
         </div>
       ) : filteredIncidents.length > 0 ? (
         viewMode === "grid" ? (
@@ -361,25 +461,19 @@ export default function IncidentsPage() {
           capability="incidents.create"
           icon={AlertOctagon}
           title={
-            searchTerm || statusFilter !== "all" || priorityFilter !== "all"
+            hasAnyFilter
               ? "No se encontraron incidentes con los filtros aplicados"
               : "No hay incidentes operativos reportados"
           }
           description={
-            searchTerm || statusFilter !== "all" || priorityFilter !== "all"
+            hasAnyFilter
               ? "Prueba otro término de búsqueda o restablece los filtros seleccionados."
               : "Todos los servicios operan sin incidentes abiertos."
           }
-          actionLabel={
-            searchTerm || statusFilter !== "all" || priorityFilter !== "all"
-              ? "Limpiar filtros"
-              : "Nuevo incidente"
-          }
+          actionLabel={hasAnyFilter ? "Limpiar filtros" : "Abrir incidente"}
           onAction={() => {
-            if (searchTerm || statusFilter !== "all" || priorityFilter !== "all") {
-              setSearchTerm("");
-              setStatusFilter("all");
-              setPriorityFilter("all");
+            if (hasAnyFilter) {
+              resetAllFilters();
             } else {
               handleOpenCreate();
             }
@@ -388,7 +482,7 @@ export default function IncidentsPage() {
       )}
 
       <IncidentDetailDrawer
-        incident={selectedIncident}
+        incident={activeIncident}
         activeTab={drawerTab}
         onTabChange={setDrawerTab}
         onClose={() => setSelectedIncident(null)}
@@ -401,6 +495,7 @@ export default function IncidentsPage() {
         isLoadingTimeline={isLoadingTimeline}
         linkedAlerts={linkedAlerts || []}
         teams={teams}
+        hasNotificationChannels={hasNotificationChannels}
         noteInput={noteInput}
         onNoteInputChange={setNoteInput}
         onAddNote={handleAddNote}
@@ -421,15 +516,45 @@ export default function IncidentsPage() {
         isSavingAssignee={assignMutation.isPending}
         onStatusChange={handleStatusChange}
         isUpdatingStatus={updateMutation.isPending}
+        onAcknowledge={(inc) => acknowledgeMutation.mutate(inc.id)}
+        isAcknowledging={acknowledgeMutation.isPending}
         onEdit={(inc) => handleOpenEdit(inc)}
         onDelete={(inc) => setDeleteTarget(inc)}
         getModuleRoute={getModuleRoute}
         getModuleIcon={getModuleIcon}
         onNavigate={navigate}
+        timelineFilterActor={timelineFilterActor}
+        onClearTimelineFilter={() => setTimelineFilterActor(null)}
         onIncidentUpdated={(updated) => {
           setSelectedIncident(updated);
-          void queryClient.invalidateQueries({ queryKey: ["incidents"] });
+          void queryClient.invalidateQueries({ queryKey: ["incidents-list", organizationId] });
+          void queryClient.invalidateQueries({ queryKey: ["incidents-stats", organizationId] });
+          void queryClient.invalidateQueries({ queryKey: ["incident-detail", organizationId, updated.id] });
+          void queryClient.invalidateQueries({ queryKey: ["incident-timeline", organizationId, updated.id] });
         }}
+        peoplePanel={
+          activeIncident ? (
+            <IncidentPeoplePanel
+              incident={activeIncident}
+              teams={teams}
+              teamAssigneeState={teamAssigneeState}
+              onTeamAssigneeStateChange={setTeamAssigneeState}
+              onSaveTeam={handleSaveAssignee}
+              isSavingTeam={assignMutation.isPending}
+              onIncidentUpdated={(updated) => {
+                setSelectedIncident(updated);
+                void queryClient.invalidateQueries({ queryKey: ["incidents-list", organizationId] });
+                void queryClient.invalidateQueries({ queryKey: ["incidents-stats", organizationId] });
+                void queryClient.invalidateQueries({ queryKey: ["incident-detail", organizationId, updated.id] });
+                void queryClient.invalidateQueries({ queryKey: ["incident-timeline", organizationId, updated.id] });
+              }}
+              onFilterTimelineByPerson={(actor) => {
+                setTimelineFilterActor(actor);
+                setDrawerTab("timeline");
+              }}
+            />
+          ) : undefined
+        }
       />
 
       {showForm && (
@@ -443,9 +568,20 @@ export default function IncidentsPage() {
         />
       )}
 
+      {showSlaPolicyModal && (
+        <IncidentSLAPolicyModal
+          onClose={() => setShowSlaPolicyModal(false)}
+          onNavigate={navigate}
+        />
+      )}
+
       <ConfirmDelete
         isOpen={!!deleteTarget}
-        itemName={deleteTarget?.title || "este incidente"}
+        itemName={
+          deleteTarget
+            ? `${deleteTarget.title} (eliminará también sus alertas vinculadas, bitácora y RCA)`
+            : "este incidente"
+        }
         isDeleting={deleteMutation.isPending}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
         onClose={() => setDeleteTarget(null)}
@@ -453,11 +589,11 @@ export default function IncidentsPage() {
 
       <ConfirmDelete
         isOpen={confirmBulkDelete}
-        itemName={`${selectedIds.length} incidentes seleccionados`}
+        itemName={`${selectedIds.length} incidentes seleccionados (incluyendo su bitácora, alertas vinculadas y RCA)`}
         isDeleting={bulkProcessing}
-        onConfirm={async () => {
-          await handleBulkAction("delete");
+        onConfirm={() => {
           setConfirmBulkDelete(false);
+          void handleBulkAction("delete");
         }}
         onClose={() => setConfirmBulkDelete(false)}
       />

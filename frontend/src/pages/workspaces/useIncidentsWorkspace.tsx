@@ -24,6 +24,7 @@ import {
   Wrench,
   ShieldAlert,
   Activity,
+  Cpu,
   Globe,
   Lock,
   Plug,
@@ -45,7 +46,8 @@ const LIFECYCLE_STEPS: {
 ];
 /** Data, mutations and transient workflow state; rendering stays in the page. */
 export function useIncidentsWorkspace() {
-  const organizationId = useAuthStore((state) => state.user?.organization?.id);
+  const currentUser = useAuthStore((state) => state.user);
+  const organizationId = currentUser?.organization?.id;
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -55,6 +57,7 @@ export function useIncidentsWorkspace() {
     null,
   );
   const [showForm, setShowForm] = useState(false);
+  const [showSlaPolicyModal, setShowSlaPolicyModal] = useState(false);
   const [editingIncident, setEditingIncident] = useState<Incident | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Incident | null>(null);
   const [noteInput, setNoteInput] = useState("");
@@ -76,11 +79,20 @@ export function useIncidentsWorkspace() {
     "medium",
     "low",
   ] as const);
+  const [slaFilter, setSlaFilter] = useState<
+    "all" | "breached" | "at_risk" | "paused" | "met" | "partial" | "on_track"
+  >("all");
+  const [moduleFilter, setModuleFilter] = useState<string>("all");
+  const [onlyMine, setOnlyMine] = useState<boolean>(false);
   const [viewMode, setViewMode] = usePersistentViewMode("incidents", "table");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawerTab, setDrawerTab] = useState<
     "timeline" | "rca" | "alerts" | "details"
   >("timeline");
+  const [timelineFilterActor, setTimelineFilterActor] = useState<{
+    userId?: string | null;
+    name: string;
+  } | null>(null);
   const [bulkProcessing, setBulkProcessing] = useState(false);
 
   // RCA Form State in Drawer
@@ -141,6 +153,43 @@ export function useIncidentsWorkspace() {
     },
     staleTime: 60000,
   });
+
+  // Lightweight cached check for active notification destinations (powers "Nadie será notificado")
+  const { data: hasNotificationChannels = true } = useQuery<boolean>({
+    queryKey: ["notification-channels-active-flag", organizationId],
+    queryFn: async () => {
+      try {
+        const response = await api.get("notifications/channels/");
+        const channels = (response.data?.data || []) as { enabled?: boolean }[];
+        return channels.some((c) => c.enabled !== false);
+      } catch {
+        return true;
+      }
+    },
+    staleTime: 60000,
+  });
+
+  // Clear timeline actor filter when switching incidents
+  useEffect(() => {
+    setTimelineFilterActor(null);
+  }, [selectedIncident?.id]);
+
+  // Full detail query for selected incident (includes people_activity & fresh responders)
+  const { data: incidentDetail } = useQuery<Incident | null>({
+    queryKey: ["incident-detail", organizationId, selectedIncident?.id],
+    queryFn: async () => {
+      if (!selectedIncident) return null;
+      const response = await api.get(`incidents/${selectedIncident.id}/`);
+      return (response.data?.data || null) as Incident | null;
+    },
+    enabled: !!selectedIncident,
+    refetchInterval: autoRefresh.refetchInterval,
+  });
+
+  const activeIncident: Incident | null =
+    selectedIncident && incidentDetail && incidentDetail.id === selectedIncident.id
+      ? incidentDetail
+      : selectedIncident;
 
   // Timeline events query for selected incident
   const { data: timelineEvents, isLoading: isLoadingTimeline } = useQuery<
@@ -248,9 +297,38 @@ export function useIncidentsWorkspace() {
         queryKey: ["incident-timeline", organizationId, selectedIncident?.id],
       });
       queryClient.invalidateQueries({
+        queryKey: ["incident-detail", organizationId, selectedIncident?.id],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["incidents-list", organizationId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["incidents-stats", organizationId],
+      });
       setNoteInput("");
+    },
+  });
+
+  // Explicit Acknowledge Mutation (POST /incidents/{id}/acknowledge/)
+  const acknowledgeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.post(`incidents/${id}/acknowledge/`);
+      return response.data?.data as Incident;
+    },
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({
+        queryKey: ["incidents-list", organizationId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["incidents-stats", organizationId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["incident-detail", organizationId, updated.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["incident-timeline", organizationId, updated.id],
+      });
+      setSelectedIncident(updated);
     },
   });
 
@@ -430,9 +508,13 @@ export function useIncidentsWorkspace() {
       "Titulo",
       "Prioridad",
       "Estado",
+      "Veredicto SLA",
+      "MTTA (min)",
+      "MTTR (min)",
       "Servicio Afectado",
       "Tipo Modulo",
       "Responsable",
+      "Participantes",
       "Alertas Vinculadas",
       "Duracion (minutos)",
       "Fecha Apertura",
@@ -447,9 +529,13 @@ export function useIncidentsWorkspace() {
       `"${(i.title || "").replace(/"/g, '""')}"`,
       `"${i.priority}"`,
       `"${i.status}"`,
+      `"${(i.sla_summary?.verdict_label || "").replace(/"/g, '""')}"`,
+      i.mtta_minutes ?? "",
+      i.mttr_minutes ?? "",
       `"${(i.impacted_service || "").replace(/"/g, '""')}"`,
       `"${i.target_type || ""}"`,
       `"${(i.assigned_to_name || "Sin asignar").replace(/"/g, '""')}"`,
+      `"${(i.responders || []).map((r) => r.user_name).join("; ").replace(/"/g, '""')}"`,
       i.alerts_count,
       i.duration_minutes || 0,
       `"${i.opened_at}"`,
@@ -474,11 +560,11 @@ export function useIncidentsWorkspace() {
     document.body.removeChild(link);
   };
 
-  // Helper for navigating to affected module
-  const getModuleRoute = (targetType?: string) => {
+  // Helper for navigating to affected module across all 7 connectivity modules
+  const getModuleRoute = (targetType?: string, targetId?: string | null) => {
     switch (targetType) {
       case "monitoring":
-        return "/monitoring";
+        return targetId ? `/monitoring/${targetId}` : "/monitoring";
       case "ssl":
         return "/ssl";
       case "dns":
@@ -489,6 +575,8 @@ export function useIncidentsWorkspace() {
         return "/api-checks";
       case "security_headers":
         return "/security-headers";
+      case "agent_probe":
+        return "/senti9";
       default:
         return null;
     }
@@ -501,15 +589,17 @@ export function useIncidentsWorkspace() {
       case "ssl":
         return <Lock size={14} className="text-down" />;
       case "dns":
-        return <Activity size={14} className="text-sky-400" />;
+        return <Activity size={14} className="text-accent" />;
       case "domain":
-        return <Globe size={14} className="text-blue-400" />;
+        return <Globe size={14} className="text-accent" />;
       case "api_check":
         return <Plug size={14} className="text-warn" />;
       case "security_headers":
-        return <Shield size={14} className="text-purple-400" />;
+        return <Shield size={14} className="text-accent" />;
+      case "agent_probe":
+        return <Cpu size={14} className="text-accent" />;
       default:
-        return <Server size={14} className="text-text-muted" />;
+        return <Server size={14} className="text-muted" />;
     }
   };
 
@@ -565,10 +655,36 @@ export function useIncidentsWorkspace() {
         return false;
       if (priorityFilter !== "all" && incident.priority !== priorityFilter)
         return false;
+      if (slaFilter !== "all") {
+        if (incident.sla_summary?.overall_status !== slaFilter) return false;
+      }
+      if (moduleFilter !== "all") {
+        if (moduleFilter === "other") {
+          if (incident.target_type && incident.target_type !== "other") return false;
+        } else if (incident.target_type !== moduleFilter) {
+          return false;
+        }
+      }
+      if (onlyMine && currentUser?.id) {
+        const isCommander = incident.assigned_to === currentUser.id;
+        const isResponder = (incident.responders || []).some(
+          (r) => r.user === currentUser.id,
+        );
+        if (!isCommander && !isResponder) return false;
+      }
 
       return true;
     });
-  }, [allIncidents, searchTerm, statusFilter, priorityFilter]);
+  }, [
+    allIncidents,
+    searchTerm,
+    statusFilter,
+    priorityFilter,
+    slaFilter,
+    moduleFilter,
+    onlyMine,
+    currentUser?.id,
+  ]);
 
   const currentStepIndex = selectedIncident
     ? LIFECYCLE_STEPS.findIndex((s) => s.status === selectedIncident.status)
@@ -577,10 +693,17 @@ export function useIncidentsWorkspace() {
   useLinkedResource(incidents, selectedIncident, setSelectedIncident);
   return {
     navigate,
+    organizationId,
     selectedIncident,
+    activeIncident,
     setSelectedIncident,
+    timelineFilterActor,
+    setTimelineFilterActor,
+    acknowledgeMutation,
     showForm,
     setShowForm,
+    showSlaPolicyModal,
+    setShowSlaPolicyModal,
     editingIncident,
     setEditingIncident,
     deleteTarget,
@@ -593,6 +716,12 @@ export function useIncidentsWorkspace() {
     setStatusFilter,
     priorityFilter,
     setPriorityFilter,
+    slaFilter,
+    setSlaFilter,
+    moduleFilter,
+    setModuleFilter,
+    onlyMine,
+    setOnlyMine,
     viewMode,
     setViewMode,
     selectedIds,
@@ -612,6 +741,8 @@ export function useIncidentsWorkspace() {
     setTeamAssigneeState,
     autoRefresh,
     incidents,
+    stats,
+    hasNotificationChannels,
     isLoading,
     teams,
     timelineEvents,

@@ -71,9 +71,36 @@ class Incident(OrganizationOwnedModel):
     # SLA Milestones & Tracking (MTTA / MTTR)
     opened_at = models.DateTimeField(auto_now_add=True)
     acknowledged_at = models.DateTimeField(null=True, blank=True)
+    acknowledged_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="acknowledged_incidents",
+    )
     mitigated_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_incidents",
+    )
     closed_at = models.DateTimeField(null=True, blank=True)
+
+    # SLA Policy Snapshot & Compliance Tracking
+    sla_response_target_minutes = models.PositiveIntegerField(null=True, blank=True)
+    sla_resolution_target_minutes = models.PositiveIntegerField(null=True, blank=True)
+    sla_at_risk_threshold_pct = models.PositiveSmallIntegerField(default=80)
+    sla_response_due_at = models.DateTimeField(null=True, blank=True)
+    sla_resolution_due_at = models.DateTimeField(null=True, blank=True)
+    sla_response_breached_at = models.DateTimeField(null=True, blank=True)
+    sla_resolution_breached_at = models.DateTimeField(null=True, blank=True)
+    sla_paused_total_seconds = models.PositiveIntegerField(default=0)
+    sla_backfilled = models.BooleanField(default=False)
+    closed_by_system = models.BooleanField(default=False)
+    reopened_count = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ["-opened_at"]
@@ -83,6 +110,8 @@ class Incident(OrganizationOwnedModel):
             models.Index(fields=["status"]),
             models.Index(fields=["priority"]),
             models.Index(fields=["target_type", "target_id"]),
+            models.Index(fields=["status", "sla_response_due_at"], name="inc_status_resp_due_idx"),
+            models.Index(fields=["status", "sla_resolution_due_at"], name="inc_status_res_due_idx"),
         ]
 
     def __str__(self):
@@ -123,15 +152,20 @@ class IncidentTimelineEvent(BaseModel):
 
     class EventType(models.TextChoices):
         CREATED = "created", "Created"
+        ACKNOWLEDGED = "acknowledged", "Acknowledged"
         STATUS_CHANGED = "status_changed", "Status Changed"
         PRIORITY_CHANGED = "priority_changed", "Priority Changed"
         ALERT_ADDED = "alert_added", "Alert Added"
         NOTE_ADDED = "note_added", "Note Added"
         ASSIGNED = "assigned", "Assigned"
+        RESPONDER_ADDED = "responder_added", "Responder Added"
+        RESPONDER_REMOVED = "responder_removed", "Responder Removed"
         RCA_UPDATED = "rca_updated", "RCA Updated"
         MITIGATED = "mitigated", "Mitigated"
         RESOLVED = "resolved", "Resolved"
         CLOSED = "closed", "Closed"
+        REOPENED = "reopened", "Reopened"
+        SLA_BREACHED = "sla_breached", "SLA Breached"
 
     incident = models.ForeignKey(
         Incident,
@@ -145,7 +179,15 @@ class IncidentTimelineEvent(BaseModel):
     description = models.TextField(blank=True)
     old_value = models.CharField(max_length=100, blank=True)
     new_value = models.CharField(max_length=100, blank=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incident_timeline_events",
+    )
     actor_name = models.CharField(max_length=255, blank=True, default="Sistema")
+    metadata = models.JSONField(default=dict, blank=True)
     occurred_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -154,3 +196,81 @@ class IncidentTimelineEvent(BaseModel):
 
     def __str__(self):
         return f"{self.incident.title} - {self.event_type} @ {self.occurred_at}"
+
+
+class IncidentResponder(BaseModel):
+    """Tracks people assigned to an incident, their role, and individual response time."""
+
+    class Role(models.TextChoices):
+        COMMANDER = "commander", "Responsable"
+        RESPONDER = "responder", "Participante"
+        OBSERVER = "observer", "Observador"
+
+    incident = models.ForeignKey(
+        Incident,
+        on_delete=models.CASCADE,
+        related_name="responders",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incident_participations",
+    )
+    user_name = models.CharField(max_length=255, blank=True, default="")
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.RESPONDER,
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_incident_responders",
+    )
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "incidents_responder"
+        ordering = ["assigned_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["incident", "user"],
+                condition=models.Q(user__isnull=False),
+                name="uniq_incident_responder_user",
+            ),
+            models.UniqueConstraint(
+                fields=["incident"],
+                condition=models.Q(role="commander"),
+                name="uniq_incident_single_commander",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.incident_id} · {self.user_name or 'Usuario eliminado'} ({self.role})"
+
+
+class IncidentSLAPolicy(OrganizationOwnedModel):
+    """Per-organization, per-priority SLA targets for incident response (MTTA) and resolution (MTTR)."""
+
+    priority = models.CharField(
+        max_length=20,
+        choices=Incident.Priority.choices,
+    )
+    response_target_minutes = models.PositiveIntegerField()
+    resolution_target_minutes = models.PositiveIntegerField()
+    at_risk_threshold_pct = models.PositiveSmallIntegerField(default=80)
+    calendar = models.CharField(max_length=20, default="24x7")
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "incidents_sla_policy"
+        unique_together = ("organization", "priority")
+        ordering = ["priority"]
+
+    def __str__(self):
+        return f"{self.organization_id} · {self.priority} ({self.response_target_minutes}m/{self.resolution_target_minutes}m)"

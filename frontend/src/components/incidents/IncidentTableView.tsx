@@ -3,6 +3,8 @@ import type { Incident } from "../../types/incidents";
 import PriorityBadge from "../common/PriorityBadge";
 import { useCapability } from "../../hooks/useCapability";
 import { getIncidentStatusMeta } from "./IncidentDetailDrawer";
+import IncidentSLABadge from "./IncidentSLABadge";
+import { formatIncidentDuration } from "./incidentFormatters";
 import {
   RelativeTime,
   RowActionMenu,
@@ -10,11 +12,10 @@ import {
   TABLE_ACTION_BTN,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
-  getTableRowClass,
   type RowActionMenuItem,
   type TableDensity,
 } from "../common/module";
-import { Bell, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 export interface IncidentTableViewProps {
   incidents: Incident[];
@@ -42,10 +43,10 @@ export default function IncidentTableView({
   const canUpdate = useCapability("incidents.update");
   const canDelete = useCapability("incidents.delete");
   const allSelected = incidents.length > 0 && selectedIds.length === incidents.length;
-  const padY = density === "compact" ? "py-2" : "py-3";
+  const rowHeight = density === "compact" ? "h-12" : "h-16";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -56,14 +57,15 @@ export default function IncidentTableView({
                   checked={allSelected}
                   onChange={onSelectAll}
                   aria-label="Seleccionar todos los incidentes"
-                  className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                  className="rounded border-border-input bg-surface-2 accent-accent cursor-pointer"
                 />
               </th>
-              <th className={TABLE_HEAD_CELL}>Incidente</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Incidente</th>
               <th className={TABLE_HEAD_CELL}>Prioridad</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
+              <th className={TABLE_HEAD_CELL}>SLA</th>
+              <th className={TABLE_HEAD_CELL}>Respuesta</th>
               <th className={TABLE_HEAD_CELL}>Responsable</th>
-              <th className={TABLE_HEAD_CELL}>Alertas</th>
               <th className={TABLE_HEAD_CELL}>Apertura</th>
               <th className={`${TABLE_HEAD_CELL} text-right`}>Acciones</th>
             </tr>
@@ -72,6 +74,7 @@ export default function IncidentTableView({
             {incidents.map((incident) => {
               const isSelected = selectedIncidentId === incident.id;
               const statusMeta = getIncidentStatusMeta(incident.status);
+              const extraResponders = Math.max(0, (incident.responders?.length || 0) - 1);
               const menuItems: RowActionMenuItem[] = [];
 
               if (canUpdate) {
@@ -99,12 +102,12 @@ export default function IncidentTableView({
                 <tr
                   key={incident.id}
                   onClick={() => onRowClick(incident)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  className={`${rowHeight} group border-b border-border/60 cursor-pointer transition-colors ${
+                    isSelected ? "bg-accent/[0.08]" : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className={`px-3 ${padY}`}
+                    className="px-3"
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleSelect(incident.id);
@@ -115,23 +118,26 @@ export default function IncidentTableView({
                       checked={selectedIds.includes(incident.id)}
                       onChange={() => {}}
                       aria-label={`Seleccionar ${incident.title}`}
-                      className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                      className="rounded border-border-input bg-surface-2 accent-accent cursor-pointer"
                     />
                   </td>
-                  <td className={`px-3 ${padY} max-w-[340px]`}>
-                    <div className="font-semibold text-text-main text-xs truncate">
+
+                  <td className="px-3 w-full max-w-0">
+                    <div className="font-semibold text-fg text-xs truncate">
                       {incident.title}
                     </div>
                     {incident.impacted_service && (
-                      <div className="text-[11px] text-text-dim truncate mt-0.5">
+                      <div className="text-[11px] text-muted truncate mt-0.5">
                         {incident.impacted_service}
                       </div>
                     )}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+
+                  <td className="px-3 whitespace-nowrap">
                     <PriorityBadge priority={incident.priority} />
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+
+                  <td className="px-3 whitespace-nowrap">
                     <StatusPill
                       size="xs"
                       label={statusMeta.label}
@@ -139,40 +145,56 @@ export default function IncidentTableView({
                       shape={statusMeta.shape}
                     />
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
-                    <div className="truncate max-w-[160px]">
-                      {incident.assigned_to_name || incident.assigned_team_name || "Sin asignar"}
+
+                  <td className="px-3 whitespace-nowrap">
+                    <IncidentSLABadge sla={incident.sla_summary} compact />
+                  </td>
+
+                  <td className="px-3 text-xs font-mono text-muted whitespace-nowrap">
+                    {incident.acknowledged_at
+                      ? formatIncidentDuration(incident.mtta_minutes ?? incident.sla_summary?.response.actual_minutes)
+                      : "Pendiente"}
+                  </td>
+
+                  <td className="px-3 text-xs text-muted whitespace-nowrap">
+                    <div className="flex items-center gap-1 max-w-[160px]">
+                      <span className="truncate">
+                        {incident.assigned_to_name || incident.assigned_team_name || "Sin asignar"}
+                      </span>
+                      {extraResponders > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-surface-2 border border-border text-[10px] font-mono text-fg shrink-0">
+                          +{extraResponders}
+                        </span>
+                      )}
                     </div>
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-muted whitespace-nowrap`}>
-                    <span className="inline-flex items-center gap-1">
-                      <Bell size={11} className="text-text-dim" />
-                      {incident.alerts_count}
-                    </span>
-                  </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-dim whitespace-nowrap`}>
+
+                  <td className="px-3 text-xs font-mono text-muted whitespace-nowrap">
                     <RelativeTime value={incident.opened_at} />
                   </td>
+
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className="px-3 text-right whitespace-nowrap"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={incident.title}
-                      directActions={
-                        canUpdate ? (
-                          <button
-                            type="button"
-                            onClick={(e) => onEdit(e, incident)}
-                            title="Editar incidente"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={incident.title}
+                        directActions={
+                          canUpdate ? (
+                            <button
+                              type="button"
+                              onClick={(e) => onEdit(e, incident)}
+                              title="Editar incidente"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );
