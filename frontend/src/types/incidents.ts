@@ -28,6 +28,7 @@ export interface SLAMetricEvaluation {
   breached_at: string | null;
   status: SLAMetricStatus;
   is_paused: boolean;
+  is_implicit?: boolean;
 }
 
 export interface IncidentSLASummary {
@@ -207,21 +208,21 @@ export interface IncidentTimelineEvent {
   id: string;
   incident: string;
   event_type:
-    | "created"
-    | "acknowledged"
-    | "status_changed"
-    | "priority_changed"
-    | "alert_added"
-    | "note_added"
-    | "assigned"
-    | "responder_added"
-    | "responder_removed"
-    | "rca_updated"
-    | "mitigated"
-    | "resolved"
-    | "closed"
-    | "reopened"
-    | "sla_breached";
+  | "created"
+  | "acknowledged"
+  | "status_changed"
+  | "priority_changed"
+  | "alert_added"
+  | "note_added"
+  | "assigned"
+  | "responder_added"
+  | "responder_removed"
+  | "rca_updated"
+  | "mitigated"
+  | "resolved"
+  | "closed"
+  | "reopened"
+  | "sla_breached";
   description: string;
   old_value: string;
   new_value: string;
@@ -260,7 +261,11 @@ export interface IncidentStats {
   closed_by_system_count?: number;
   resolution_rate: number | null;
   avg_mttr_minutes: number | null;
+  median_mttr_minutes?: number | null;
+  mttr_sample_size?: number;
   avg_mtta_minutes: number | null;
+  median_mtta_minutes?: number | null;
+  mtta_sample_size?: number;
   sla_compliance_rate: number | null;
   sla_compliance_estimated_only?: boolean;
   sla_estimated_resolved_count?: number;

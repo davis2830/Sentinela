@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { IncidentTimelineEvent } from "../../types/incidents";
+import { formatExactDate, formatUserDateTime } from "./incidentFormatters";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -140,11 +141,7 @@ function isGroupableSystemEvent(ev: IncidentTimelineEvent): boolean {
 }
 
 function formatEventTime(iso: string): string {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("es-ES")} ${d.toLocaleTimeString("es-ES", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
+  return formatUserDateTime(iso);
 }
 
 export default function TimelineView({
@@ -250,7 +247,10 @@ export default function TimelineView({
                         </span>
                         <span className="text-muted">por Sistema</span>
                       </span>
-                      <span className="flex items-center gap-1.5 text-muted font-mono text-[11px]">
+                      <span
+                        className="flex items-center gap-1.5 text-muted font-mono text-[11px]"
+                        title={formatExactDate(item.events[0].occurred_at)}
+                      >
                         <span>{formatEventTime(item.events[0].occurred_at)}</span>
                         {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </span>
@@ -263,7 +263,10 @@ export default function TimelineView({
                             className="flex items-center justify-between gap-2"
                           >
                             <span className="truncate">{ev.description}</span>
-                            <span className="font-mono text-[11px] shrink-0">
+                            <span
+                              className="font-mono text-[11px] shrink-0"
+                              title={formatExactDate(ev.occurred_at)}
+                            >
                               {formatEventTime(ev.occurred_at)}
                             </span>
                           </li>
@@ -304,7 +307,10 @@ export default function TimelineView({
                       )}
                     </div>
 
-                    <span className="flex items-center gap-1 font-mono text-[11px] text-muted">
+                    <span
+                      className="flex items-center gap-1 font-mono text-[11px] text-muted"
+                      title={formatExactDate(event.occurred_at)}
+                    >
                       <Clock size={11} />
                       {formatEventTime(event.occurred_at)}
                     </span>

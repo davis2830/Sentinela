@@ -298,3 +298,37 @@ class IncidentPhaseA1SLATests(TestCase):
 
         self.assertEqual(required_permissions(FakeGet(), IncidentSLAPolicyView()), ["incidents.read"])
         self.assertEqual(required_permissions(FakePut(), IncidentSLAPolicyView()), ["incidents.update"])
+
+    def test_p0_mtta_none_has_no_response_rate_and_mttr_median_resists_outlier(self):
+        now = timezone.now()
+        # 3 resolved incidents without explicit ack (one is a 9-day outlier!)
+        for mins in (10, 20, 12960):
+            inc = IncidentService.create_incident(self.org.id, f"Hist {mins}", priority="critical")
+            Incident.objects.filter(id=inc.id).update(
+                opened_at=now - timedelta(minutes=mins),
+                acknowledged_at=None,
+                resolved_at=now,
+                status=Incident.Status.CLOSED,
+            )
+        IncidentService.invalidate_stats_cache(self.org.id)
+        stats = IncidentService.get_stats(self.org.id)
+        self.assertEqual(stats["mtta_sample_size"], 0)
+        self.assertIsNone(stats["avg_mtta_minutes"])
+        self.assertIsNone(stats["median_mtta_minutes"])
+        self.assertIsNone(stats["response_sla_compliance_rate"])
+        self.assertEqual(stats["mttr_sample_size"], 3)
+        self.assertAlmostEqual(stats["median_mttr_minutes"], 20.0, delta=0.5)
+
+        # Atomic resolve with resolution_summary via PATCH
+        inc_live = IncidentService.create_incident(self.org.id, "Cierre con resumen", priority="high")
+        resp = self.client.patch(
+            f"/api/v1/incidents/{inc_live.id}/",
+            {"status": "resolved", "resolution_summary": "Rollback aplicado en producción"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        inc_live.refresh_from_db()
+        self.assertEqual(inc_live.status, Incident.Status.RESOLVED)
+        self.assertEqual(inc_live.resolution_summary, "Rollback aplicado en producción")
+        self.assertTrue(resp.data["data"]["sla_summary"]["response"]["is_implicit"])
+

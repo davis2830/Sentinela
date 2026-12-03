@@ -268,6 +268,16 @@ def evaluate_incident_sla(
     is_resolved = incident.status in ("resolved", "closed") or bool(incident.resolved_at or incident.closed_at)
     res_end = (incident.resolved_at or incident.closed_at) if is_resolved else now
     ack_end = incident.acknowledged_at if incident.acknowledged_at else (res_end if is_resolved else now)
+    response_is_implicit = bool(
+        is_resolved
+        and (
+            incident.acknowledged_at is None
+            or (
+                incident.resolved_at is not None
+                and incident.acknowledged_at == incident.resolved_at
+            )
+        )
+    )
 
     # Maintenance pause seconds (frozen on terminal incidents, computed live on open ones)
     if is_resolved and incident.sla_paused_total_seconds:
@@ -306,6 +316,7 @@ def evaluate_incident_sla(
         breached_at=incident.sla_response_breached_at,
         is_paused=is_paused,
     )
+    resp_eval["is_implicit"] = response_is_implicit
     res_eval = _evaluate_single_metric(
         target_minutes=res_target,
         threshold_pct=threshold_pct,
@@ -323,9 +334,10 @@ def evaluate_incident_sla(
             over_res = res_eval["overdue_minutes"]
             if resp_eval["status"] == "breached":
                 over_resp = resp_eval["overdue_minutes"]
+                resp_tag = "Respuesta implícita" if response_is_implicit else "Respuesta"
                 verdict_label = (
                     f"Resolución fuera de SLA (+{format_duration_es(over_res)}) · "
-                    f"Respuesta (+{format_duration_es(over_resp)})"
+                    f"{resp_tag} (+{format_duration_es(over_resp)})"
                 )
             else:
                 verdict_label = f"Resolución fuera de SLA (+{format_duration_es(over_res)})"
@@ -333,11 +345,16 @@ def evaluate_incident_sla(
             overall = "partial"
             resolved_within_sla = False
             over_resp = resp_eval["overdue_minutes"]
-            verdict_label = f"SLA parcial · Respuesta fuera de SLA (+{format_duration_es(over_resp)})"
+            resp_tag = "Respuesta implícita" if response_is_implicit else "Respuesta"
+            verdict_label = f"SLA parcial · {resp_tag} fuera de SLA (+{format_duration_es(over_resp)})"
         else:
             overall = "met"
             resolved_within_sla = True
-            verdict_label = "Resuelto dentro del SLA"
+            verdict_label = (
+                "Resuelto dentro del SLA (respuesta implícita al resolver)"
+                if response_is_implicit
+                else "Resuelto dentro del SLA"
+            )
     else:
         resolved_within_sla = None
         if is_paused:

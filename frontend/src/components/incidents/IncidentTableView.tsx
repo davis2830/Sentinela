@@ -4,7 +4,7 @@ import PriorityBadge from "../common/PriorityBadge";
 import { useCapability } from "../../hooks/useCapability";
 import { getIncidentStatusMeta } from "./IncidentDetailDrawer";
 import IncidentSLABadge from "./IncidentSLABadge";
-import { formatIncidentDuration } from "./incidentFormatters";
+import { formatIncidentDisplayTitle } from "./incidentFormatters";
 import {
   RelativeTime,
   RowActionMenu,
@@ -44,6 +44,7 @@ export default function IncidentTableView({
   const canDelete = useCapability("incidents.delete");
   const allSelected = incidents.length > 0 && selectedIds.length === incidents.length;
   const rowHeight = density === "compact" ? "h-12" : "h-16";
+  const hasEstimatedSla = incidents.some((i) => i.sla_summary?.is_estimated);
 
   return (
     <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
@@ -63,8 +64,19 @@ export default function IncidentTableView({
               <th className={`${TABLE_HEAD_CELL} w-full`}>Incidente</th>
               <th className={TABLE_HEAD_CELL}>Prioridad</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
-              <th className={TABLE_HEAD_CELL}>SLA</th>
-              <th className={TABLE_HEAD_CELL}>Respuesta</th>
+              <th className={TABLE_HEAD_CELL}>
+                <span className="inline-flex items-center gap-1">
+                  <span>SLA</span>
+                  {hasEstimatedSla && (
+                    <span
+                      className="text-[10px] font-normal normal-case tracking-normal text-muted"
+                      title="Incluye incidentes anteriores a la política SLA, estimados con metas por defecto"
+                    >
+                      · est.
+                    </span>
+                  )}
+                </span>
+              </th>
               <th className={TABLE_HEAD_CELL}>Responsable</th>
               <th className={TABLE_HEAD_CELL}>Apertura</th>
               <th className={`${TABLE_HEAD_CELL} text-right`}>Acciones</th>
@@ -123,8 +135,11 @@ export default function IncidentTableView({
                   </td>
 
                   <td className="px-3 w-full max-w-0">
-                    <div className="font-semibold text-fg text-xs truncate">
-                      {incident.title}
+                    <div
+                      className="font-semibold text-fg text-xs truncate"
+                      title={incident.title}
+                    >
+                      {formatIncidentDisplayTitle(incident.title)}
                     </div>
                     {incident.impacted_service && (
                       <div className="text-[11px] text-muted truncate mt-0.5">
@@ -147,13 +162,11 @@ export default function IncidentTableView({
                   </td>
 
                   <td className="px-3 whitespace-nowrap">
-                    <IncidentSLABadge sla={incident.sla_summary} compact />
-                  </td>
-
-                  <td className="px-3 text-xs font-mono text-muted whitespace-nowrap">
-                    {incident.acknowledged_at
-                      ? formatIncidentDuration(incident.mtta_minutes ?? incident.sla_summary?.response.actual_minutes)
-                      : "Pendiente"}
+                    <IncidentSLABadge
+                      sla={incident.sla_summary}
+                      compact
+                      showEstimatedTag={false}
+                    />
                   </td>
 
                   <td className="px-3 text-xs text-muted whitespace-nowrap">

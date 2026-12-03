@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -8,12 +8,14 @@ import {
   Filter,
   Layers,
   Loader2,
+  RotateCcw,
   Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
 import { api } from "../../services/api";
 import { apiFailure } from "../../services/errors";
+import { useAuthStore } from "../../store/authStore";
 import type {
   Incident,
   IncidentPersonActivity,
@@ -22,15 +24,21 @@ import type {
 import type { Team } from "../../types/users";
 import AdminButton from "../common/AdminButton";
 import MemberPicker from "../users/MemberPicker";
-import { formatIncidentDuration } from "./incidentFormatters";
+import {
+  formatExactDate,
+  formatIncidentDuration,
+  formatUserTime,
+} from "./incidentFormatters";
 
 interface IncidentPeoplePanelProps {
   incident: Incident;
   teams: Team[];
   teamAssigneeState: string;
   onTeamAssigneeStateChange: (val: string) => void;
-  onSaveTeam: () => void;
+  onTeamChange: (teamId: string) => Promise<void>;
   isSavingTeam: boolean;
+  onAcknowledge?: () => void;
+  isAcknowledging?: boolean;
   onIncidentUpdated: (updated: Incident) => void;
   onFilterTimelineByPerson: (actor: { userId?: string | null; name: string }) => void;
 }
@@ -55,21 +63,66 @@ export default function IncidentPeoplePanel({
   teams,
   teamAssigneeState,
   onTeamAssigneeStateChange,
-  onSaveTeam,
+  onTeamChange,
   isSavingTeam,
+  onAcknowledge,
+  isAcknowledging = false,
   onIncidentUpdated,
   onFilterTimelineByPerson,
 }: IncidentPeoplePanelProps) {
+  const currentUserId = useAuthStore((s) => s.user?.id);
   const [newUserId, setNewUserId] = useState("");
   const [newRole, setNewRole] = useState<IncidentResponderRole>("responder");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedPerson, setExpandedPerson] = useState<Record<string, boolean>>({});
+  const [undoTeam, setUndoTeam] = useState<{ prevId: string; label: string } | null>(
+    null
+  );
 
+  useEffect(() => {
+    setUndoTeam(null);
+  }, [incident.id]);
+
+  const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const people: IncidentPersonActivity[] = incident.people_activity || [];
   const existingUserIds = (incident.responders || [])
     .map((r) => r.user)
     .filter((id): id is string => Boolean(id));
+
+  const handleSelectTeam = async (nextTeamId: string) => {
+    const prevId = teamAssigneeState;
+    if (nextTeamId === prevId) return;
+    setErrorMsg(null);
+    onTeamAssigneeStateChange(nextTeamId);
+    try {
+      await onTeamChange(nextTeamId);
+      const nextLabel =
+        teams.find((t) => t.id === nextTeamId)?.name || "Sin equipo";
+      setUndoTeam({ prevId, label: nextLabel });
+    } catch (err) {
+      onTeamAssigneeStateChange(prevId);
+      setErrorMsg(
+        apiFailure(err)?.response?.data?.message ||
+          "No se pudo actualizar el equipo responsable."
+      );
+    }
+  };
+
+  const handleUndoTeam = async () => {
+    if (!undoTeam) return;
+    const targetId = undoTeam.prevId;
+    setUndoTeam(null);
+    onTeamAssigneeStateChange(targetId);
+    try {
+      await onTeamChange(targetId);
+    } catch (err) {
+      setErrorMsg(
+        apiFailure(err)?.response?.data?.message ||
+          "No se pudo deshacer el cambio de equipo."
+      );
+    }
+  };
 
   const handleAddResponder = async () => {
     if (!newUserId) return;
@@ -155,36 +208,45 @@ export default function IncidentPeoplePanel({
           </div>
         )}
 
-        {/* Squad selector */}
-        <div className="flex items-end gap-2">
-          <div className="flex-1 min-w-0">
-            <label className="block font-medium text-muted mb-1 flex items-center gap-1">
-              <Layers size={12} className="text-accent" />
+        {/* Squad selector — auto-saves on selection with inline undo */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="font-medium text-muted flex items-center gap-1">
+              <Layers size={12} className="text-muted" />
               Equipo responsable
             </label>
-            <select
-              value={teamAssigneeState}
-              onChange={(e) => onTeamAssigneeStateChange(e.target.value)}
-              className="w-full bg-surface border border-border-input rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
-            >
-              <option value="">-- Sin equipo --</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+            {isSavingTeam ? (
+              <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+                <Loader2 size={11} className="animate-spin" />
+                Guardando...
+              </span>
+            ) : undoTeam ? (
+              <span className="inline-flex items-center gap-2 text-[11px] text-muted">
+                <span>Actualizado: {undoTeam.label}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleUndoTeam()}
+                  className="inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
+                >
+                  <RotateCcw size={11} />
+                  Deshacer
+                </button>
+              </span>
+            ) : null}
           </div>
-          <AdminButton
-            capability="incidents.update"
-            type="button"
-            onClick={onSaveTeam}
+          <select
+            value={teamAssigneeState}
             disabled={isSavingTeam}
-            className="px-3.5 py-2 bg-surface border border-border-input hover:border-accent text-fg font-semibold rounded-xl text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+            onChange={(e) => void handleSelectTeam(e.target.value)}
+            className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-60"
           >
-            {isSavingTeam ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-            Guardar equipo
-          </AdminButton>
+            <option value="">-- Sin equipo --</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Add person */}
@@ -248,6 +310,14 @@ export default function IncidentPeoplePanel({
             const pKey = person.user_id || person.name;
             const isAssigned = person.role !== "contributor" && Boolean(person.user_id);
             const isExpanded = Boolean(expandedPerson[pKey]);
+            const canSelfAck =
+              Boolean(currentUserId) &&
+              person.user_id === currentUserId &&
+              person.response_minutes === null &&
+              !isTerminal &&
+              Boolean(onAcknowledge);
+            const hasOnlyNonResponseActions =
+              person.response_minutes === null && person.total_actions > 0;
 
             return (
               <div
@@ -293,6 +363,22 @@ export default function IncidentPeoplePanel({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {canSelfAck && (
+                      <AdminButton
+                        capability="incidents.update"
+                        type="button"
+                        disabled={isAcknowledging}
+                        onClick={() => onAcknowledge?.()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent text-accent-fg font-semibold text-[11px] hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0"
+                      >
+                        {isAcknowledging ? (
+                          <Loader2 size={11} className="animate-spin" />
+                        ) : (
+                          <Check size={11} />
+                        )}
+                        <span>Reconocer</span>
+                      </AdminButton>
+                    )}
                     {isAssigned && person.user_id && (
                       <>
                         <select
@@ -305,7 +391,7 @@ export default function IncidentPeoplePanel({
                               e.target.value as IncidentResponderRole
                             )
                           }
-                          className="px-2 py-1 rounded-lg bg-surface-2 border border-border-input text-[11px] text-fg cursor-pointer disabled:opacity-50"
+                          className="px-2 py-1 rounded-lg bg-surface-2 border border-border text-[11px] text-fg cursor-pointer disabled:opacity-50"
                         >
                           <option value="commander">Responsable</option>
                           <option value="responder">Participante</option>
@@ -339,7 +425,13 @@ export default function IncidentPeoplePanel({
                     {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                     <span>
                       {person.actions.length > 0
-                        ? `Qué hizo (${person.total_actions} acciones)`
+                        ? hasOnlyNonResponseActions
+                          ? `Qué hizo (${person.total_actions} ${
+                              person.total_actions === 1 ? "acción" : "acciones"
+                            } · no cuentan como respuesta)`
+                          : `Qué hizo (${person.total_actions} ${
+                              person.total_actions === 1 ? "acción" : "acciones"
+                            })`
                         : "Sin acciones registradas aún"}
                     </span>
                   </button>
@@ -369,11 +461,11 @@ export default function IncidentPeoplePanel({
                         className="flex items-start justify-between gap-2 bg-surface-2/60 rounded-xl px-2.5 py-1.5"
                       >
                         <span className="text-fg leading-snug">{act.description}</span>
-                        <span className="font-mono text-[10px] text-muted shrink-0">
-                          {new Date(act.occurred_at).toLocaleTimeString("es-ES", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                        <span
+                          className="font-mono text-[10px] text-muted shrink-0"
+                          title={formatExactDate(act.occurred_at)}
+                        >
+                          {formatUserTime(act.occurred_at)}
                         </span>
                       </li>
                     ))}

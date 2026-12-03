@@ -329,6 +329,7 @@ class IncidentDetailView(APIView):
                     serializer.validated_data["status"],
                     actor_name=actor_name,
                     actor=request.user,
+                    resolution_summary=serializer.validated_data.get("resolution_summary"),
                 )
 
             if "priority" in serializer.validated_data:

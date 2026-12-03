@@ -22,7 +22,11 @@ import {
 type StatusTone = React.ComponentProps<typeof StatusPill>["tone"];
 type StatusShape = React.ComponentProps<typeof StatusPill>["shape"];
 import {
+  formatExactDate,
+  formatIncidentDisplayTitle,
   formatIncidentDuration,
+  formatUserDateTime,
+  formatUserTime,
   getModuleLabel,
   getModuleRouteWithTarget,
   NEXT_STATUS_MAP,
@@ -30,6 +34,7 @@ import {
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowUpRight,
   Bell,
   Check,
   CheckCircle2,
@@ -46,6 +51,7 @@ import {
   Search,
   Server,
   ShieldAlert,
+  Sparkles,
   Trash2,
   User,
   UserCheck,
@@ -59,13 +65,13 @@ export const LIFECYCLE_STEPS: {
   label: string;
   icon: import("lucide-react").LucideIcon;
 }[] = [
-  { status: "open", label: "Abierto", icon: AlertOctagon },
-  { status: "investigating", label: "Investigando", icon: Search },
-  { status: "identified", label: "Identificado", icon: Wrench },
-  { status: "mitigated", label: "Mitigado", icon: ShieldAlert },
-  { status: "resolved", label: "Resuelto", icon: CheckCircle2 },
-  { status: "closed", label: "Cerrado", icon: XCircle },
-];
+    { status: "open", label: "Abierto", icon: AlertOctagon },
+    { status: "investigating", label: "Investigando", icon: Search },
+    { status: "identified", label: "Identificado", icon: Wrench },
+    { status: "mitigated", label: "Mitigado", icon: ShieldAlert },
+    { status: "resolved", label: "Resuelto", icon: CheckCircle2 },
+    { status: "closed", label: "Cerrado", icon: XCircle },
+  ];
 
 export function getIncidentStatusMeta(status: IncidentStatus): {
   label: string;
@@ -121,7 +127,7 @@ export interface IncidentDetailDrawerProps {
   onTeamAssigneeStateChange: (val: string) => void;
   onSaveAssignee: () => void;
   isSavingAssignee: boolean;
-  onStatusChange: (status: IncidentStatus) => void;
+  onStatusChange: (status: IncidentStatus, resolutionSummary?: string) => void;
   isUpdatingStatus: boolean;
   onAcknowledge?: (incident: Incident) => void;
   isAcknowledging?: boolean;
@@ -184,8 +190,17 @@ export default function IncidentDetailDrawer({
 }: IncidentDetailDrawerProps) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [pendingTerminalStatus, setPendingTerminalStatus] = useState<
+    "resolved" | "closed" | null
+  >(null);
+  const [resolutionNote, setResolutionNote] = useState("");
   const statusMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setPendingTerminalStatus(null);
+    setResolutionNote("");
+  }, [incident?.id]);
 
   useEffect(() => {
     const closeMenus = (e: MouseEvent) => {
@@ -216,6 +231,14 @@ export default function IncidentDetailDrawer({
   const needsAck = !isTerminal && !incident.acknowledged_at;
   const nextStatus = NEXT_STATUS_MAP[incident.status];
   const sla = incident.sla_summary;
+  const isImplicitResponse =
+    Boolean(sla?.response.is_implicit) || (isTerminal && !incident.acknowledged_at);
+  const displayTitle = formatIncidentDisplayTitle(incident.title);
+  const pc = incident.probable_cause;
+  const pcSignals = pc?.signals ?? [];
+  const hasPcEvidence =
+    Boolean(pc?.summary && pc.confidence !== "none") || pcSignals.length > 0;
+  const pcChipLabel = pcSignals[0]?.title || pc?.summary || "";
   const moduleRoute =
     getModuleRoute(incident.target_type, incident.target_id) ||
     getModuleRouteWithTarget(incident.target_type, incident.target_id);
@@ -225,11 +248,11 @@ export default function IncidentDetailDrawer({
     label: string;
     icon: React.ReactNode;
   }[] = [
-    { id: "timeline", label: "Bitácora", icon: <Clock size={13} /> },
-    { id: "details", label: "Equipo y SLA", icon: <Users size={13} /> },
-    { id: "rca", label: "RCA", icon: <FileText size={13} /> },
-    { id: "alerts", label: `Alertas (${incident.alerts_count || 0})`, icon: <Bell size={13} /> },
-  ];
+      { id: "timeline", label: "Bitácora", icon: <Clock size={13} /> },
+      { id: "details", label: "Equipo y SLA", icon: <Users size={13} /> },
+      { id: "rca", label: "RCA", icon: <FileText size={13} /> },
+      { id: "alerts", label: `Alertas (${incident.alerts_count || 0})`, icon: <Bell size={13} /> },
+    ];
 
   const handleQuickAcknowledge = () => {
     if (onAcknowledge) {
@@ -239,11 +262,28 @@ export default function IncidentDetailDrawer({
     }
   };
 
+  const handleSelectStatusOption = (targetStatus: IncidentStatus) => {
+    setStatusMenuOpen(false);
+    if (targetStatus === "resolved" || targetStatus === "closed") {
+      setPendingTerminalStatus(targetStatus);
+      setResolutionNote(rcaResolutionSummary || incident.resolution_summary || "");
+      return;
+    }
+    setPendingTerminalStatus(null);
+    onStatusChange(targetStatus);
+  };
+
+  const handleConfirmTerminalStatus = () => {
+    if (!pendingTerminalStatus) return;
+    onStatusChange(pendingTerminalStatus, resolutionNote);
+    setPendingTerminalStatus(null);
+  };
+
   return (
     <ResourceDetailDrawer
       focusKey={incident.id}
-      ariaLabel={`Detalle de incidente ${incident.title}`}
-      title={incident.title}
+      ariaLabel={`Detalle de incidente ${displayTitle}`}
+      title={displayTitle}
       titleBadge={<PriorityBadge priority={incident.priority} />}
       status={getIncidentStatusMeta(incident.status)}
       hasPrev={hasPrev}
@@ -254,16 +294,18 @@ export default function IncidentDetailDrawer({
       nextLabel="Siguiente incidente"
       onClose={onClose}
       headerExtra={
-        <div className="space-y-2.5">
-          {/* Row 2: Compact metadata line + Status action menu */}
+        <div className="space-y-2">
+          {/* Row 1: Compact metadata line (single time) + Status actions */}
           <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
             <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-muted min-w-0">
-              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1 text-[11px]">
                 <Clock size={11} aria-hidden="true" />
-                <RelativeTime value={incident.opened_at} />
+                <span>
+                  Abierto <RelativeTime value={incident.opened_at} />
+                </span>
               </span>
               <span className="inline-flex items-center gap-1 truncate max-w-[160px]">
-                <User size={11} className="text-accent shrink-0" aria-hidden="true" />
+                <User size={11} className="text-muted shrink-0" aria-hidden="true" />
                 <span className="text-fg font-medium truncate">
                   {incident.assigned_to_name || "Sin responsable"}
                 </span>
@@ -296,9 +338,6 @@ export default function IncidentDetailDrawer({
                   </span>
                 )}
               </span>
-              <span className="font-mono text-[11px] text-fg" aria-live="off">
-                {formatIncidentDuration(incident.duration_minutes)}
-              </span>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -325,7 +364,7 @@ export default function IncidentDetailDrawer({
                   type="button"
                   disabled={isUpdatingStatus}
                   onClick={() => setStatusMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-input bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0"
                 >
                   {isUpdatingStatus ? (
                     <Loader2 size={12} className="animate-spin" />
@@ -340,23 +379,21 @@ export default function IncidentDetailDrawer({
                     {LIFECYCLE_STEPS.map((step) => {
                       const Icon = step.icon;
                       const isCurrent = step.status === incident.status;
-                      const isNext = step.status === nextStatus;
+                      const isNext =
+                        step.status === nextStatus &&
+                        !(needsAck && step.status === "investigating");
                       return (
                         <button
                           key={step.status}
                           type="button"
                           disabled={isCurrent || isUpdatingStatus}
-                          onClick={() => {
-                            setStatusMenuOpen(false);
-                            onStatusChange(step.status);
-                          }}
-                          className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer disabled:cursor-default ${
-                            isCurrent
-                              ? "bg-surface-2 text-muted font-semibold"
-                              : isNext
+                          onClick={() => handleSelectStatusOption(step.status)}
+                          className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer disabled:cursor-default ${isCurrent
+                            ? "bg-surface-2 text-muted font-semibold"
+                            : isNext
                               ? "bg-accent/15 text-accent font-semibold hover:bg-accent/20"
                               : "text-fg hover:bg-surface-2"
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2">
                             <Icon size={13} />
@@ -375,7 +412,181 @@ export default function IncidentDetailDrawer({
             </div>
           </div>
 
-          {/* Underline tabs */}
+          {/* Row 2: Slim contextual notices (no channels + probable cause chip) */}
+          {(!hasNotificationChannels || hasPcEvidence) && (
+            <div className="flex items-center gap-2 flex-wrap text-[11px]">
+              {!hasNotificationChannels && (
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-warn/30 bg-warn/10 text-warn">
+                  <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
+                  <span className="font-medium">Nadie será notificado</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate("/notifications");
+                      onClose();
+                    }}
+                    className="text-accent font-semibold hover:underline cursor-pointer"
+                  >
+                    Agregar destino
+                  </button>
+                </div>
+              )}
+
+              {hasPcEvidence && (
+                <button
+                  type="button"
+                  onClick={() => onTabChange("rca")}
+                  title="Ver detalle de causa probable en la pestaña RCA"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-surface-2 text-fg hover:border-accent transition-colors max-w-full cursor-pointer"
+                >
+                  <Sparkles size={11} className="text-accent shrink-0" aria-hidden="true" />
+                  <span className="text-muted shrink-0">Causa probable ·</span>
+                  <span className="font-medium truncate max-w-[240px]">
+                    {pcChipLabel}
+                  </span>
+                  <ArrowUpRight size={11} className="text-muted shrink-0" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Row 3: Compact single-row SLA verdict + 4 milestones (~52 px) */}
+          <div className="rounded-xl border border-border bg-surface-2/40 px-2.5 py-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <IncidentSLABadge sla={sla} compact={false} />
+              <div className="flex items-center gap-1.5 text-[11px] text-muted font-mono">
+                {incident.reopened_count ? (
+                  <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn border border-warn/30">
+                    Reabierto ×{incident.reopened_count}
+                  </span>
+                ) : null}
+                {incident.closed_by_system && (
+                  <span className="px-1.5 py-0.5 rounded bg-surface border border-border text-muted">
+                    Cerrado por sistema
+                  </span>
+                )}
+                {sla?.is_paused && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface border border-border text-muted">
+                    <PauseCircle size={11} />
+                    En mantenimiento
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1 pt-1 border-t border-border/60 text-[11px]">
+              <div className="min-w-0" title={formatExactDate(incident.opened_at)}>
+                <span className="block text-[10px] text-muted">Apertura</span>
+                <span className="font-mono font-semibold text-fg truncate block">
+                  {formatUserTime(incident.opened_at)}
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-[10px] text-muted">Respuesta (MTTA)</span>
+                <span
+                  aria-live="off"
+                  className={`font-mono font-semibold truncate block ${
+                    isImplicitResponse
+                      ? "text-muted"
+                      : sla?.response.status === "breached"
+                      ? "text-down"
+                      : sla?.response.status === "at_risk"
+                      ? "text-warn"
+                      : sla?.response.status === "met"
+                      ? "text-ok"
+                      : "text-fg"
+                  }`}
+                >
+                  {isImplicitResponse
+                    ? "Implícita"
+                    : incident.acknowledged_at
+                    ? formatIncidentDuration(sla?.response.actual_minutes)
+                    : `Pendiente · ${formatIncidentDuration(sla?.response.target_minutes)}`}
+                </span>
+              </div>
+
+              <div
+                className="min-w-0"
+                title={
+                  incident.mitigated_at
+                    ? formatExactDate(incident.mitigated_at)
+                    : "Hito intermedio"
+                }
+              >
+                <span className="block text-[10px] text-muted">Mitigación</span>
+                <span className="font-mono font-semibold text-fg truncate block">
+                  {incident.mitigated_at ? formatUserTime(incident.mitigated_at) : "—"}
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <span className="block text-[10px] text-muted">Resolución (MTTR)</span>
+                <span
+                  aria-live="off"
+                  className={`font-mono font-semibold truncate block ${
+                    sla?.resolution.status === "breached"
+                      ? "text-down"
+                      : sla?.resolution.status === "at_risk"
+                      ? "text-warn"
+                      : sla?.resolution.status === "met"
+                      ? "text-ok"
+                      : "text-fg"
+                  }`}
+                >
+                  {isTerminal
+                    ? formatIncidentDuration(sla?.resolution.actual_minutes)
+                    : `En curso · ${formatIncidentDuration(sla?.resolution.target_minutes)}`}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Inline confirmation bar for Resolve / Close */}
+          {pendingTerminalStatus && (
+            <div className="rounded-xl border border-border bg-surface-2/80 p-3 space-y-2 text-xs">
+              <div className="font-semibold text-fg">
+                {pendingTerminalStatus === "resolved"
+                  ? "Confirmar resolución del incidente"
+                  : "Confirmar cierre del incidente"}
+              </div>
+              <textarea
+                rows={2}
+                value={resolutionNote}
+                onChange={(e) => setResolutionNote(e.target.value)}
+                placeholder="Resumen de resolución (opcional · alimenta el postmortem)..."
+                className="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingTerminalStatus(null)}
+                  className="px-3 py-1 rounded-lg border border-border bg-surface text-muted hover:text-fg text-xs font-medium cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={handleConfirmTerminalStatus}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                >
+                  {isUpdatingStatus ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <Check size={12} />
+                  )}
+                  <span>
+                    {pendingTerminalStatus === "resolved"
+                      ? "Confirmar resolución"
+                      : "Confirmar cierre"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Pure underline tabs */}
           <div
             role="tablist"
             className="flex items-center gap-1 border-b border-border -mb-3 overflow-x-auto"
@@ -389,7 +600,7 @@ export default function IncidentDetailDrawer({
                   aria-selected={isActive}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-t ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-0 border-b-2 bg-transparent transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     isActive
                       ? "border-accent text-accent font-semibold"
                       : "border-transparent text-muted hover:text-fg"
@@ -454,147 +665,23 @@ export default function IncidentDetailDrawer({
         </div>
       }
     >
-      {/* Top SLA Verdict & Milestones strip */}
-      <div className="mb-4 space-y-2.5">
-        {!hasNotificationChannels && (
-          <div className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-2 text-warn font-medium">
-              <AlertTriangle size={13} className="shrink-0" />
-              <span>Nadie será notificado de este incidente</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                onNavigate("/notifications");
-                onClose();
-              }}
-              className="text-accent font-semibold hover:underline shrink-0 cursor-pointer"
-            >
-              Agregar destino
-            </button>
-          </div>
-        )}
-
-        <div className="rounded-2xl border border-border bg-surface-2/60 p-3.5 space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <IncidentSLABadge sla={sla} compact={false} />
-            <div className="flex items-center gap-2 text-[11px] text-muted font-mono">
-              {incident.reopened_count ? (
-                <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn border border-warn/30">
-                  Reabierto ×{incident.reopened_count}
-                </span>
-              ) : null}
-              {incident.closed_by_system && (
-                <span className="px-1.5 py-0.5 rounded bg-surface border border-border text-muted">
-                  Cerrado por sistema
-                </span>
-              )}
-              {sla?.is_paused && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface border border-border text-muted">
-                  <PauseCircle size={11} />
-                  En mantenimiento
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* 4 compact milestone meters */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="rounded-xl border border-border bg-surface p-2">
-              <div className="text-[11px] text-muted">Apertura</div>
-              <div className="font-mono text-fg font-semibold mt-0.5 truncate">
-                {new Date(incident.opened_at).toLocaleTimeString("es-ES", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </div>
-              <div className="text-[10px] text-muted truncate">
-                {new Date(incident.opened_at).toLocaleDateString("es-ES")}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface p-2">
-              <div className="text-[11px] text-muted">Respuesta (MTTA)</div>
-              <div
-                aria-live="off"
-                className={`font-mono font-semibold mt-0.5 truncate ${
-                  sla?.response.status === "breached"
-                    ? "text-down"
-                    : sla?.response.status === "at_risk"
-                    ? "text-warn"
-                    : sla?.response.status === "met"
-                    ? "text-ok"
-                    : "text-fg"
-                }`}
-              >
-                {incident.acknowledged_at
-                  ? formatIncidentDuration(sla?.response.actual_minutes)
-                  : "Pendiente"}
-              </div>
-              <div className="text-[10px] text-muted truncate">
-                Meta: {formatIncidentDuration(sla?.response.target_minutes)}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface p-2">
-              <div className="text-[11px] text-muted">Mitigación</div>
-              <div className="font-mono text-fg font-semibold mt-0.5 truncate">
-                {incident.mitigated_at
-                  ? new Date(incident.mitigated_at).toLocaleTimeString("es-ES", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "—"}
-              </div>
-              <div className="text-[10px] text-muted truncate">
-                {incident.mitigated_at ? "Contención aplicada" : "Hito intermedio"}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface p-2">
-              <div className="text-[11px] text-muted">Resolución (MTTR)</div>
-              <div
-                aria-live="off"
-                className={`font-mono font-semibold mt-0.5 truncate ${
-                  sla?.resolution.status === "breached"
-                    ? "text-down"
-                    : sla?.resolution.status === "at_risk"
-                    ? "text-warn"
-                    : sla?.resolution.status === "met"
-                    ? "text-ok"
-                    : "text-fg"
-                }`}
-              >
-                {isTerminal
-                  ? formatIncidentDuration(sla?.resolution.actual_minutes)
-                  : "En curso"}
-              </div>
-              <div className="text-[10px] text-muted truncate">
-                Meta: {formatIncidentDuration(sla?.resolution.target_minutes)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <IncidentProbableCauseCard
-          incident={incident}
-          onNavigate={onNavigate}
-          onIncidentUpdated={onIncidentUpdated}
-        />
-      </div>
-
       {/* TAB 1: Bitácora */}
       {activeTab === "timeline" && (
         <div className="space-y-4">
           {incident.description && (
-            <div className="rounded-2xl border border-border bg-surface-2/40 p-3 text-xs text-fg whitespace-pre-wrap leading-relaxed">
-              {incident.description}
+            <div className="rounded-2xl border border-border bg-surface-2/40 p-3 text-xs">
+              <div className="text-[11px] font-semibold text-muted mb-1">
+                Descripción
+              </div>
+              <p className="text-fg whitespace-pre-wrap leading-relaxed">
+                {incident.description}
+              </p>
             </div>
           )}
 
           <div className="bg-surface-2/60 border border-border rounded-2xl p-3.5">
             <h4 className="text-xs font-semibold text-muted mb-2 flex items-center gap-1.5">
-              <MessageSquare size={13} className="text-accent" />
+              <MessageSquare size={13} className="text-muted" />
               Agregar nota de bitácora
             </h4>
             <form onSubmit={onAddNote} className="space-y-2">
@@ -604,7 +691,7 @@ export default function IncidentDetailDrawer({
                 placeholder="Escribe un avance técnico, mitigación o diagnóstico..."
                 value={noteInput}
                 onChange={(e) => onNoteInputChange(e.target.value)}
-                className="w-full bg-surface border border-border-input rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+                className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
               />
               <AdminButton
                 capability="incidents.update"
@@ -717,12 +804,12 @@ export default function IncidentDetailDrawer({
             )}
           </div>
 
-          {/* SLA policy & timestamps detail */}
-          <div className="bg-surface-2/60 border border-border rounded-2xl p-4 space-y-2.5">
+          {/* Unified SLA plan vs real timeline */}
+          <div className="bg-surface-2/60 border border-border rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-semibold text-fg flex items-center gap-1.5">
-                <Clock size={14} className="text-accent" />
-                Detalle de SLA e hitos
+                <Clock size={14} className="text-muted" />
+                Línea de tiempo SLA (plan y real)
               </h4>
               {sla?.paused_seconds ? (
                 <span className="text-[11px] font-mono text-muted">
@@ -730,42 +817,116 @@ export default function IncidentDetailDrawer({
                 </span>
               ) : null}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
-              <div className="p-2.5 bg-surface rounded-xl border border-border">
-                <span className="text-muted font-sans block">Límite de respuesta</span>
-                <span className="text-fg font-semibold">
-                  {sla?.response.due_at
-                    ? new Date(sla.response.due_at).toLocaleString("es-ES")
-                    : "—"}
+
+            <ol className="relative pl-5 space-y-2.5 before:absolute before:left-1.5 before:top-1.5 before:bottom-1.5 before:w-px before:bg-border">
+              <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
+                <span className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full bg-fg border-2 border-surface" />
+                <span className="font-medium text-muted">Apertura</span>
+                <span
+                  className="font-mono text-[11px] text-fg"
+                  title={formatExactDate(incident.opened_at)}
+                >
+                  {formatUserDateTime(incident.opened_at)}
                 </span>
-              </div>
-              <div className="p-2.5 bg-surface rounded-xl border border-border">
-                <span className="text-muted font-sans block">Límite de resolución</span>
-                <span className="text-fg font-semibold">
-                  {sla?.resolution.due_at
-                    ? new Date(sla.resolution.due_at).toLocaleString("es-ES")
-                    : "—"}
-                </span>
-              </div>
-              <div className="p-2.5 bg-surface rounded-xl border border-border">
-                <span className="text-muted font-sans block">Reconocido</span>
-                <span className="text-fg font-semibold">
-                  {incident.acknowledged_at
-                    ? new Date(incident.acknowledged_at).toLocaleString("es-ES")
+              </li>
+
+              <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
+                <span
+                  className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
+                    sla?.response.status === "met"
+                      ? "bg-ok"
+                      : sla?.response.status === "breached"
+                      ? "bg-down"
+                      : sla?.response.status === "at_risk"
+                      ? "bg-warn"
+                      : "bg-muted"
+                  }`}
+                />
+                <div>
+                  <span className="font-medium text-muted">Respuesta (MTTA)</span>
+                  {sla?.response.due_at && (
+                    <span
+                      className="block text-[10px] text-muted font-mono"
+                      title={formatExactDate(sla.response.due_at)}
+                    >
+                      Límite: {formatUserDateTime(sla.response.due_at)}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className="font-mono text-[11px] text-fg text-right"
+                  title={
+                    incident.acknowledged_at
+                      ? formatExactDate(incident.acknowledged_at)
+                      : undefined
+                  }
+                >
+                  {isImplicitResponse
+                    ? "Implícita al resolver"
+                    : incident.acknowledged_at
+                    ? `${formatUserDateTime(incident.acknowledged_at)} (${formatIncidentDuration(sla?.response.actual_minutes)})`
                     : "Pendiente"}
                 </span>
-              </div>
-              <div className="p-2.5 bg-surface rounded-xl border border-border">
-                <span className="text-muted font-sans block">Resuelto / Cerrado</span>
-                <span className="text-fg font-semibold">
-                  {incident.resolved_at
-                    ? new Date(incident.resolved_at).toLocaleString("es-ES")
-                    : incident.closed_at
-                    ? new Date(incident.closed_at).toLocaleString("es-ES")
+              </li>
+
+              <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
+                <span
+                  className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
+                    incident.mitigated_at ? "bg-accent" : "bg-border"
+                  }`}
+                />
+                <span className="font-medium text-muted">Mitigación</span>
+                <span
+                  className="font-mono text-[11px] text-muted"
+                  title={
+                    incident.mitigated_at
+                      ? formatExactDate(incident.mitigated_at)
+                      : undefined
+                  }
+                >
+                  {incident.mitigated_at
+                    ? formatUserDateTime(incident.mitigated_at)
+                    : "Hito intermedio sin registrar"}
+                </span>
+              </li>
+
+              <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
+                <span
+                  className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
+                    sla?.resolution.status === "met"
+                      ? "bg-ok"
+                      : sla?.resolution.status === "breached"
+                      ? "bg-down"
+                      : sla?.resolution.status === "at_risk"
+                      ? "bg-warn"
+                      : "bg-muted"
+                  }`}
+                />
+                <div>
+                  <span className="font-medium text-muted">Resolución (MTTR)</span>
+                  {sla?.resolution.due_at && (
+                    <span
+                      className="block text-[10px] text-muted font-mono"
+                      title={formatExactDate(sla.resolution.due_at)}
+                    >
+                      Límite: {formatUserDateTime(sla.resolution.due_at)}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className="font-mono text-[11px] text-fg text-right"
+                  title={
+                    incident.resolved_at || incident.closed_at
+                      ? formatExactDate(incident.resolved_at || incident.closed_at || "")
+                      : undefined
+                  }
+                >
+                  {incident.resolved_at || incident.closed_at
+                    ? `${formatUserDateTime(incident.resolved_at || incident.closed_at || "")} (${formatIncidentDuration(sla?.resolution.actual_minutes)})`
                     : "En curso"}
                 </span>
-              </div>
-            </div>
+              </li>
+            </ol>
           </div>
         </div>
       )}
@@ -773,6 +934,12 @@ export default function IncidentDetailDrawer({
       {/* TAB 3: RCA & Postmortem */}
       {activeTab === "rca" && (
         <div className="space-y-4">
+          <IncidentProbableCauseCard
+            incident={incident}
+            onNavigate={onNavigate}
+            onIncidentUpdated={onIncidentUpdated}
+          />
+
           <IncidentPostmortemDraftPanel
             incidentId={incident.id}
             onApplyToRca={(draft) => {
@@ -785,7 +952,7 @@ export default function IncidentDetailDrawer({
           <div className="bg-surface-2/60 border border-border rounded-2xl p-4 space-y-3.5 text-xs">
             <div className="flex items-center justify-between">
               <h4 className="font-semibold text-fg flex items-center gap-1.5">
-                <FileText size={14} className="text-accent" />
+                <FileText size={14} className="text-muted" />
                 Análisis de Causa Raíz (RCA)
               </h4>
               {incident.root_cause && (
@@ -802,7 +969,7 @@ export default function IncidentDetailDrawer({
                   value={rcaRootCause}
                   onChange={(e) => onRcaRootCauseChange(e.target.value)}
                   placeholder="Describe la causa técnica identificada..."
-                  className="w-full bg-surface border border-border-input rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+                  className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
                 />
               </div>
               <div>
@@ -814,7 +981,7 @@ export default function IncidentDetailDrawer({
                   value={rcaResolutionSummary}
                   onChange={(e) => onRcaResolutionSummaryChange(e.target.value)}
                   placeholder="Acciones de mitigación ejecutadas..."
-                  className="w-full bg-surface border border-border-input rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+                  className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
                 />
               </div>
               <div>
@@ -826,7 +993,7 @@ export default function IncidentDetailDrawer({
                   value={rcaPreventiveActions}
                   onChange={(e) => onRcaPreventiveActionsChange(e.target.value)}
                   placeholder="Compromisos para evitar recurrencia..."
-                  className="w-full bg-surface border border-border-input rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+                  className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
                 />
               </div>
               <div className="flex justify-end">
@@ -877,15 +1044,15 @@ export default function IncidentDetailDrawer({
                     la.alert_status === "resolved"
                       ? "Resuelta"
                       : la.alert_status === "acknowledged"
-                      ? "Reconocida"
-                      : "Activa"
+                        ? "Reconocida"
+                        : "Activa"
                   }
                   tone={
                     la.alert_status === "resolved"
                       ? "success"
                       : la.alert_status === "acknowledged"
-                      ? "warning"
-                      : "danger"
+                        ? "warning"
+                        : "danger"
                   }
                   shape={la.alert_status === "resolved" ? "check" : "alert"}
                 />

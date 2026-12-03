@@ -37,13 +37,13 @@ const LIFECYCLE_STEPS: {
   label: string;
   icon: import("lucide-react").LucideIcon;
 }[] = [
-  { status: "open", label: "Abierto", icon: AlertOctagon },
-  { status: "investigating", label: "Investigando", icon: Search },
-  { status: "identified", label: "Identificado", icon: Wrench },
-  { status: "mitigated", label: "Mitigado", icon: ShieldAlert },
-  { status: "resolved", label: "Resuelto", icon: CheckCircle2 },
-  { status: "closed", label: "Cerrado", icon: XCircle },
-];
+    { status: "open", label: "Abierto", icon: AlertOctagon },
+    { status: "investigating", label: "Investigando", icon: Search },
+    { status: "identified", label: "Identificado", icon: Wrench },
+    { status: "mitigated", label: "Mitigado", icon: ShieldAlert },
+    { status: "resolved", label: "Resuelto", icon: CheckCircle2 },
+    { status: "closed", label: "Cerrado", icon: XCircle },
+  ];
 /** Data, mutations and transient workflow state; rendering stays in the page. */
 export function useIncidentsWorkspace() {
   const currentUser = useAuthStore((state) => state.user);
@@ -233,7 +233,6 @@ export function useIncidentsWorkspace() {
       queryClient.invalidateQueries({
         queryKey: ["incidents-stats", organizationId],
       });
-      setShowForm(false);
       setEditingIncident(null);
     },
   });
@@ -244,7 +243,12 @@ export function useIncidentsWorkspace() {
       data,
     }: {
       id: string;
-      data: Partial<CreateIncidentData & { status: IncidentStatus }>;
+      data: Partial<
+        CreateIncidentData & {
+          status: IncidentStatus;
+          resolution_summary?: string;
+        }
+      >;
     }) => {
       const response = await api.patch(`incidents/${id}/`, data);
       return response.data?.data as Incident;
@@ -255,6 +259,9 @@ export function useIncidentsWorkspace() {
       });
       queryClient.invalidateQueries({
         queryKey: ["incidents-stats", organizationId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["incident-detail", organizationId, selectedIncident?.id],
       });
       queryClient.invalidateQueries({
         queryKey: ["incident-timeline", organizationId, selectedIncident?.id],
@@ -367,15 +374,20 @@ export function useIncidentsWorkspace() {
       id,
       assigned_to,
       assigned_team,
+      teamOnly = false,
     }: {
       id: string;
       assigned_to?: string | null;
       assigned_team?: string | null;
+      teamOnly?: boolean;
     }) => {
-      const response = await api.post(`incidents/${id}/assign/`, {
-        user_id: assigned_to || null,
-        team_id: assigned_team || null,
-      });
+      const payload = teamOnly
+        ? { team_id: assigned_team || null }
+        : {
+            user_id: assigned_to || null,
+            team_id: assigned_team || null,
+          };
+      const response = await api.post(`incidents/${id}/assign/`, payload);
       return response.data?.data as Incident;
     },
     onSuccess: (updated) => {
@@ -386,7 +398,10 @@ export function useIncidentsWorkspace() {
         queryKey: ["incidents-stats", organizationId],
       });
       queryClient.invalidateQueries({
-        queryKey: ["incident-timeline", organizationId, selectedIncident?.id],
+        queryKey: ["incident-detail", organizationId, updated?.id ?? selectedIncident?.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["incident-timeline", organizationId, updated?.id ?? selectedIncident?.id],
       });
       if (selectedIncident && updated) {
         setSelectedIncident(updated);
@@ -425,10 +440,10 @@ export function useIncidentsWorkspace() {
         action === "delete"
           ? { action: "delete", incident_ids: selectedIds }
           : {
-              action: "status",
-              status: statusMap[action],
-              incident_ids: selectedIds,
-            };
+            action: "status",
+            status: statusMap[action],
+            incident_ids: selectedIds,
+          };
       await api.post("incidents/bulk-action/", payload);
       setSelectedIds([]);
       queryClient.invalidateQueries({
@@ -481,11 +496,28 @@ export function useIncidentsWorkspace() {
     });
   };
 
-  const handleStatusChange = (newStatus: IncidentStatus) => {
+  const handleQuickTeamChange = async (teamId: string) => {
     if (!selectedIncident) return;
+    setTeamAssigneeState(teamId);
+    await assignMutation.mutateAsync({
+      id: selectedIncident.id,
+      assigned_team: teamId || null,
+      teamOnly: true,
+    });
+  };
+
+  const handleStatusChange = (
+    newStatus: IncidentStatus,
+    resolutionSummary?: string,
+  ) => {
+    if (!selectedIncident) return;
+    const trimmedSummary = resolutionSummary?.trim();
     updateMutation.mutate({
       id: selectedIncident.id,
-      data: { status: newStatus },
+      data: {
+        status: newStatus,
+        ...(trimmedSummary ? { resolution_summary: trimmedSummary } : {}),
+      },
     });
   };
 
@@ -760,6 +792,7 @@ export function useIncidentsWorkspace() {
     handleAddNote,
     handleSaveRca,
     handleSaveAssignee,
+    handleQuickTeamChange,
     handleStatusChange,
     handleOpenCreate,
     handleOpenEdit,

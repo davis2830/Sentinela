@@ -548,7 +548,14 @@ class IncidentService:
 
     @staticmethod
     @transaction.atomic
-    def update_status(incident_id, organization_id, new_status, actor_name="Sistema", actor=None):
+    def update_status(
+        incident_id,
+        organization_id,
+        new_status,
+        actor_name="Sistema",
+        actor=None,
+        resolution_summary=None,
+    ):
         """Update incident status, record timeline event and manage MTTA/MTTR & SLA timestamps."""
         from .sla import compute_maintenance_pause, evaluate_incident_sla
         from .tasks import schedule_sla_checks
@@ -610,6 +617,8 @@ class IncidentService:
                 incident.resolved_at = now
             if actor is not None:
                 incident.resolved_by = actor
+            if resolution_summary and str(resolution_summary).strip():
+                incident.resolution_summary = str(resolution_summary).strip()
             if not incident.acknowledged_at:
                 incident.acknowledged_at = incident.resolved_at
                 if actor is not None:
@@ -624,6 +633,8 @@ class IncidentService:
                 incident.resolved_at = now
             if actor is not None and not incident.resolved_by_id:
                 incident.resolved_by = actor
+            if resolution_summary and str(resolution_summary).strip():
+                incident.resolution_summary = str(resolution_summary).strip()
             if not incident.closed_at:
                 incident.closed_at = now
             if not incident.acknowledged_at:
@@ -648,6 +659,7 @@ class IncidentService:
                 "resolved_at",
                 "resolved_by",
                 "closed_at",
+                "resolution_summary",
                 "closed_by_system",
                 "reopened_count",
                 "sla_paused_total_seconds",
@@ -1317,11 +1329,11 @@ class IncidentService:
 
         mtta_values = []
         mttr_values = []
+        explicit_resp_met = 0
 
         resolved_within_sla = 0
         resolved_partial_sla = 0
         resolved_outside_sla = 0
-        resolved_resp_met = 0
         resolved_res_met = 0
         resolved_real_total = 0
         resolved_real_within = 0
@@ -1344,8 +1356,12 @@ class IncidentService:
                 closed_by_system_count += 1
 
             sla = evaluate_incident_sla(inc, now=now, maintenance_windows=windows)
-            if inc.acknowledged_at:
+            has_explicit_ack = bool(inc.acknowledged_at) and not bool(sla["response"].get("is_implicit"))
+            if has_explicit_ack:
                 mtta_values.append(sla["response"]["actual_minutes"])
+                if sla["response"]["status"] == "met":
+                    explicit_resp_met += 1
+
             if is_terminal:
                 mttr_values.append(sla["resolution"]["actual_minutes"])
                 if sla["is_estimated"]:
@@ -1362,8 +1378,6 @@ class IncidentService:
                 else:
                     resolved_outside_sla += 1
 
-                if sla["response"]["status"] == "met":
-                    resolved_resp_met += 1
                 if sla["resolution"]["status"] == "met":
                     resolved_res_met += 1
             else:
@@ -1374,16 +1388,18 @@ class IncidentService:
                 elif sla["overall_status"] == "paused":
                     active_sla_paused += 1
 
+        from statistics import median
+
         in_progress = counts["open"] + counts["investigating"] + counts["identified"] + counts["mitigated"]
         completed = counts["resolved"] + counts["closed"]
         resolution_rate = round((completed / total) * 100.0, 1) if total > 0 else None
 
         avg_mttr = round(sum(mttr_values) / len(mttr_values), 1) if mttr_values else None
+        median_mttr = round(float(median(mttr_values)), 1) if mttr_values else None
         avg_mtta = round(sum(mtta_values) / len(mtta_values), 1) if mtta_values else None
+        median_mtta = round(float(median(mtta_values)), 1) if mtta_values else None
 
         # Never invent a compliance number when 0 resolved incidents exist.
-        # When real (non-backfilled) resolved incidents exist, compute primary rate on real incidents
-        # and also expose total + estimated counts so the UI can clearly badge estimated data.
         if resolved_real_total > 0:
             sla_compliance_rate = round((resolved_real_within / resolved_real_total) * 100.0, 1)
             sla_compliance_estimated_only = False
@@ -1394,7 +1410,8 @@ class IncidentService:
             sla_compliance_rate = None
             sla_compliance_estimated_only = False
 
-        response_sla_rate = round((resolved_resp_met / completed) * 100.0, 1) if completed > 0 else None
+        # Response SLA compliance ONLY over incidents with measurable explicit response (never contradicts MTTA "—")
+        response_sla_rate = round((explicit_resp_met / len(mtta_values)) * 100.0, 1) if mtta_values else None
         resolution_sla_rate = round((resolved_res_met / completed) * 100.0, 1) if completed > 0 else None
 
         result = {
@@ -1414,7 +1431,11 @@ class IncidentService:
             "closed_by_system_count": closed_by_system_count,
             "resolution_rate": resolution_rate,
             "avg_mttr_minutes": avg_mttr,
+            "median_mttr_minutes": median_mttr,
+            "mttr_sample_size": len(mttr_values),
             "avg_mtta_minutes": avg_mtta,
+            "median_mtta_minutes": median_mtta,
+            "mtta_sample_size": len(mtta_values),
             "sla_compliance_rate": sla_compliance_rate,
             "sla_compliance_estimated_only": sla_compliance_estimated_only,
             "sla_estimated_resolved_count": resolved_estimated_count,

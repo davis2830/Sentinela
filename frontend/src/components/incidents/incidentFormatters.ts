@@ -1,4 +1,40 @@
 import type { IncidentPriority, IncidentStatus } from "../../types/incidents";
+export {
+  formatExactDate,
+  formatUserDateTime,
+  formatUserTime,
+  formatUtcDateTime,
+  resolveUserTimeZone,
+} from "../common/connectivity/RelativeTime";
+
+/** Clean historical/English incident titles at display time without mutating DB records. */
+export function formatIncidentDisplayTitle(rawTitle: string | null | undefined): string {
+  let text = (rawTitle || "").trim();
+  if (!text) return "Incidente sin título";
+
+  // Strip redundant prefixes & noisy tags
+  text = text.replace(/^Incidente:\s*/i, "").trim();
+  text = text.replace(/^Alerta:\s*/i, "").trim();
+  text = text.replace(/^\[FLAPPING\]\s*/i, "").trim();
+
+  // Translate legacy English system alert titles into clean Spanish templates
+  const replacements: [RegExp, string][] = [
+    [/^Target is down:\s*/i, "Sitio caído · "],
+    [/^API check failed:\s*/i, "Fallo de API · "],
+    [/^Slow response time:\s*/i, "Latencia alta · "],
+    [/^Guardián Senti9 desconectado:\s*/i, "Guardián desconectado · "],
+    [/^SSL certificate expiring:\s*/i, "Certificado SSL por vencer · "],
+    [/^SSL certificate invalid:\s*/i, "Certificado SSL inválido · "],
+    [/^DNS record changed:\s*/i, "Cambio DNS · "],
+  ];
+  for (const [pattern, replacement] of replacements) {
+    if (pattern.test(text)) {
+      text = text.replace(pattern, replacement);
+      break;
+    }
+  }
+  return text;
+}
 
 /** Human-readable compact Spanish duration ("9 d 1 h", "2 h 15 min", "12 min"). */
 export function formatIncidentDuration(minutes: number | null | undefined): string {

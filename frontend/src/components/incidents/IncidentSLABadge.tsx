@@ -11,6 +11,7 @@ import { formatIncidentDuration } from "./incidentFormatters";
 interface IncidentSLABadgeProps {
   sla?: IncidentSLASummary | null;
   compact?: boolean;
+  showEstimatedTag?: boolean;
 }
 
 function getStatusVisual(status: SLAOverallStatus) {
@@ -59,6 +60,7 @@ function getStatusVisual(status: SLAOverallStatus) {
 export default function IncidentSLABadge({
   sla,
   compact = true,
+  showEstimatedTag = true,
 }: IncidentSLABadgeProps) {
   if (!sla) {
     return (
@@ -72,9 +74,19 @@ export default function IncidentSLABadge({
   const visual = getStatusVisual(sla.overall_status);
   const Icon = visual.icon;
 
-  const metricHint = sla.is_resolved
-    ? `Resp: ${formatIncidentDuration(sla.response.actual_minutes)}/${formatIncidentDuration(sla.response.target_minutes)} · Res: ${formatIncidentDuration(sla.resolution.actual_minutes)}/${formatIncidentDuration(sla.resolution.target_minutes)}`
-    : sla.verdict_label;
+  const responseHint = sla.response.is_implicit
+    ? "Resp: Implícita al resolver"
+    : sla.response.actual_minutes !== null && sla.response.actual_minutes !== undefined
+    ? `Resp: ${formatIncidentDuration(sla.response.actual_minutes)}/${formatIncidentDuration(sla.response.target_minutes)}`
+    : `Resp: Pendiente (meta ${formatIncidentDuration(sla.response.target_minutes)})`;
+
+  const resolutionHint = sla.is_resolved
+    ? `Res: ${formatIncidentDuration(sla.resolution.actual_minutes)}/${formatIncidentDuration(sla.resolution.target_minutes)}`
+    : `Res: meta ${formatIncidentDuration(sla.resolution.target_minutes)}`;
+
+  const metricHint = `${sla.verdict_label} · ${responseHint} · ${resolutionHint}${
+    sla.is_estimated ? " · Estimado con metas por defecto" : ""
+  }`;
 
   let compactText = visual.shortLabel;
   if (!sla.is_resolved) {
@@ -93,9 +105,11 @@ export default function IncidentSLABadge({
           : sla.response.remaining_minutes;
       compactText = `Riesgo · ${formatIncidentDuration(Math.max(0, rem))}`;
     } else {
-      const activeMetric =
-        sla.response.status === "met" ? sla.resolution : sla.response;
-      compactText = `${formatIncidentDuration(Math.max(0, activeMetric.remaining_minutes))} rest.`;
+      const responseDone =
+        sla.response.status === "met" || sla.response.status === "breached";
+      const activeMetric = responseDone ? sla.resolution : sla.response;
+      const metricPrefix = responseDone ? "Resolución en" : "Respuesta en";
+      compactText = `${metricPrefix} ${formatIncidentDuration(Math.max(0, activeMetric.remaining_minutes))}`;
     }
   }
 
@@ -109,8 +123,8 @@ export default function IncidentSLABadge({
     >
       <Icon size={compact ? 11 : 13} className="shrink-0" aria-hidden="true" />
       <span>{compact ? compactText : sla.verdict_label}</span>
-      {sla.is_estimated && (
-        <span className="text-[10px] opacity-75 font-mono">(est.)</span>
+      {sla.is_estimated && showEstimatedTag && (
+        <span className="text-[10px] opacity-75">(est.)</span>
       )}
     </span>
   );

@@ -1,10 +1,3 @@
-import {
-  AlertOctagon,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
-} from "lucide-react";
 import type { IncidentStats } from "../../types/incidents";
 import { formatIncidentDuration } from "./incidentFormatters";
 
@@ -34,64 +27,73 @@ export default function IncidentKPIStrip({
   const isEstimatedOnly = Boolean(stats?.sla_compliance_estimated_only);
   const estimatedCount = stats?.sla_estimated_resolved_count ?? 0;
 
+  const mttaSampleSize = stats?.mtta_sample_size ?? 0;
+  const mttaValue =
+    mttaSampleSize > 0
+      ? stats?.median_mtta_minutes ?? stats?.avg_mtta_minutes ?? null
+      : null;
+  const responseComplianceRate =
+    mttaSampleSize > 0 ? stats?.response_sla_compliance_rate ?? null : null;
+
+  const mttrSampleSize = stats?.mttr_sample_size ?? resolvedTotal;
+  const mttrValue =
+    mttrSampleSize > 0
+      ? stats?.median_mttr_minutes ?? stats?.avg_mttr_minutes ?? null
+      : null;
+
+  const showFractionFirst = resolvedTotal > 0 && resolvedTotal < 10;
+
   return (
     <div
-      className="grid grid-cols-2 lg:grid-cols-5 gap-3"
+      className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-border shadow-sm overflow-hidden"
       aria-label="Indicadores operativos de incidentes"
     >
-      {/* 1. Activos y Críticos */}
+      {/* 1. Activos */}
       <button
         type="button"
         onClick={onQuickFilterActive}
-        className="text-left bg-surface border border-border rounded-2xl p-3.5 hover:border-accent/40 transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        title="Filtrar incidentes activos"
+        className="text-left px-4 py-2.5 hover:bg-surface-2/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>Incidentes activos</span>
-          <AlertOctagon
-            size={14}
-            className={criticalCount > 0 ? "text-down" : "text-muted"}
-            aria-hidden="true"
-          />
+        <div className="text-[11px] font-medium text-muted truncate">
+          Incidentes activos
         </div>
-        <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="text-xl font-bold font-mono text-fg">{activeCount}</span>
+        <div className="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-base font-bold font-mono text-fg">
+            {activeCount}
+          </span>
+          <span className="text-xs text-muted">
+            {activeCount === 1 ? "activo" : "activos"}
+          </span>
           {criticalCount > 0 && (
-            <span className="text-[11px] font-semibold text-down">
-              {criticalCount} P1
+            <span className="text-xs font-semibold text-down">
+              · {criticalCount} {criticalCount === 1 ? "crítico" : "críticos"}
             </span>
           )}
         </div>
-        <div className="mt-1 text-[11px] text-muted truncate">
+        <div className="text-[11px] text-muted truncate">
           {unassignedCount > 0
             ? `${unassignedCount} sin responsable`
-            : "Todos con responsable"}
+            : activeCount > 0
+            ? "Todos con responsable"
+            : "Sin incidentes en curso"}
         </div>
       </button>
 
       {/* 2. SLA en curso */}
-      <div className="bg-surface border border-border rounded-2xl p-3.5 shadow-sm">
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>SLA en curso</span>
-          <AlertTriangle
-            size={14}
-            className={
-              breachedActive > 0
-                ? "text-down"
-                : atRiskActive > 0
-                ? "text-warn"
-                : "text-muted"
-            }
-            aria-hidden="true"
-          />
+      <div className="px-4 py-2.5">
+        <div className="text-[11px] font-medium text-muted truncate">
+          SLA en curso
         </div>
-        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => onQuickFilterSla?.("breached")}
+            title="Clic para filtrar incidentes fuera de SLA"
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold border cursor-pointer transition-colors ${
               breachedActive > 0
                 ? "bg-down/15 text-down border-down/30 hover:bg-down/20"
-                : "bg-surface-2 text-muted border-border"
+                : "bg-surface-2 text-muted border-border hover:text-fg"
             }`}
           >
             <span>{breachedActive}</span>
@@ -100,100 +102,113 @@ export default function IncidentKPIStrip({
           <button
             type="button"
             onClick={() => onQuickFilterSla?.("at_risk")}
+            title="Clic para filtrar incidentes en riesgo"
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-semibold border cursor-pointer transition-colors ${
               atRiskActive > 0
                 ? "bg-warn/15 text-warn border-warn/30 hover:bg-warn/20"
-                : "bg-surface-2 text-muted border-border"
+                : "bg-surface-2 text-muted border-border hover:text-fg"
             }`}
           >
             <span>{atRiskActive}</span>
             <span className="font-sans text-[11px] font-medium">riesgo</span>
           </button>
         </div>
-        <div className="mt-1 text-[11px] text-muted truncate">
+        <div className="mt-0.5 text-[11px] text-muted truncate">
           {pausedActive > 0
             ? `${pausedActive} pausado${pausedActive === 1 ? "" : "s"} por mantenimiento`
-            : "Clic para filtrar por estado SLA"}
+            : breachedActive === 0 && atRiskActive === 0
+            ? "Sin incumplimientos activos"
+            : "Incidentes abiertos fuera o en riesgo"}
         </div>
       </div>
 
-      {/* 3. Cumplimiento SLA */}
+      {/* 3. Cumplimiento SLA (30 d) */}
       <button
         type="button"
         onClick={() => onQuickFilterSla?.("met")}
-        className="text-left bg-surface border border-border rounded-2xl p-3.5 hover:border-accent/40 transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        title="Filtrar incidentes dentro de SLA"
+        className="text-left px-4 py-2.5 hover:bg-surface-2/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>Cumplimiento SLA</span>
-          <ShieldCheck
-            size={14}
-            className={
-              complianceRate === null || complianceRate === undefined
-                ? "text-muted"
-                : complianceRate >= 90
-                ? "text-ok"
-                : complianceRate >= 70
-                ? "text-warn"
-                : "text-down"
-            }
-            aria-hidden="true"
-          />
-        </div>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span className="text-xl font-bold font-mono text-fg">
-            {complianceRate !== null && complianceRate !== undefined
-              ? `${complianceRate}%`
-              : "—"}
-          </span>
+        <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-muted">
+          <span className="truncate">Cumplimiento SLA · 30 d</span>
           {(isEstimatedOnly || estimatedCount > 0) && (
             <span
-              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-2 text-muted border border-border"
-              title="Incluye incidentes históricos anteriores a la política SLA"
+              className="text-[11px] font-normal text-muted shrink-0"
+              title="Incluye incidentes anteriores a la política SLA, calculados con metas por defecto"
             >
               {isEstimatedOnly ? "estimado" : `${estimatedCount} est.`}
             </span>
           )}
         </div>
-        <div className="mt-1 text-[11px] text-muted truncate">
+        <div className="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
+          {resolvedTotal === 0 || complianceRate === null || complianceRate === undefined ? (
+            <span className="text-base font-bold font-mono text-fg">—</span>
+          ) : showFractionFirst ? (
+            <>
+              <span className="text-base font-bold font-mono text-fg">
+                {resolvedWithin} de {resolvedTotal}
+              </span>
+              <span className="text-xs font-mono text-muted">
+                ({complianceRate}%)
+              </span>
+            </>
+          ) : (
+            <>
+              <span
+                className={`text-base font-bold font-mono ${
+                  complianceRate >= 90
+                    ? "text-ok"
+                    : complianceRate >= 70
+                    ? "text-warn"
+                    : "text-down"
+                }`}
+              >
+                {complianceRate}%
+              </span>
+              <span className="text-xs text-muted">
+                {resolvedWithin} de {resolvedTotal}
+              </span>
+            </>
+          )}
+        </div>
+        <div className="text-[11px] text-muted truncate">
           {resolvedTotal > 0
-            ? `${resolvedWithin} de ${resolvedTotal} en meta${
-                resolvedPartial > 0 ? ` · ${resolvedPartial} parcial` : ""
-              }`
-            : "Sin incidentes resueltos aún"}
+            ? resolvedPartial > 0
+              ? `${resolvedPartial} con SLA parcial`
+              : "Incidentes resueltos en meta"
+            : "Sin incidentes resueltos"}
         </div>
       </button>
 
-      {/* 4. MTTA promedio */}
-      <div className="bg-surface border border-border rounded-2xl p-3.5 shadow-sm">
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>Respuesta (MTTA)</span>
-          <Clock size={14} className="text-muted" aria-hidden="true" />
+      {/* 4. Respuesta (MTTA) */}
+      <div className="px-4 py-2.5">
+        <div className="text-[11px] font-medium text-muted truncate">
+          Respuesta (MTTA)
         </div>
-        <div className="mt-1.5 text-xl font-bold font-mono text-fg">
-          {formatIncidentDuration(stats?.avg_mtta_minutes)}
+        <div className="mt-0.5 text-base font-bold font-mono text-fg">
+          {mttaValue !== null ? formatIncidentDuration(mttaValue) : "—"}
         </div>
-        <div className="mt-1 text-[11px] text-muted truncate">
-          {stats?.response_sla_compliance_rate !== null &&
-          stats?.response_sla_compliance_rate !== undefined
-            ? `${stats.response_sla_compliance_rate}% dentro de meta`
-            : "Tiempo hasta 1.ª respuesta"}
+        <div className="text-[11px] text-muted truncate">
+          {mttaSampleSize === 0 || mttaValue === null
+            ? "Sin respuestas registradas"
+            : responseComplianceRate !== null
+            ? `${responseComplianceRate}% en meta · n = ${mttaSampleSize}`
+            : `Mediana · n = ${mttaSampleSize}`}
         </div>
       </div>
 
-      {/* 5. MTTR promedio */}
-      <div className="bg-surface border border-border rounded-2xl p-3.5 shadow-sm col-span-2 lg:col-span-1">
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>Resolución (MTTR)</span>
-          <CheckCircle2 size={14} className="text-muted" aria-hidden="true" />
+      {/* 5. Resolución (MTTR) */}
+      <div className="px-4 py-2.5 col-span-2 lg:col-span-1">
+        <div className="text-[11px] font-medium text-muted truncate">
+          Resolución (MTTR)
         </div>
-        <div className="mt-1.5 text-xl font-bold font-mono text-fg">
-          {formatIncidentDuration(stats?.avg_mttr_minutes)}
+        <div className="mt-0.5 text-base font-bold font-mono text-fg">
+          {mttrValue !== null ? formatIncidentDuration(mttrValue) : "—"}
         </div>
-        <div className="mt-1 text-[11px] text-muted truncate">
-          {stats?.resolution_sla_compliance_rate !== null &&
-          stats?.resolution_sla_compliance_rate !== undefined
-            ? `${stats.resolution_sla_compliance_rate}% dentro de meta`
-            : "Tiempo hasta resolución"}
+        <div className="text-[11px] text-muted truncate">
+          {mttrSampleSize > 0 && mttrValue !== null
+            ? `Mediana · n = ${mttrSampleSize}`
+            : "Sin incidentes resueltos"}
         </div>
       </div>
     </div>

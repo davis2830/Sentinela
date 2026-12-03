@@ -3,7 +3,12 @@ import type { Incident } from "../../types/incidents";
 import PriorityBadge from "../common/PriorityBadge";
 import StatusBadge from "../common/StatusBadge";
 import IncidentSLABadge from "./IncidentSLABadge";
-import { formatIncidentDuration } from "./incidentFormatters";
+import {
+  formatExactDate,
+  formatIncidentDisplayTitle,
+  formatIncidentDuration,
+  formatUserDateTime,
+} from "./incidentFormatters";
 import {
   Activity,
   Bell,
@@ -67,15 +72,14 @@ export default function IncidentCard({
   return (
     <div
       onClick={onClick}
-      className={`bg-surface border rounded-2xl p-4 transition-all flex flex-col justify-between group shadow-sm cursor-pointer hover:border-accent/50 ${
-        isSelected
-          ? "border-accent bg-accent/[0.04] ring-1 ring-accent/40"
-          : incident.priority === "critical" &&
-            incident.status !== "resolved" &&
-            incident.status !== "closed"
+      className={`bg-surface border rounded-2xl p-4 transition-all flex flex-col justify-between group shadow-sm cursor-pointer hover:border-accent/50 ${isSelected
+        ? "border-accent bg-accent/[0.04] ring-1 ring-accent/40"
+        : incident.priority === "critical" &&
+          incident.status !== "resolved" &&
+          incident.status !== "closed"
           ? "border-down/50 hover:border-down"
           : "border-border"
-      }`}
+        }`}
     >
       <div>
         <div className="flex items-start justify-between gap-2 mb-2.5">
@@ -111,7 +115,7 @@ export default function IncidentCard({
           className="font-bold text-fg text-sm group-hover:text-accent transition-colors line-clamp-2 mb-1.5"
           title={incident.title}
         >
-          {incident.title}
+          {formatIncidentDisplayTitle(incident.title)}
         </h3>
         <p className="text-xs text-muted line-clamp-2 mb-3 leading-relaxed">
           {incident.description || "Sin descripción adicional registrada."}
@@ -154,10 +158,14 @@ export default function IncidentCard({
           <div className="flex justify-between">
             <span className="text-muted">Respuesta (MTTA):</span>
             <span className="text-fg font-mono font-semibold">
-              {incident.acknowledged_at
+              {incident.sla_summary?.response.is_implicit
+                ? "Implícita"
+                : incident.acknowledged_at
                 ? formatIncidentDuration(
-                    incident.mtta_minutes ?? incident.sla_summary?.response.actual_minutes
-                  )
+                  incident.mtta_minutes ?? incident.sla_summary?.response.actual_minutes
+                )
+                : incident.status === "resolved" || incident.status === "closed"
+                ? "Implícita"
                 : "Pendiente"}
             </span>
           </div>
@@ -178,13 +186,12 @@ export default function IncidentCard({
       </div>
 
       <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs text-muted">
-        <span className="flex items-center gap-1 font-mono text-[11px]">
+        <span
+          className="flex items-center gap-1 font-mono text-[11px]"
+          title={formatExactDate(incident.opened_at)}
+        >
           <Clock size={11} />
-          {new Date(incident.opened_at).toLocaleDateString("es-ES")}{" "}
-          {new Date(incident.opened_at).toLocaleTimeString("es-ES", {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
+          {formatUserDateTime(incident.opened_at)}
         </span>
 
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>

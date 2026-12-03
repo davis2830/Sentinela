@@ -97,6 +97,7 @@ export default function IncidentsPage() {
     handleAddNote,
     handleSaveRca,
     handleSaveAssignee,
+    handleQuickTeamChange,
     handleStatusChange,
     handleOpenCreate,
     handleOpenEdit,
@@ -117,36 +118,48 @@ export default function IncidentsPage() {
   const hasPrev = selectedIndex > 0;
   const hasNext = selectedIndex >= 0 && selectedIndex < filteredIncidents.length - 1;
 
+  const openCount = allIncidents.filter((i) => i.status === "open").length;
+  const investigatingCount = allIncidents.filter((i) => i.status === "investigating").length;
+  const mitigatedCount = allIncidents.filter((i) => i.status === "mitigated").length;
+  const resolvedCount = allIncidents.filter((i) => i.status === "resolved").length;
+  const closedCount = allIncidents.filter((i) => i.status === "closed").length;
+
   const statusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todos ${allIncidents.length}`,
+      count: allIncidents.length,
+      tone: "neutral",
+    },
+    {
       key: "open",
-      label: "Abiertos",
-      count: allIncidents.filter((i) => i.status === "open").length,
+      label: `Abiertos ${openCount}`,
+      count: openCount,
       tone: "danger",
       pulse: allIncidents.some((i) => i.status === "open" && i.priority === "critical"),
     },
     {
       key: "investigating",
-      label: "Investigando",
-      count: allIncidents.filter((i) => i.status === "investigating").length,
+      label: `Investigando ${investigatingCount}`,
+      count: investigatingCount,
       tone: "warning",
     },
     {
       key: "mitigated",
-      label: "Mitigados",
-      count: allIncidents.filter((i) => i.status === "mitigated").length,
+      label: `Mitigados ${mitigatedCount}`,
+      count: mitigatedCount,
       tone: "info",
     },
     {
       key: "resolved",
-      label: "Resueltos",
-      count: allIncidents.filter((i) => i.status === "resolved").length,
+      label: `Resueltos ${resolvedCount}`,
+      count: resolvedCount,
       tone: "success",
     },
     {
       key: "closed",
-      label: "Cerrados",
-      count: allIncidents.filter((i) => i.status === "closed").length,
+      label: `Cerrados ${closedCount}`,
+      count: closedCount,
       tone: "neutral",
     },
   ];
@@ -238,14 +251,14 @@ export default function IncidentsPage() {
         onStatusFilterChange={(val) =>
           setStatusFilter(
             val as
-              | "all"
-              | "active"
-              | "open"
-              | "investigating"
-              | "identified"
-              | "mitigated"
-              | "resolved"
-              | "closed"
+            | "all"
+            | "active"
+            | "open"
+            | "investigating"
+            | "identified"
+            | "mitigated"
+            | "resolved"
+            | "closed"
           )
         }
         statusChips={statusChips}
@@ -271,11 +284,10 @@ export default function IncidentsPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => setPriorityFilter(opt.id)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                      priorityFilter === opt.id
-                        ? "bg-accent/15 border-accent/40 text-accent font-semibold"
-                        : "bg-surface-2 border-border text-muted hover:text-fg"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${priorityFilter === opt.id
+                      ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                      : "bg-surface-2 border-border text-muted hover:text-fg"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -302,11 +314,10 @@ export default function IncidentsPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => setSlaFilter(opt.id)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                      slaFilter === opt.id
-                        ? "bg-accent/15 border-accent/40 text-accent font-semibold"
-                        : "bg-surface-2 border-border text-muted hover:text-fg"
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${slaFilter === opt.id
+                      ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                      : "bg-surface-2 border-border text-muted hover:text-fg"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -338,22 +349,20 @@ export default function IncidentsPage() {
                 onClick={() =>
                   setStatusFilter(statusFilter === "active" ? "all" : "active")
                 }
-                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                  statusFilter === "active"
-                    ? "bg-warn/15 border-warn/40 text-warn font-semibold"
-                    : "bg-surface-2 border-border text-muted hover:text-fg"
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${statusFilter === "active"
+                  ? "bg-warn/15 border-warn/40 text-warn font-semibold"
+                  : "bg-surface-2 border-border text-muted hover:text-fg"
+                  }`}
               >
                 Solo activos
               </button>
               <button
                 type="button"
                 onClick={() => setOnlyMine((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
-                  onlyMine
-                    ? "bg-accent/15 border-accent/40 text-accent font-semibold"
-                    : "bg-surface-2 border-border text-muted hover:text-fg"
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${onlyMine
+                  ? "bg-accent/15 border-accent/40 text-accent font-semibold"
+                  : "bg-surface-2 border-border text-muted hover:text-fg"
+                  }`}
               >
                 Asignados a mí
               </button>
@@ -539,8 +548,10 @@ export default function IncidentsPage() {
               teams={teams}
               teamAssigneeState={teamAssigneeState}
               onTeamAssigneeStateChange={setTeamAssigneeState}
-              onSaveTeam={handleSaveAssignee}
+              onTeamChange={handleQuickTeamChange}
               isSavingTeam={assignMutation.isPending}
+              onAcknowledge={() => acknowledgeMutation.mutate(activeIncident.id)}
+              isAcknowledging={acknowledgeMutation.isPending}
               onIncidentUpdated={(updated) => {
                 setSelectedIncident(updated);
                 void queryClient.invalidateQueries({ queryKey: ["incidents-list", organizationId] });
@@ -560,6 +571,8 @@ export default function IncidentsPage() {
       {showForm && (
         <IncidentForm
           incident={editingIncident}
+          hasNotificationChannels={hasNotificationChannels}
+          onNavigate={navigate}
           onSubmit={handleFormSubmit}
           onClose={() => {
             setShowForm(false);

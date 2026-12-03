@@ -49,17 +49,17 @@ function confidenceBadge(confidence?: string): { label: string; cls: string } {
     case "high":
       return {
         label: "Confianza alta",
-        cls: "bg-down/15 text-down border-down/30",
+        cls: "bg-surface-2 text-fg border-border",
       };
     case "medium":
       return {
         label: "Confianza media",
-        cls: "bg-warn/15 text-warn border-warn/30",
+        cls: "bg-surface-2 text-muted border-border",
       };
     case "low":
       return {
         label: "Señal débil",
-        cls: "bg-nodata/15 text-nodata border-nodata/30",
+        cls: "bg-surface-2 text-muted border-border",
       };
     default:
       return {
@@ -187,13 +187,20 @@ export default function IncidentProbableCauseCard({
         </p>
       )}
 
-      {pc?.summary && pc.confidence !== "none" ? (
-        <p className="text-fg font-medium leading-relaxed">{pc.summary}</p>
-      ) : (
-        <p className="text-muted">
-          No se detectaron cambios recientes de despliegue, DNS, SSL, dominio o Senti9 en la ventana previa al incidente.
-        </p>
-      )}
+      {(() => {
+        const summaryDuplicatesTopSignal =
+          signals.length === 1 &&
+          Boolean(pc?.summary) &&
+          pc!.summary.trim().toLowerCase().includes(signals[0].title.trim().toLowerCase());
+        if (summaryDuplicatesTopSignal) return null;
+        return pc?.summary && pc.confidence !== "none" ? (
+          <p className="text-fg font-medium leading-relaxed">{pc.summary}</p>
+        ) : (
+          <p className="text-muted">
+            No se detectaron cambios recientes de despliegue, DNS, SSL, dominio o Senti9 en la ventana previa al incidente.
+          </p>
+        );
+      })()}
 
       {signals.length > 0 && (
         <ul className="space-y-1.5 pt-1">

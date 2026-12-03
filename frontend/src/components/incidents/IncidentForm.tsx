@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
   AlertTriangle,
+  CheckCircle2,
+  Clock,
   Flame,
   Layers,
   Loader2,
@@ -18,15 +20,31 @@ import type {
   CreateIncidentData,
   Incident,
   IncidentPriority,
+  IncidentSLAPolicyResponse,
 } from "../../types/incidents";
 import type { Team } from "../../types/users";
-import { CONNECTIVITY_MODULES } from "./incidentFormatters";
+import {
+  CONNECTIVITY_MODULES,
+  formatIncidentDuration,
+} from "./incidentFormatters";
 
 interface IncidentFormProps {
   incident?: Incident | null;
+  hasNotificationChannels?: boolean;
+  onNavigate?: (path: string) => void;
   onSubmit: (data: CreateIncidentData) => Promise<void>;
   onClose: () => void;
 }
+
+const DEFAULT_SLA_MINUTES: Record<
+  IncidentPriority,
+  { response: number; resolution: number }
+> = {
+  critical: { response: 15, resolution: 60 },
+  high: { response: 30, resolution: 240 },
+  medium: { response: 60, resolution: 480 },
+  low: { response: 240, resolution: 4320 },
+};
 
 interface ResourceOption {
   id: string;
@@ -54,6 +72,8 @@ function extractResourceLabel(row: Record<string, unknown>, targetType: string):
 
 export default function IncidentForm({
   incident,
+  hasNotificationChannels = true,
+  onNavigate,
   onSubmit,
   onClose,
 }: IncidentFormProps) {
@@ -67,8 +87,36 @@ export default function IncidentForm({
   const [assignedTeam, setAssignedTeam] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
   const selectedModule = CONNECTIVITY_MODULES.find((m) => m.value === targetType);
+
+  const { data: slaPolicy } = useQuery<IncidentSLAPolicyResponse | null>({
+    queryKey: ["incident-sla-policy"],
+    queryFn: async () => {
+      try {
+        const res = await api.get("incidents/sla-policy/");
+        return (res.data?.data || null) as IncidentSLAPolicyResponse | null;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 60000,
+  });
+
+  const getSlaPreview = (prio: IncidentPriority) => {
+    const defaults = DEFAULT_SLA_MINUTES[prio];
+    const rule = slaPolicy?.rules?.find((r) => r.priority === prio);
+    if (!rule) return defaults;
+    return {
+      response: rule.response_target_minutes ?? defaults.response,
+      resolution: rule.resolution_target_minutes ?? defaults.resolution,
+    };
+  };
+
+  const selectedPriorityLabel =
+    PRIORITIES.find((p) => p.value === priority)?.label ?? priority;
+  const slaPreview = getSlaPreview(priority);
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["teams-list-select"],
@@ -143,12 +191,20 @@ export default function IncidentForm({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetFieldsForNext = () => {
+    setTitle("");
+    setDescription("");
+    setImpactedService("");
+    setTargetId("");
+    setSubmitError(null);
+  };
+
+  const executeSubmit = async (createAnother: boolean) => {
     if (!title.trim()) return;
 
     setSubmitting(true);
     setSubmitError(null);
+    setCreatedNotice(null);
     try {
       await onSubmit({
         title: title.trim(),
@@ -160,17 +216,27 @@ export default function IncidentForm({
         assigned_to: assignedTo || null,
         assigned_team: assignedTeam || null,
       });
-      onClose();
+      if (createAnother && !incident) {
+        resetFieldsForNext();
+        setCreatedNotice("Incidente abierto. Puedes registrar otro.");
+      } else {
+        onClose();
+      }
     } catch (caughtError: unknown) {
       const err = apiFailure(caughtError);
       setSubmitError(
         err?.response?.data?.message ||
-          err?.message ||
-          "Error al guardar el incidente."
+        err?.message ||
+        "Error al guardar el incidente."
       );
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeSubmit(false);
   };
 
   const content = (
@@ -201,6 +267,34 @@ export default function IncidentForm({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
+          {!hasNotificationChannels && !incident && (
+            <div className="px-3 py-2 bg-warn/10 border border-warn/30 rounded-xl text-warn flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                <AlertTriangle size={13} className="shrink-0" />
+                <span>Nadie será notificado de este incidente</span>
+              </span>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate("/notifications");
+                    onClose();
+                  }}
+                  className="text-accent font-semibold hover:underline shrink-0 cursor-pointer"
+                >
+                  Agregar destino
+                </button>
+              )}
+            </div>
+          )}
+
+          {createdNotice && (
+            <div className="px-3 py-2 bg-ok/10 border border-ok/30 rounded-xl text-ok flex items-center gap-2 font-medium">
+              <CheckCircle2 size={14} className="shrink-0" />
+              <span>{createdNotice}</span>
+            </div>
+          )}
+
           {submitError && (
             <div className="p-3 bg-down/10 border border-down/30 rounded-xl text-down flex items-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
@@ -218,20 +312,20 @@ export default function IncidentForm({
               placeholder="ej. Sitio caído · Portal Pagos"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full bg-surface-2 border border-border-input rounded-xl px-3.5 py-2 text-sm text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-full bg-surface-2 border border-border rounded-xl px-3.5 py-2 text-sm text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-muted mb-1.5 flex items-center gap-1.5">
-                <Flame size={13} className="text-warn" />
-                Prioridad (define SLA)
+                <Flame size={13} className="text-muted" />
+                Prioridad
               </label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as IncidentPriority)}
-                className="w-full bg-surface-2 border border-border-input rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -243,13 +337,13 @@ export default function IncidentForm({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1.5 flex items-center gap-1.5">
-                <Server size={13} className="text-accent" />
+                <Server size={13} className="text-muted" />
                 Módulo de conectividad
               </label>
               <select
                 value={targetType}
                 onChange={(e) => handleModuleChange(e.target.value)}
-                className="w-full bg-surface-2 border border-border-input rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {CONNECTIVITY_MODULES.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -258,6 +352,21 @@ export default function IncidentForm({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-2/60 border border-border text-[11px] text-muted">
+            <Clock size={12} className="shrink-0 text-muted" aria-hidden="true" />
+            <span>
+              Con prioridad <strong className="text-fg">{selectedPriorityLabel}</strong>:{" "}
+              respuesta en{" "}
+              <strong className="font-mono text-fg">
+                {formatIncidentDuration(slaPreview.response)}
+              </strong>{" "}
+              · resolución en{" "}
+              <strong className="font-mono text-fg">
+                {formatIncidentDuration(slaPreview.resolution)}
+              </strong>
+            </span>
           </div>
 
           {selectedModule?.apiPath && (
@@ -269,7 +378,7 @@ export default function IncidentForm({
                 value={targetId}
                 onChange={(e) => handleResourceChange(e.target.value)}
                 disabled={loadingResources}
-                className="w-full bg-surface-2 border border-border-input rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-60"
+                className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-60"
               >
                 <option value="">
                   {loadingResources
@@ -294,14 +403,14 @@ export default function IncidentForm({
               placeholder="ej. https://api.empresa.com o nombre del servicio"
               value={impactedService}
               onChange={(e) => setImpactedService(e.target.value)}
-              className="w-full bg-surface-2 border border-border-input rounded-xl px-3.5 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-full bg-surface-2 border border-border rounded-xl px-3.5 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-muted mb-1.5 flex items-center gap-1.5">
-                <UserCheck size={13} className="text-accent" />
+                <UserCheck size={13} className="text-muted" />
                 Responsable
               </label>
               <MemberPicker
@@ -313,13 +422,13 @@ export default function IncidentForm({
 
             <div>
               <label className="block text-xs font-semibold text-muted mb-1.5 flex items-center gap-1.5">
-                <Layers size={13} className="text-accent" />
+                <Layers size={13} className="text-muted" />
                 Equipo
               </label>
               <select
                 value={assignedTeam}
                 onChange={(e) => setAssignedTeam(e.target.value)}
-                className="w-full bg-surface-2 border border-border-input rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 <option value="">-- Sin equipo --</option>
                 {teams.map((t) => (
@@ -340,11 +449,11 @@ export default function IncidentForm({
               placeholder="Síntomas detectados, impacto observado y primer diagnóstico..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-surface-2 border border-border-input rounded-xl px-3.5 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+              className="w-full bg-surface-2 border border-border rounded-xl px-3.5 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-border">
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-border flex-wrap">
             <button
               type="button"
               onClick={onClose}
@@ -352,6 +461,16 @@ export default function IncidentForm({
             >
               Cancelar
             </button>
+            {!incident && (
+              <button
+                type="button"
+                disabled={submitting || !title.trim()}
+                onClick={() => void executeSubmit(true)}
+                className="px-4 py-2 border border-border bg-surface text-fg hover:border-accent font-medium rounded-full text-xs transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Abrir y crear otro
+              </button>
+            )}
             <button
               type="submit"
               disabled={submitting}
