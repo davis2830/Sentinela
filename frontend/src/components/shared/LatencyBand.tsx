@@ -287,6 +287,7 @@ export default function LatencyBand({
     if (to === "down") return "rgb(var(--down))";
     if (to === "degraded") return "rgb(var(--warn))";
     if (to === "healthy") return "rgb(var(--ok))";
+    if (to === "info") return "rgb(var(--accent))";
     return "rgb(var(--muted))";
   };
 
@@ -559,7 +560,11 @@ export default function LatencyBand({
                   onClick={(e) => {
                     if (!cl.primary.href) return;
                     e.stopPropagation();
-                    navigate(cl.primary.href);
+                    if (/^https?:\/\//i.test(cl.primary.href)) {
+                      window.open(cl.primary.href, "_blank", "noopener,noreferrer");
+                    } else {
+                      navigate(cl.primary.href);
+                    }
                   }}
                 >
                   <title>{tooltipTxt}</title>

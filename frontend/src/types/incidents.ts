@@ -20,6 +20,59 @@ export type IncidentEventType =
   | 'resolved'
   | 'closed';
 
+export interface ProbableCauseSignal {
+  layer: 'deployment' | 'dns' | 'ssl' | 'domain' | 'senti9' | 'uptime' | 'api_check' | 'security_headers' | string;
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  detail: string;
+  occurred_at: string | null;
+  resource_id: string | null;
+  href: string | null;
+}
+
+export interface ProbableCauseAnalysis {
+  summary: string;
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  analyzed_at?: string;
+  signals: ProbableCauseSignal[];
+}
+
+export interface PostmortemTimelineEntry {
+  at: string | null;
+  source: string;
+  actor: string;
+  event: string;
+  detail: string;
+}
+
+export interface PostmortemDraft {
+  incident_id: string;
+  title: string;
+  status: IncidentStatus;
+  priority: IncidentPriority;
+  impacted_service: string;
+  assigned_team: string | null;
+  participants: string[];
+  metrics: {
+    opened_at: string | null;
+    acknowledged_at: string | null;
+    mitigated_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    mtta_minutes: number | null;
+    mttr_minutes: number | null;
+    duration_minutes: number | null;
+    alerts_count: number;
+  };
+  probable_cause: ProbableCauseAnalysis;
+  timeline: PostmortemTimelineEntry[];
+  suggested_root_cause: string;
+  suggested_resolution_summary: string;
+  suggested_preventive_actions: string;
+  markdown: string;
+  generated_at: string;
+}
+
 export interface Incident {
   id: string;
   organization: string;
@@ -35,6 +88,7 @@ export interface Incident {
   impacted_service?: string;
   target_type?: string;
   target_id?: string | null;
+  probable_cause?: ProbableCauseAnalysis | null;
   root_cause?: string;
   resolution_summary?: string;
   preventive_actions?: string;

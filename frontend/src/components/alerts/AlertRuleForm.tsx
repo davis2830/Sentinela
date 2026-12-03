@@ -48,11 +48,14 @@ const CONDITIONS_BY_TARGET_TYPE: Record<AlertTargetType, { value: AlertCondition
   ],
   dns: [
     { value: 'dns_changed', label: 'Mutación Detectada en Registro DNS (24h)', unit: '', defaultThreshold: 0 },
+    { value: 'dns_critical_record_changed', label: 'Cambio en Registro DNS Crítico (MX / TXT / NS / CAA / SOA)', unit: '', defaultThreshold: 0 },
     { value: 'dns_latency_above', label: 'Latencia de Resolución DNS Mayor a (ms)', unit: 'ms', defaultThreshold: 150 },
   ],
   domain: [
     { value: 'domain_expiring', label: 'Dominio WHOIS por Expirar (días)', unit: 'días', defaultThreshold: 30 },
     { value: 'domain_unlocked', label: 'Candado Anti-Robo EPP Desactivado', unit: '', defaultThreshold: 0 },
+    { value: 'domain_auto_renew_disabled', label: 'Renovación Automática (Auto-Renew) Desactivada', unit: '', defaultThreshold: 0 },
+    { value: 'domain_epp_changed', label: 'Cambio de Estado EPP / Nameservers / Registrador sin Confirmar', unit: '', defaultThreshold: 0 },
   ],
   api_check: [
     { value: 'api_check_failed', label: 'Falló Petición / Validación de API Check', unit: '', defaultThreshold: 0 },
@@ -61,6 +64,7 @@ const CONDITIONS_BY_TARGET_TYPE: Record<AlertTargetType, { value: AlertCondition
   security_headers: [
     { value: 'security_score_below', label: 'Puntuación de Cabeceras Menor a (pts)', unit: 'pts', defaultThreshold: 70 },
     { value: 'security_leak_detected', label: 'Fuga de Stack / Versión de Servidor Detectada', unit: '', defaultThreshold: 0 },
+    { value: 'security_critical_header_missing', label: 'Cabecera Crítica Ausente (HSTS o CSP)', unit: '', defaultThreshold: 0 },
   ],
 };
 

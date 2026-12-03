@@ -393,7 +393,9 @@ export default function EndpointDetailPage() {
                             ? "bg-warn"
                             : item.to === "healthy"
                               ? "bg-ok"
-                              : "bg-nodata";
+                              : item.to === "info"
+                                ? "bg-accent"
+                                : "bg-nodata";
                       return (
                         <li key={item.id} className="px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs">
                           <div className="flex items-center gap-2 min-w-0">
@@ -429,7 +431,16 @@ export default function EndpointDetailPage() {
         />
       )}
 
-      {activeTab === "activity" && <EndpointActivityTab activity={data.activity} />}
+      {activeTab === "activity" && (
+        <EndpointActivityTab
+          activity={data.activity}
+          targetId={data.endpoint.id}
+          targetName={data.endpoint.name}
+          onDeploymentMutated={async () => {
+            await loadOverview(true, false);
+          }}
+        />
+      )}
 
       {activeTab === "config" && (
         <EndpointConfigTab

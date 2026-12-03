@@ -18,8 +18,8 @@ El objetivo de estas 12 iniciativas es convertir esa base técnica en capacidade
 
 | Horizonte | Iniciativas | Enfoque |
 |---|---|---|
-| **Corto plazo (Quick Wins)** | #1 Correlación de causa raíz *(Backend listo)*, #2 Heartbeat / Dead Man's Switch *(Completado)*, #5 Guardia de cambios silenciosos *(Backend listo)*, #8 Deploy Markers *(Backend listo)* | Alto valor inmediato reutilizando modelos y datos existentes |
-| **Mediano plazo (Diferenciación)** | #4 Reportes ejecutivos SLA *(Parcial)*, #6 Flujos sintéticos encadenados, #7 Anti-fatiga + On-Call + WhatsApp/Telegram *(Telegram listo)*, #9 Baseline de latencia, #12 Postmortem + Suscripciones *(Backend Postmortem + Email Subscribers listos)* | Retención de clientes, reducción de ruido y flujos completos |
+| **Corto plazo (Quick Wins)** | #1 Correlación de causa raíz *(Completado)*, #2 Heartbeat / Dead Man's Switch *(Completado)*, #5 Guardia de cambios silenciosos *(Completado)*, #8 Deploy Markers *(Completado)* | Alto valor inmediato reutilizando modelos y datos existentes |
+| **Mediano plazo (Diferenciación)** | #4 Reportes ejecutivos SLA *(Parcial)*, #6 Flujos sintéticos encadenados, #7 Anti-fatiga + On-Call + WhatsApp/Telegram *(Telegram listo)*, #9 Baseline de latencia, #12 Postmortem + Suscripciones *(Postmortem automático + Email Subscribers completados)* | Retención de clientes, reducción de ruido y flujos completos |
 | **Largo plazo (Expansión B2B)** | #3 Senti9 híbrido avanzado *(Parcial)*, #10 Reputación de correo / RBL, #11 Modo MSP / Partner | Nuevos segmentos de mercado (infraestructura interna, compliance, agencias) |
 
 ---

@@ -10,6 +10,8 @@ import MemberPicker from "../users/MemberPicker";
 import PriorityBadge from "../common/PriorityBadge";
 import AdminButton from "../common/AdminButton";
 import TimelineView from "./TimelineView";
+import IncidentProbableCauseCard from "./IncidentProbableCauseCard";
+import IncidentPostmortemDraftPanel from "./IncidentPostmortemDraftPanel";
 import {
   RelativeTime,
   ResourceDetailDrawer,
@@ -115,6 +117,7 @@ export interface IncidentDetailDrawerProps {
   getModuleRoute: (targetType?: string) => string | null;
   getModuleIcon: (targetType?: string) => React.ReactNode;
   onNavigate: (route: string) => void;
+  onIncidentUpdated?: (incident: Incident) => void;
 }
 
 export default function IncidentDetailDrawer({
@@ -156,6 +159,7 @@ export default function IncidentDetailDrawer({
   getModuleRoute,
   getModuleIcon,
   onNavigate,
+  onIncidentUpdated,
 }: IncidentDetailDrawerProps) {
   if (!incident) return null;
 
@@ -311,6 +315,12 @@ export default function IncidentDetailDrawer({
         </div>
       </div>
 
+      <IncidentProbableCauseCard
+        incident={incident}
+        onNavigate={onNavigate}
+        onIncidentUpdated={onIncidentUpdated}
+      />
+
       {activeTab === "timeline" && (
         <div className="space-y-5">
           <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4">
@@ -349,7 +359,16 @@ export default function IncidentDetailDrawer({
       )}
 
       {activeTab === "rca" && (
-        <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4 space-y-4 text-xs">
+        <div className="space-y-4">
+          <IncidentPostmortemDraftPanel
+            incidentId={incident.id}
+            onApplyToRca={(draft) => {
+              onRcaRootCauseChange(draft.root_cause);
+              onRcaResolutionSummaryChange(draft.resolution_summary);
+              onRcaPreventiveActionsChange(draft.preventive_actions);
+            }}
+          />
+          <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4 space-y-4 text-xs">
           <div className="flex items-center justify-between">
             <h4 className="font-semibold text-text-main flex items-center gap-1.5">
               <FileText size={14} className="text-purple-400" />
@@ -408,6 +427,7 @@ export default function IncidentDetailDrawer({
               </AdminButton>
             </div>
           </form>
+        </div>
         </div>
       )}
 

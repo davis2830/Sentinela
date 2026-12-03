@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useIncidentsWorkspace } from "./workspaces/useIncidentsWorkspace";
 import AdminButton from "../components/common/AdminButton";
 import type { Incident } from "../types/incidents";
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 
 export default function IncidentsPage() {
+  const queryClient = useQueryClient();
   const {
     navigate,
     selectedIncident,
@@ -424,6 +426,10 @@ export default function IncidentsPage() {
         getModuleRoute={getModuleRoute}
         getModuleIcon={getModuleIcon}
         onNavigate={navigate}
+        onIncidentUpdated={(updated) => {
+          setSelectedIncident(updated);
+          void queryClient.invalidateQueries({ queryKey: ["incidents"] });
+        }}
       />
 
       {showForm && (

@@ -14,11 +14,15 @@ export type AlertCondition =
   | 'status_down'
   | 'response_time_above'
   | 'dns_changed'
+  | 'dns_critical_record_changed'
   | 'dns_latency_above'
   | 'domain_expiring'
   | 'domain_unlocked'
+  | 'domain_auto_renew_disabled'
+  | 'domain_epp_changed'
   | 'security_score_below'
   | 'security_leak_detected'
+  | 'security_critical_header_missing'
   | 'api_check_failed'
   | 'api_latency_above';
 
