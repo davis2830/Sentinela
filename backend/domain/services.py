@@ -694,10 +694,20 @@ class DomainService:
                     domain_info.data_source = "manual"
 
         if auto_renew is not ...:
+            prev_auto_renew = domain_info.auto_renew
             if auto_renew is None:
                 domain_info.auto_renew = None
             elif isinstance(auto_renew, bool):
                 domain_info.auto_renew = auto_renew
+                if prev_auto_renew is not None and prev_auto_renew != auto_renew:
+                    now = timezone.now()
+                    domain_info.last_change_at = now
+                    DomainChangeHistory.objects.create(
+                        domain_info=domain_info,
+                        field_name=DomainChangeHistory.FieldName.AUTO_RENEW,
+                        old_value="Activa" if prev_auto_renew else "Desactivada",
+                        new_value="Activa" if auto_renew else "Desactivada",
+                    )
             else:
                 raise ValueError("Valor de auto_renew inválido.")
 

@@ -12,10 +12,10 @@ logger = logging.getLogger(__name__)
 CONDITIONS_BY_TYPE = {
     "monitoring": {"status_down", "response_time_above", "uptime_below"},
     "ssl": {"ssl_expiring", "ssl_grade_below", "ssl_invalid"},
-    "dns": {"dns_changed", "dns_latency_above"},
-    "domain": {"domain_expiring", "domain_unlocked"},
+    "dns": {"dns_changed", "dns_critical_record_changed", "dns_latency_above"},
+    "domain": {"domain_expiring", "domain_unlocked", "domain_auto_renew_disabled", "domain_epp_changed"},
     "api_check": {"api_check_failed", "api_latency_above"},
-    "security_headers": {"security_score_below", "security_leak_detected"},
+    "security_headers": {"security_score_below", "security_leak_detected", "security_critical_header_missing"},
 }
 
 
@@ -219,9 +219,19 @@ class AlertRuleService:
                             "threshold": "Mutación en 24h",
                             "severity": "info",
                         })
+                elif condition == "dns_critical_record_changed" and rec.record_type in ("MX", "TXT", "NS", "CAA", "SOA"):
+                    recent = now - timedelta(hours=24)
+                    if rec.matches_expected is False or (rec.last_change_at and rec.last_change_at >= recent):
+                        matching_targets.append({
+                            "name": f"{rec.domain} ({rec.record_type})",
+                            "endpoint": rec.domain,
+                            "current_value": "Fuera de referencia" if rec.matches_expected is False else "Cambio reciente (< 24h)",
+                            "threshold": "Registros críticos MX/TXT/NS/CAA/SOA",
+                            "severity": "warning",
+                        })
 
         elif target_type == "domain":
-            from domain.models import DomainInfo
+            from domain.models import DomainChangeHistory, DomainInfo
             qs = DomainInfo.objects.filter(organization_id=organization_id)
             if target_id:
                 qs = qs.filter(id=target_id)
@@ -246,6 +256,36 @@ class AlertRuleService:
                         "threshold": "Domain Lock = Desactivado",
                         "severity": "warning",
                     })
+                elif condition == "domain_auto_renew_disabled" and dom.auto_renew is False:
+                    matching_targets.append({
+                        "name": dom.domain,
+                        "endpoint": dom.domain,
+                        "current_value": "Auto-renovación desactivada",
+                        "threshold": "Auto-renew = Desactivado",
+                        "severity": "warning",
+                    })
+                elif condition == "domain_epp_changed":
+                    unack = bool(
+                        dom.last_change_at
+                        and (dom.changes_acknowledged_at is None or dom.last_change_at > dom.changes_acknowledged_at)
+                    )
+                    if unack:
+                        latest_ch = (
+                            DomainChangeHistory.objects.filter(
+                                domain_info=dom,
+                                field_name__in=("status", "name_servers", "registrar", "is_locked", "auto_renew"),
+                            )
+                            .order_by("-changed_at")
+                            .first()
+                        )
+                        if latest_ch is not None:
+                            matching_targets.append({
+                                "name": dom.domain,
+                                "endpoint": dom.domain,
+                                "current_value": f"Cambio sin confirmar ({latest_ch.get_field_name_display()})",
+                                "threshold": "Cambios EPP / NS / Registrador sin confirmar",
+                                "severity": "warning",
+                            })
 
         elif target_type == "api_check":
             from api_checks.models import APICheckTarget
@@ -296,6 +336,20 @@ class AlertRuleService:
                         "threshold": "Fuga de Stack detectada",
                         "severity": "warning",
                     })
+                elif condition == "security_critical_header_missing" and sec.last_checked_at is not None:
+                    missing_crit = []
+                    if not sec.has_hsts:
+                        missing_crit.append("Strict-Transport-Security")
+                    if not sec.has_csp:
+                        missing_crit.append("Content-Security-Policy")
+                    if missing_crit:
+                        matching_targets.append({
+                            "name": sec.name,
+                            "endpoint": sec.url,
+                            "current_value": f"Ausente: {', '.join(missing_crit)}",
+                            "threshold": "HSTS y CSP presentes",
+                            "severity": "warning",
+                        })
 
         return {
             "targets_evaluated": targets_evaluated,
@@ -715,8 +769,9 @@ class AlertService:
             rule_obj.last_triggered_at = now
             rule_obj.save(update_fields=["last_triggered_at"])
 
+        correlated_incident = None
         if not is_in_maintenance:
-            AlertService.correlate_alert_with_incident(alert)
+            correlated_incident = AlertService.correlate_alert_with_incident(alert)
 
         # 5. Dispatch notifications if not snoozed and not in maintenance
         if not rule_snoozed and not is_in_maintenance:
@@ -725,6 +780,13 @@ class AlertService:
                 rule_name = rule_obj.name if rule_obj else title
                 now_str = now.strftime("%Y-%m-%d %H:%M:%S UTC")
 
+                probable_summary = ""
+                if correlated_incident is not None:
+                    pc = getattr(correlated_incident, "probable_cause", None) or {}
+                    if isinstance(pc, dict) and pc.get("summary") and pc.get("confidence") != "none":
+                        probable_summary = str(pc["summary"])
+
+                probable_line = f"• **Causa probable**: {probable_summary}\n" if probable_summary else ""
                 notif_title = f"[FIRING:1] {severity.upper()}: {title}"
                 notif_body = (
                     f"**[FIRING:1] ALERTA DE SISTEMA**\n\n"
@@ -733,6 +795,7 @@ class AlertService:
                     f"• **Origen / Servicio**: `{target_type.upper() if target_type else 'SISTEMA'}`\n"
                     f"• **Regla de Alerta**: `{rule_name}`\n"
                     f"• **Detalle**: {message}\n"
+                    f"{probable_line}"
                     f"{'• **Inestabilidad**: `ALERTA EN FLAPPING`\n' if is_flapping else ''}\n"
                     f"• **Hora de activación**: `{now_str}`\n"
                     f"• **ID de Alerta**: `{alert.id}`"

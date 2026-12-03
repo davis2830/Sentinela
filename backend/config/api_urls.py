@@ -4,11 +4,14 @@ from common.views_health import HealthCheckView
 from common.executions import ScanExecutionView
 from common.dashboard.views import DashboardAcknowledgeView, DashboardView
 from monitoring.views_heartbeat import HeartbeatPingView
+from monitoring.views_deployments import DeploymentMarkerDetailView, DeploymentMarkerListView
 
 urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("dashboard/acknowledge/", DashboardAcknowledgeView.as_view(), name="dashboard-acknowledge"),
     path("heartbeat/<str:token>/", HeartbeatPingView.as_view(), name="heartbeat_ping"),
+    path("deployments/", DeploymentMarkerListView.as_view(), name="deployment_marker_list"),
+    path("deployments/<uuid:deployment_id>/", DeploymentMarkerDetailView.as_view(), name="deployment_marker_detail"),
     path("scan-executions/<uuid:execution_id>/", ScanExecutionView.as_view()),
     # Accounts (Auth)
     path("auth/", include("accounts.urls")),

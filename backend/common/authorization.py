@@ -39,7 +39,7 @@ ACTIONS = {
 }
 # Only listed handlers receive CRUD defaults. New handlers fail closed for custom users.
 HANDLERS = {
-    "monitoring": "DashboardView DashboardAcknowledgeView EndpointOverviewView EndpointChecksCursorView AgentProbeListView ProbeReadView ProbeInstallationView ProbeRevokeView AgentProbeDetailView AgentProbeRotateTokenView TestConnectionView MonitoringTargetListView MonitoringTargetDetailView MonitoringCheckListView MonitoringUptimeView MonitoringTimeseriesView MonitoringGlobalPerformanceView MonitoringTargetScanView GlobalSearchView MonitoringTargetBulkScanView MonitoringTargetExportView MaintenanceWindowListView MaintenanceWindowDetailView BulkActionView TargetCoverageView",
+    "monitoring": "DashboardView DashboardAcknowledgeView EndpointOverviewView EndpointChecksCursorView DeploymentMarkerListView DeploymentMarkerDetailView AgentProbeListView ProbeReadView ProbeInstallationView ProbeRevokeView AgentProbeDetailView AgentProbeRotateTokenView TestConnectionView MonitoringTargetListView MonitoringTargetDetailView MonitoringCheckListView MonitoringUptimeView MonitoringTimeseriesView MonitoringGlobalPerformanceView MonitoringTargetScanView GlobalSearchView MonitoringTargetBulkScanView MonitoringTargetExportView MaintenanceWindowListView MaintenanceWindowDetailView BulkActionView TargetCoverageView",
     "ssl_monitor": "SSLTestConnectionView SSLCertificateListView SSLCertificateDetailView SSLCertificateScanView SSLExpiringSoonView SSLExpiredView SSLStatsView SSLBulkScanView SSLBulkActionView",
     "dns_monitor": "DNSTestResolutionView DNSRecordListView DNSRecordDetailView DNSRecordScanView DNSRecordAcceptReferenceView DNSChangeHistoryView DNSDomainsView DNSStatsView DNSBulkScanView DNSBulkActionView",
     "domain": "DomainTestWhoisView DomainListView DomainDetailView DomainScanView DomainExpiringSoonView DomainExpiredView DomainStatsView DomainBulkScanView DomainBulkActionView",
@@ -47,7 +47,7 @@ HANDLERS = {
     "security_headers": "SecurityHeaderTestView SecurityHeaderTargetListView SecurityHeaderTargetDetailView SecurityHeaderTargetScanView SecurityHeaderResultListView SecurityHeaderStatsView SecurityHeaderBulkScanView SecurityHeaderBulkActionView",
     "alerts": "AlertRuleListView AlertRuleDetailView AlertRuleSimulateView AlertRuleSnoozeView AlertRuleEvaluateView AlertListView AlertDetailView AlertSnoozeView AlertBulkAcknowledgeView AlertBulkResolveView AlertBulkActionView AlertStatsView AlertCreateIncidentView",
     "notifications": "NotificationChannelListView NotificationChannelDetailView NotificationChannelBulkActionView NotificationListView NotificationDetailView NotificationRetryView NotificationChannelTestView NotificationTestConnectionView NotificationStatsView NotificationExportCsvView",
-    "incidents": "IncidentStatsView IncidentBulkActionView IncidentListView IncidentDetailView IncidentRCAView IncidentAssignView IncidentTimelineView IncidentAlertsView",
+    "incidents": "IncidentStatsView IncidentBulkActionView IncidentListView IncidentDetailView IncidentRCAView IncidentCorrelateView IncidentPostmortemDraftView IncidentAssignView IncidentTimelineView IncidentAlertsView",
     "maintenance": "MaintenanceWindowStatsView MaintenanceWindowBulkActionView MaintenanceWindowListView MaintenanceWindowDetailView MaintenanceWindowStartView MaintenanceWindowCompleteView MaintenanceWindowCancelView MaintenanceWindowProgressUpdateView",
     "reports": "ReportListView ReportLiveSLAMetricsView ReportBulkActionView ReportDetailView ReportExportCSVView ReportExportPDFView",
     "status_page": "StatusPageListView StatusPageDetailView StatusPageSetDefaultView StatusPageConfigView StatusPageStatsView StatusPageAvailableTargetsView MaintenanceListView MaintenanceBulkActionView MaintenanceDetailView MaintenanceUpdateView SubscriberListView SubscriberDeleteView SubscriberExportCSVView",
@@ -72,6 +72,7 @@ SPECIAL = {
     "MaintenanceWindowStartView": "start",
     "MaintenanceWindowCompleteView": "complete",
     "MaintenanceWindowCancelView": "cancel",
+    "IncidentCorrelateView": "update",
 }
 BULK = {
     "pause": "update",

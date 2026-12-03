@@ -341,6 +341,70 @@ class MetricEvaluators:
         return triggered
 
     @staticmethod
+    def _check_dns_critical_record_changed(rule):
+        """Alert when critical DNS posture records (MX, TXT, NS, CAA, SOA) change or drift."""
+        from dns_monitor.models import DNSRecord
+
+        now = timezone.now()
+        recent = now - timedelta(hours=24)
+        critical_types = ("MX", "TXT", "NS", "CAA", "SOA")
+
+        records = DNSRecord.objects.filter(
+            organization_id=rule.organization_id,
+            record_type__in=critical_types,
+        )
+        if rule.target_id:
+            records = records.filter(id=rule.target_id)
+
+        triggered = False
+        for record in records:
+            ttl_seconds = max(int(record.ttl or 300), 60)
+            within_ttl = bool(
+                record.last_change_at and (now - record.last_change_at).total_seconds() < ttl_seconds
+            )
+            is_propagating = record.propagation_status in ("propagating", "rotating") or within_ttl
+
+            has_expected = bool(record.expected_values)
+            if has_expected:
+                if record.matches_expected is False and not is_propagating:
+                    AlertService.create_alert(
+                        organization_id=rule.organization_id,
+                        rule_id=rule.id,
+                        title=f"Cambio crítico DNS ({record.record_type}): {record.domain}",
+                        message=f"El registro crítico {record.record_type} de {record.domain} difiere de la referencia esperada.",
+                        severity=rule.severity,
+                        target_type="dns",
+                        target_id=record.id,
+                        metadata={"domain": record.domain, "record_type": record.record_type, "critical": True},
+                    )
+                    triggered = True
+                elif record.matches_expected is True:
+                    AlertService.auto_resolve_alert(
+                        organization_id=rule.organization_id,
+                        rule_id=rule.id,
+                        target_id=record.id,
+                    )
+            elif record.last_change_at and record.last_change_at >= recent and not is_propagating:
+                AlertService.create_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    title=f"Cambio crítico DNS ({record.record_type}): {record.domain}",
+                    message=f"El registro crítico {record.record_type} de {record.domain} fue modificado en las últimas 24 h.",
+                    severity=rule.severity,
+                    target_type="dns",
+                    target_id=record.id,
+                    metadata={"domain": record.domain, "record_type": record.record_type, "critical": True},
+                )
+                triggered = True
+            else:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=record.id,
+                )
+        return triggered
+
+    @staticmethod
     def _check_dns_latency(rule, threshold):
         """Check if DNS resolution latency is above threshold."""
         from dns_monitor.models import DNSRecord
@@ -443,6 +507,86 @@ class MetricEvaluators:
         return triggered
 
     @staticmethod
+    def _check_domain_auto_renew_disabled(rule):
+        """Alert when domain auto-renewal is explicitly disabled."""
+        from domain.models import DomainInfo
+
+        domains = DomainInfo.objects.filter(organization_id=rule.organization_id)
+        if rule.target_id:
+            domains = domains.filter(id=rule.target_id)
+
+        triggered = False
+        for dom in domains:
+            if dom.auto_renew is False:
+                AlertService.create_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    title=f"Renovación automática desactivada: {dom.domain}",
+                    message=f"El dominio {dom.domain} tiene la renovación automática (auto-renew) desactivada.",
+                    severity=rule.severity,
+                    target_type="domain",
+                    target_id=dom.id,
+                    metadata={"domain": dom.domain, "auto_renew": False},
+                )
+                triggered = True
+            elif dom.auto_renew is True:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=dom.id,
+                )
+        return triggered
+
+    @staticmethod
+    def _check_domain_epp_changed(rule):
+        """Alert when unacknowledged EPP/registration changes exist on a domain."""
+        from domain.models import DomainChangeHistory, DomainInfo
+
+        domains = DomainInfo.objects.filter(organization_id=rule.organization_id)
+        if rule.target_id:
+            domains = domains.filter(id=rule.target_id)
+
+        tracked_fields = ("status", "name_servers", "registrar", "is_locked", "auto_renew")
+        triggered = False
+        for dom in domains:
+            unack = bool(
+                dom.last_change_at
+                and (dom.changes_acknowledged_at is None or dom.last_change_at > dom.changes_acknowledged_at)
+            )
+            if unack:
+                latest_ch = (
+                    DomainChangeHistory.objects.filter(
+                        domain_info=dom,
+                        field_name__in=tracked_fields,
+                    )
+                    .order_by("-changed_at")
+                    .first()
+                )
+                if latest_ch is not None:
+                    AlertService.create_alert(
+                        organization_id=rule.organization_id,
+                        rule_id=rule.id,
+                        title=f"Cambio de registro/EPP en dominio: {dom.domain}",
+                        message=f"Cambio sin confirmar en {latest_ch.get_field_name_display()} para {dom.domain}: {latest_ch.old_value[:80] or '—'} -> {latest_ch.new_value[:80] or '—'}.",
+                        severity=rule.severity,
+                        target_type="domain",
+                        target_id=dom.id,
+                        metadata={
+                            "domain": dom.domain,
+                            "field_name": latest_ch.field_name,
+                            "changed_at": latest_ch.changed_at.isoformat(),
+                        },
+                    )
+                    triggered = True
+                    continue
+            AlertService.auto_resolve_alert(
+                organization_id=rule.organization_id,
+                rule_id=rule.id,
+                target_id=dom.id,
+            )
+        return triggered
+
+    @staticmethod
     def _check_security_score(rule, threshold):
         """Check if any security header targets have score below threshold."""
         from security_headers.models import SecurityHeaderTarget
@@ -501,6 +645,44 @@ class MetricEvaluators:
                 )
                 triggered = True
             elif target.last_checked_at is not None:
+                AlertService.auto_resolve_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    target_id=target.id,
+                )
+        return triggered
+
+    @staticmethod
+    def _check_security_critical_header_missing(rule):
+        """Alert when critical security headers (HSTS or CSP) are absent regardless of total grade."""
+        from security_headers.models import SecurityHeaderTarget
+
+        targets = SecurityHeaderTarget.objects.filter(organization_id=rule.organization_id, enabled=True)
+        if rule.target_id:
+            targets = targets.filter(id=rule.target_id)
+
+        triggered = False
+        for target in targets:
+            if target.last_checked_at is None or target.last_score is None:
+                continue
+            missing = []
+            if not target.has_hsts:
+                missing.append("Strict-Transport-Security")
+            if not target.has_csp:
+                missing.append("Content-Security-Policy")
+            if missing:
+                AlertService.create_alert(
+                    organization_id=rule.organization_id,
+                    rule_id=rule.id,
+                    title=f"Cabecera crítica ausente: {target.name}",
+                    message=f"El sitio {target.name} carece de cabeceras críticas de seguridad: {', '.join(missing)}.",
+                    severity=rule.severity,
+                    target_type="security_headers",
+                    target_id=target.id,
+                    metadata={"missing_critical_headers": missing, "target_name": target.name},
+                )
+                triggered = True
+            else:
                 AlertService.auto_resolve_alert(
                     organization_id=rule.organization_id,
                     rule_id=rule.id,
@@ -590,11 +772,15 @@ def evaluate(rule: AlertRule) -> EvaluationResult:
         "status_down": lambda r: MetricEvaluators._check_status_down(r),
         "response_time_above": lambda r: MetricEvaluators._check_response_time(r, r.threshold),
         "dns_changed": lambda r: MetricEvaluators._check_dns_changed(r),
+        "dns_critical_record_changed": lambda r: MetricEvaluators._check_dns_critical_record_changed(r),
         "dns_latency_above": lambda r: MetricEvaluators._check_dns_latency(r, r.threshold),
         "domain_expiring": lambda r: MetricEvaluators._check_domain_expiring(r, r.threshold),
         "domain_unlocked": lambda r: MetricEvaluators._check_domain_unlocked(r),
+        "domain_auto_renew_disabled": lambda r: MetricEvaluators._check_domain_auto_renew_disabled(r),
+        "domain_epp_changed": lambda r: MetricEvaluators._check_domain_epp_changed(r),
         "security_score_below": lambda r: MetricEvaluators._check_security_score(r, r.threshold),
         "security_leak_detected": lambda r: MetricEvaluators._check_security_leak(r),
+        "security_critical_header_missing": lambda r: MetricEvaluators._check_security_critical_header_missing(r),
         "api_check_failed": lambda r: MetricEvaluators._check_api_failed(r),
         "api_latency_above": lambda r: MetricEvaluators._check_api_latency(r, r.threshold),
     }

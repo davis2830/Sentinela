@@ -279,6 +279,63 @@ class IncidentRCAView(APIView):
             return error_response(exc, status_code=status.HTTP_400_BAD_REQUEST)
 
 
+class IncidentCorrelateView(APIView):
+    """Re-run cross-layer root-cause correlation for an incident.
+
+    POST /api/v1/incidents/{id}/correlate/
+    """
+
+    permission_classes = (IsAuthenticated, IsOrganizationMember, IsAdminOrReadOnly)
+
+    def post(self, request, incident_id):
+        org_id = request.user.organization_id
+        try:
+            incident = IncidentService.refresh_probable_cause(incident_id, org_id)
+            return success_response(IncidentSerializer(incident).data)
+        except ObjectDoesNotExist:
+            return error_response(
+                "Incidente no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+
+
+class IncidentPostmortemDraftView(APIView):
+    """Generate a structured + Markdown postmortem draft from real incident history.
+
+    GET /api/v1/incidents/{id}/postmortem-draft/
+    """
+
+    permission_classes = (IsAuthenticated, IsOrganizationMember, IsAdminOrReadOnly)
+
+    def get(self, request, incident_id):
+        org_id = request.user.organization_id
+        org = getattr(request.user, "organization", None)
+        if org:
+            try:
+                from organizations.services import QuotaService, FeatureNotAllowedException
+
+                QuotaService.check_feature_access(org, "rca_postmortem")
+            except FeatureNotAllowedException as fe:
+                return error_response(
+                    str(fe),
+                    errors={
+                        "code": "FEATURE_NOT_INCLUDED",
+                        "feature": fe.feature_name,
+                        "plan": fe.plan_tier,
+                    },
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+        try:
+            from .postmortem import build_postmortem_draft
+
+            incident = IncidentService.get_incident(incident_id, org_id)
+            return success_response(build_postmortem_draft(incident))
+        except ObjectDoesNotExist:
+            return error_response(
+                "Incidente no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+
+
 class IncidentAssignView(APIView):
     """Endpoint for assigning an incident to a user.
 

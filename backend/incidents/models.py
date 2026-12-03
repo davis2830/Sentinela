@@ -1,4 +1,4 @@
-﻿from django.conf import settings
+from django.conf import settings
 from django.db import models
 
 from common.models import BaseModel, OrganizationOwnedModel
@@ -63,6 +63,7 @@ class Incident(OrganizationOwnedModel):
     target_id = models.UUIDField(null=True, blank=True)
 
     # Root Cause Analysis (RCA) & Post-Mortem
+    probable_cause = models.JSONField(default=dict, blank=True)
     root_cause = models.TextField(blank=True, default="")
     resolution_summary = models.TextField(blank=True, default="")
     preventive_actions = models.TextField(blank=True, default="")

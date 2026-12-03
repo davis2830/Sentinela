@@ -1184,6 +1184,37 @@ def _build_verdict_and_activity(
                 }
             )
 
+    # Deployment markers linked to this target or global to the organization
+    from .models import DeploymentMarker
+
+    for dep in (
+        DeploymentMarker.objects.filter(
+            organization_id=org_id,
+            deployed_at__gte=since,
+            deployed_at__lte=now,
+        )
+        .filter(Q(target_type="monitoring", target_id=target.pk) | Q(target_id__isnull=True))
+        .order_by("-deployed_at")[:20]
+    ):
+        env_seg = f" ({dep.environment})" if dep.environment else ""
+        commit_seg = f" · {dep.commit_sha[:7]}" if dep.commit_sha else ""
+        detail_parts = [p for p in [dep.summary, f"por {dep.author}" if dep.author else ""] if p]
+        timeline.append(
+            {
+                "id": f"deploy:{dep.id}",
+                "at": _epoch_ms(dep.deployed_at),
+                "module": "deployments",
+                "module_label": "Despliegues",
+                "to": "info",
+                "short_label": f"Deploy {dep.version[:16]}",
+                "title": f"Despliegue {dep.version}{env_seg}{commit_seg}",
+                "detail": " · ".join(detail_parts) or dep.service_name or target.name,
+                "badge": dep.environment or None,
+                "secondary": dep.source or None,
+                "href": dep.url or None,
+            }
+        )
+
     timeline.sort(key=lambda e: e["at"], reverse=True)
 
     # Chart event markers: every vertical marker MUST have a real non-empty short label

@@ -107,6 +107,37 @@ class IncidentService:
                 actor_name=actor_name,
             )
 
+        if target_type and target_id:
+            try:
+                from .correlation import analyze_probable_cause
+
+                analysis = analyze_probable_cause(incident)
+                incident.probable_cause = analysis
+                incident.save(update_fields=["probable_cause"])
+                if analysis.get("summary") and analysis.get("confidence") != "none":
+                    IncidentTimelineEvent.objects.create(
+                        incident=incident,
+                        event_type=IncidentTimelineEvent.EventType.NOTE_ADDED,
+                        description=f"Causa probable detectada ({analysis['confidence']}): {analysis['summary']}",
+                        actor_name="Sistema",
+                    )
+            except Exception as exc:
+                import logging
+
+                logging.getLogger(__name__).warning("Failed to compute probable_cause for incident %s: %s", incident.id, exc)
+
+        return incident
+
+    @staticmethod
+    @transaction.atomic
+    def refresh_probable_cause(incident_id, organization_id):
+        """Re-run deterministic cross-layer root-cause correlation for an incident."""
+        from .correlation import analyze_probable_cause
+
+        incident = Incident.objects.get(id=incident_id, organization_id=organization_id)
+        analysis = analyze_probable_cause(incident)
+        incident.probable_cause = analysis
+        incident.save(update_fields=["probable_cause"])
         return incident
 
     @staticmethod

@@ -52,6 +52,7 @@ class DomainChangeHistory(BaseModel):
         IS_LOCKED = "is_locked", "Bloqueo de transferencia"
         STATUS = "status", "Estados EPP"
         EXPIRATION_DATE = "expiration_date", "Fecha de vencimiento"
+        AUTO_RENEW = "auto_renew", "Renovación automática"
 
     domain_info = models.ForeignKey(
         DomainInfo,

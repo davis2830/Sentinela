@@ -2,22 +2,7 @@ from rest_framework import serializers
 
 from .models import Alert, AlertRule
 
-ALL_CONDITIONS = [
-    "ssl_expiring",
-    "ssl_grade_below",
-    "ssl_invalid",
-    "uptime_below",
-    "status_down",
-    "response_time_above",
-    "dns_changed",
-    "dns_latency_above",
-    "domain_expiring",
-    "domain_unlocked",
-    "security_score_below",
-    "security_leak_detected",
-    "api_check_failed",
-    "api_latency_above",
-]
+ALL_CONDITIONS = [choice[0] for choice in AlertRule.ConditionType.choices]
 
 TARGET_TYPES = ["ssl", "monitoring", "dns", "domain", "api_check", "security_headers"]
 

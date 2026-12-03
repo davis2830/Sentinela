@@ -234,3 +234,36 @@ class MaintenanceWindow(BaseModel):
 
     def __str__(self):
         return f"Mantenimiento {self.name} para {self.target.name} ({self.start_time} - {self.end_time})"
+
+
+class DeploymentMarker(OrganizationOwnedModel):
+    """Records a software deployment event for time-series markers and incident RCA correlation."""
+
+    class Source(models.TextChoices):
+        CI = "ci", "CI/CD"
+        MANUAL = "manual", "Manual"
+        WEBHOOK = "webhook", "Webhook"
+
+    target_type = models.CharField(max_length=50, blank=True, default="")
+    target_id = models.UUIDField(null=True, blank=True, db_index=True)
+    service_name = models.CharField(max_length=255, blank=True, default="")
+    version = models.CharField(max_length=120)
+    commit_sha = models.CharField(max_length=64, blank=True, default="")
+    environment = models.CharField(max_length=40, default="production")
+    author = models.CharField(max_length=150, blank=True, default="")
+    summary = models.TextField(blank=True, default="")
+    url = models.URLField(max_length=1000, blank=True, default="")
+    source = models.CharField(max_length=32, choices=Source.choices, default=Source.CI)
+    deployed_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-deployed_at"]
+        db_table = "monitoring_deployment_marker"
+        indexes = [
+            models.Index(fields=["organization", "-deployed_at"]),
+            models.Index(fields=["organization", "target_type", "target_id", "-deployed_at"]),
+        ]
+
+    def __str__(self):
+        svc = self.service_name or self.target_type or "global"
+        return f"Deploy {self.version} ({self.environment}) - {svc}"
