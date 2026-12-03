@@ -226,9 +226,27 @@ class QuotaService:
             }
             label = feature_labels.get(feature_name, feature_name)
             plan_name = PLAN_LIMITS.get(organization.plan_tier, {}).get("name", organization.plan_tier)
+            tier_order = [
+                (OrganizationPlanTier.PRO, "Pro"),
+                (OrganizationPlanTier.BUSINESS, "Business"),
+                (OrganizationPlanTier.ENTERPRISE, "Enterprise"),
+            ]
+            eligible = [
+                display
+                for tier, display in tier_order
+                if PLAN_LIMITS.get(tier, {}).get(feature_name, False)
+                and not (organization.beta_managed and tier == OrganizationPlanTier.ENTERPRISE)
+            ]
+            if len(eligible) >= 2:
+                upgrade_target = f"{eligible[0]} o {eligible[1]}"
+            elif len(eligible) == 1:
+                upgrade_target = eligible[0]
+            else:
+                upgrade_target = "un plan superior"
+
             raise FeatureNotAllowedException(
                 f"La funcionalidad '{label}' no está incluida en tu plan actual ({plan_name}). "
-                f"Actualiza tu suscripción a Pro o Business para desbloquear esta capacidad.",
+                f"Actualiza tu suscripción a {upgrade_target} para desbloquear esta capacidad.",
                 feature_name=feature_name,
                 plan_tier=organization.plan_tier,
             )
