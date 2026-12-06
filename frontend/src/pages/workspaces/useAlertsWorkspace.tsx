@@ -229,6 +229,9 @@ export function useAlertsWorkspace() {
       queryClient.invalidateQueries({
         queryKey: ["alerts-stats", organizationId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["org-nav-summary"],
+      });
       if (selectedAlert?.id === vars.id) {
         setSelectedAlert((prev) =>
           prev ? { ...prev, status: vars.status } : null,
@@ -252,6 +255,9 @@ export function useAlertsWorkspace() {
       queryClient.invalidateQueries({
         queryKey: ["alerts-stats", organizationId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["org-nav-summary"],
+      });
       notify("Todas las alertas activas han sido reconocidas.", "success");
     },
   });
@@ -266,6 +272,9 @@ export function useAlertsWorkspace() {
       });
       queryClient.invalidateQueries({
         queryKey: ["alerts-stats", organizationId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["org-nav-summary"],
       });
       notify("Todas las alertas han sido marcadas como resueltas.", "success");
     },
@@ -314,16 +323,26 @@ export function useAlertsWorkspace() {
       const res = await api.post("alert-rules/evaluate/");
       return res.data?.data;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({
-        queryKey: ["alerts-list", organizationId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["alerts-stats", organizationId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["alert-rules", organizationId],
-      });
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.refetchQueries({
+          queryKey: ["alerts-list", organizationId],
+          type: "active",
+        }),
+        queryClient.refetchQueries({
+          queryKey: ["alerts-stats", organizationId],
+          type: "active",
+        }),
+        queryClient.refetchQueries({
+          queryKey: ["alert-rules", organizationId],
+          type: "active",
+        }),
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["alerts-list"] });
+      queryClient.invalidateQueries({ queryKey: ["alerts-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["org-nav-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["incidents-list"] });
+      queryClient.invalidateQueries({ queryKey: ["incidents-stats"] });
       const msg =
         data?.message || "Evaluación de reglas completada correctamente.";
       notify(msg, "success");
@@ -406,6 +425,9 @@ export function useAlertsWorkspace() {
       });
       queryClient.invalidateQueries({
         queryKey: ["alerts-stats", organizationId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["org-nav-summary"],
       });
       setSelectedAlertIds([]);
       setSnoozeTarget(null);

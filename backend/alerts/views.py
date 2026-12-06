@@ -175,29 +175,60 @@ class AlertRuleEvaluateView(APIView):
 
     def post(self, request):
         try:
-            from .models import AlertRule
+            from .models import Alert, AlertRule
 
             org_id = request.user.organization_id
 
             # Ensure default standard rules exist if organization has none
             seeded = AlertRuleService.ensure_default_rules(org_id)
 
+            before_ids = set(
+                Alert.objects.filter(organization_id=org_id).values_list("id", flat=True)
+            )
+
             # Evaluate rules for this organization
-            count = AlertEvaluatorService.evaluate_all_rules(org_id=org_id)
+            triggered_rules = AlertEvaluatorService.evaluate_all_rules(org_id=org_id)
+            new_alerts = (
+                Alert.objects.filter(organization_id=org_id)
+                .exclude(id__in=before_ids)
+                .count()
+            )
+            confirmed_active = max(0, triggered_rules - new_alerts)
             total_rules = AlertRule.objects.filter(
                 organization_id=org_id, enabled=True
             ).count()
 
             if seeded > 0:
-                msg = f"Se aprovisionaron y evaluaron {total_rules} reglas estándar. Alertas generadas: {count}."
-            elif count > 0:
-                msg = f"Evaluación completada con {total_rules} reglas. Se generaron {count} nueva(s) alerta(s)."
+                msg = (
+                    f"Se aprovisionaron y evaluaron {total_rules} reglas estándar. "
+                    f"Alertas nuevas: {new_alerts}."
+                )
+            elif new_alerts > 0 and confirmed_active > 0:
+                msg = (
+                    f"Evaluación completada ({total_rules} reglas): "
+                    f"{new_alerts} alerta(s) nueva(s) y {confirmed_active} activa(s) confirmada(s)."
+                )
+            elif new_alerts > 0:
+                msg = (
+                    f"Evaluación completada ({total_rules} reglas): "
+                    f"se generaron {new_alerts} nueva(s) alerta(s)."
+                )
+            elif confirmed_active > 0:
+                msg = (
+                    f"Evaluación completada ({total_rules} reglas): "
+                    f"0 alertas nuevas, {confirmed_active} regla(s) con alertas activas confirmadas."
+                )
             else:
-                msg = f"Evaluación completada: {total_rules} regla(s) verificada(s). Todos los umbrales nominales (0 alertas)."
+                msg = (
+                    f"Evaluación completada: {total_rules} regla(s) verificada(s). "
+                    f"Todos los umbrales nominales (0 alertas)."
+                )
 
             return success_response(
                 {
-                    "alerts_created": count,
+                    "alerts_created": new_alerts,
+                    "confirmed_active": confirmed_active,
+                    "rules_triggered": triggered_rules,
                     "rules_evaluated": total_rules,
                     "seeded_rules": seeded,
                     "message": msg,

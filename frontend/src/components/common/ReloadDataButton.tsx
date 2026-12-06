@@ -1,9 +1,17 @@
 import { useEffect, useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import DataConsultationAge from "./DataConsultationAge";
 import { formatExactDate } from "./connectivity/RelativeTime";
 import { useAuthStore } from "../../store/authStore";
+
+function formatAgeLabel(updatedAt: number, now: number): string {
+  if (!updatedAt) return "sin consulta";
+  const seconds = Math.max(0, Math.floor((now - updatedAt) / 1000));
+  if (seconds < 5) return "ahora";
+  if (seconds < 60) return `hace ${seconds} s`;
+  if (seconds < 3600) return `hace ${Math.floor(seconds / 60)} min`;
+  return `hace ${Math.floor(seconds / 3600)} h`;
+}
 
 export default function ReloadDataButton({
   queryKeys,
@@ -17,6 +25,7 @@ export default function ReloadDataButton({
   const organizationId = useAuthStore((s) => s.user?.organization?.id);
   const client = useQueryClient();
   const [updatedAt, setUpdatedAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const key = JSON.stringify(queryKeys);
@@ -35,15 +44,17 @@ export default function ReloadDataButton({
     return client.getQueryCache().subscribe(update);
   }, [client, watchedKeys]);
 
-  const buttonTitle = `Actualizar vista (consulta datos guardados, sin ejecutar nuevo sondeo)${
-    compact && updatedAt
-      ? `. Última actualización: ${formatExactDate(new Date(updatedAt).toISOString())}`
-      : ""
-  }`;
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const buttonTitle = updatedAt
+    ? `Actualizado ${formatAgeLabel(updatedAt, now)} (${formatExactDate(new Date(updatedAt).toISOString())}). Clic para recargar datos guardados sin ejecutar un nuevo sondeo.`
+    : "Recargar datos guardados (sin ejecutar un nuevo sondeo)";
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-muted">
-      {!compact && <DataConsultationAge updatedAt={updatedAt} />}
       {failed && (
         <span role="status" className="text-warn">
           Datos parciales. Recarga para reintentar.

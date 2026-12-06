@@ -84,7 +84,7 @@ Toda página de listado debe usar contenedor `compact-workspace space-y-5 font-s
 ### 3.1 Reglas del encabezado
 
 - **No pasar `badgeText`:** la píldora redundante en mayúsculas junto al título fue retirada del estándar.
-- **Indicador de frescura de datos:** pasar `queryKeys={['clave-modulo']}`. `NOCPageHeader` renderiza automáticamente `ReloadDataButton` con el texto compacto `Actualizado hace X s` (actualizado cada 5 s) y tooltip con hora en zona horaria del usuario + UTC. El interruptor global **`En vivo` / `Pausado`** vive una sola vez en el `Navbar` superior (junto a la campana de alertas) y no se repite dentro del encabezado de cada módulo.
+- **Recarga manual discreta:** pasar `queryKeys={['clave-modulo']}`. `NOCPageHeader` renderiza automáticamente el botón compacto `↻` (`ReloadDataButton`) cuyo tooltip informa la última consulta (`Actualizado hace X s`, hora en zona horaria del usuario + UTC) sin texto de reloj visible en el encabezado. El interruptor global **`En vivo` / `Pausado`** vive una sola vez en el `Navbar` superior (junto a la campana de alertas).
 - **Jerarquía de botones CTA en `actions`:**
   - **Primario (máx. 1 por pantalla):** `inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors cursor-pointer disabled:opacity-50`
   - **Secundario:** `inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:border-accent transition-colors cursor-pointer`

@@ -25,7 +25,8 @@ import {
   Bell,
   Plus,
   Trash2,
-  RefreshCw,
+  Play,
+  Loader2,
   Sliders,
   AlertTriangle,
   CheckCircle,
@@ -201,40 +202,23 @@ export default function AlertsPage() {
       <NOCPageHeader
         queryKeys={["alerts-list", "alerts-stats", "alert-rules"]}
         title="Alertas"
-        badgeText="ALERTAS INTELIGENTES"
         description="Deduplicación inteligente, anti-flapping, silenciado temporal, simulación previa y enlace directo a módulos."
-        icon={<Bell size={26} />}
+        icon={<Bell size={24} />}
         autoRefresh={{
           enabled: autoRefresh.enabled,
           countdown: autoRefresh.countdown,
           onToggle: autoRefresh.toggle,
         }}
         actions={
-          <>
-            <AdminButton
-              capability="alerts.evaluate"
-              type="button"
-              onClick={() => evaluateMutation.mutate()}
-              disabled={evaluateMutation.isPending}
-              className="flex items-center gap-2 bg-surface border border-border-input text-fg hover:border-accent font-medium px-3.5 py-2 rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
-              title="Ejecutar evaluación de reglas inmediatamente"
-            >
-              <RefreshCw
-                size={14}
-                className={evaluateMutation.isPending ? "animate-spin" : ""}
-              />
-              <span>{evaluateMutation.isPending ? "Evaluando..." : "Evaluar reglas"}</span>
-            </AdminButton>
-            <AdminButton
-              capability="alerts.create"
-              type="button"
-              onClick={handleOpenCreateRule}
-              className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
-            >
-              <Plus size={15} />
-              <span>Nueva regla</span>
-            </AdminButton>
-          </>
+          <AdminButton
+            capability="alerts.create"
+            type="button"
+            onClick={handleOpenCreateRule}
+            className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all cursor-pointer"
+          >
+            <Plus size={15} />
+            <span>Nueva regla</span>
+          </AdminButton>
         }
       />
 
@@ -387,6 +371,25 @@ export default function AlertsPage() {
         canExport={filteredAlerts.length > 0}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
+        rightExtra={
+          activeTab === "rules" ? (
+            <AdminButton
+              capability="alerts.evaluate"
+              type="button"
+              onClick={() => evaluateMutation.mutate()}
+              disabled={evaluateMutation.isPending}
+              className="inline-flex items-center gap-1.5 bg-surface border border-border-input text-fg hover:border-accent font-medium px-3 py-1.5 rounded-full text-xs transition-colors disabled:opacity-50 cursor-pointer"
+              title="Evaluar reglas habilitadas ahora (Celery también las evalúa cada 30 s)"
+            >
+              {evaluateMutation.isPending ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Play size={13} />
+              )}
+              <span>{evaluateMutation.isPending ? "Evaluando..." : "Evaluar reglas"}</span>
+            </AdminButton>
+          ) : undefined
+        }
       />
 
       {targetIdFilter && activeTab === "alerts" && (
