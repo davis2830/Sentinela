@@ -136,3 +136,129 @@ class OrganizationNavSummaryTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["data"]["items"], {})
         self.assertEqual(resp.data["data"]["groups"]["gestion"], {"critical": 0, "warning": 0})
+
+
+class PlanCatalogAndRequestsTests(TestCase):
+    def setUp(self):
+        self.org = Organization.objects.create(
+            name="Plan Test Org",
+            slug="plan-test-org",
+            beta_managed=False,
+            plan_tier="pro",
+        )
+        self.admin = User.objects.create_user(
+            "plan-admin@example.test",
+            organization=self.org,
+            is_staff=True,
+            email_verified_at=timezone.now(),
+        )
+        self.member = User.objects.create_user(
+            "plan-member@example.test",
+            organization=self.org,
+            is_staff=False,
+            email_verified_at=timezone.now(),
+        )
+        self.client = APIClient()
+
+    def test_subscription_catalog_exposes_three_public_plans_with_clean_copy(self):
+        self.client.force_authenticate(self.admin)
+        sub_resp = self.client.get("/api/v1/organizations/current/subscription/")
+        self.assertEqual(sub_resp.status_code, 200)
+        sub_plans = sub_resp.data["data"]["all_plans"]
+        self.assertEqual([p["tier"] for p in sub_plans], ["free", "pro", "business"])
+        sub_by_tier = {p["tier"]: p for p in sub_plans}
+        self.assertNotIn("enterprise", sub_by_tier)
+        self.assertTrue(sub_by_tier["pro"]["rca_postmortem"])
+        self.assertTrue(sub_by_tier["business"]["rca_postmortem"])
+
+        cat_resp = self.client.get("/api/v1/organizations/current/plans/")
+        self.assertEqual(cat_resp.status_code, 200)
+        catalog = cat_resp.data["data"]
+        self.assertEqual([p["tier"] for p in catalog], ["free", "pro", "business"])
+        cat_by_tier = {p["tier"]: p for p in catalog}
+
+        starter_features = cat_by_tier["free"]["features"]
+        pro_features = cat_by_tier["pro"]["features"]
+        business_features = cat_by_tier["business"]["features"]
+
+        self.assertIn("1 integrante", starter_features)
+        self.assertIn("Sin Guardianes", cat_by_tier["free"]["notIncluded"])
+        self.assertFalse(any("0 Agentes" in f or "Guardian" in f for f in starter_features))
+        self.assertIn("1 Guardián", pro_features)
+        self.assertIn("3 Guardianes", business_features)
+
+    def test_plan_request_records_audit_log_and_surfaces_in_subscription(self):
+        self.client.force_authenticate(self.member)
+        forbidden = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "business"},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        same_tier = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "pro"},
+            format="json",
+        )
+        self.assertEqual(same_tier.status_code, 400)
+
+        ok = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "business", "note": "Necesitamos 3 Guardianes"},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data["data"]["requested_tier"], "business")
+
+        sub = self.client.get("/api/v1/organizations/current/subscription/")
+        pending = sub.data["data"]["pending_plan_request"]
+        self.assertIsNotNone(pending)
+        self.assertEqual(pending["requested_tier"], "business")
+        self.assertEqual(pending["requested_by"], self.admin.email)
+
+        # Custom request also accepted
+        custom = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "custom", "note": "100 monitores"},
+            format="json",
+        )
+        self.assertEqual(custom.status_code, 200)
+        self.assertEqual(custom.data["data"]["requested_tier"], "custom")
+
+    def test_downgrade_to_starter_blocked_when_exceeding_limits_and_allowed_when_within(self):
+        # SetUp already created 2 users (admin + member), exceeding Starter limit of 1 member.
+        for i in range(6):
+            MonitoringTarget.objects.create(
+                organization=self.org,
+                name=f"Target {i}",
+                endpoint=f"https://t{i}.example.test",
+                enabled=True,
+            )
+
+        self.client.force_authenticate(self.admin)
+        blocked = self.client.post(
+            "/api/v1/organizations/current/change-plan/",
+            {"plan_tier": "free"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 400)
+        self.assertIn("6 monitores", blocked.data["message"])
+        self.assertIn("2 integrantes", blocked.data["message"])
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.plan_tier, "pro")
+
+        # Bring resources within Starter limits (<= 5 targets, <= 1 member)
+        MonitoringTarget.objects.filter(organization=self.org).delete()
+        self.member.delete()
+
+        allowed = self.client.post(
+            "/api/v1/organizations/current/change-plan/",
+            {"plan_tier": "free"},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, 200)
+        self.org.refresh_from_db()
+        self.assertEqual(self.org.plan_tier, "free")
+

@@ -1004,6 +1004,90 @@ class OrganizationChangePlanView(APIView):
         )
 
 
+class OrganizationPlanRequestView(APIView):
+    """Register a plan upgrade or custom capacity request for admin activation.
+
+    POST /api/v1/organizations/current/plan-request/
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    @transaction.atomic
+    def post(self, request):
+        if not (request.user.is_staff or request.user.is_superuser):
+            return error_response(
+                "Solo los administradores de la organización pueden solicitar cambios de plan.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        org = getattr(request.user, "organization", None)
+        if not org:
+            return error_response(
+                "El usuario no tiene una organización asignada.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        requested_tier = str(request.data.get("plan_tier") or "").strip().lower()
+        if requested_tier not in ("pro", "business", "custom"):
+            return error_response(
+                "Plan solicitado no válido.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if requested_tier == org.plan_tier:
+            return error_response(
+                "Tu organización ya se encuentra en este plan.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        note = str(request.data.get("note") or "").strip()[:500]
+        tier_labels = {
+            "pro": "Pro",
+            "business": "Business",
+            "custom": "Capacidad a medida",
+        }
+        tier_label = tier_labels[requested_tier]
+
+        from common.client_ip import get_client_ip
+
+        ip = get_client_ip(request)
+        if ip and "," in ip:
+            ip = ip.split(",")[0].strip()
+
+        now = timezone.now()
+        AuditService.log(
+            action="PLAN_CHANGE_REQUESTED",
+            module="BILLING",
+            organization_id=org.id,
+            user_id=request.user.id,
+            user_email=request.user.email,
+            ip_address=ip,
+            description=(
+                f"Solicitud de cambio de plan a {tier_label} registrada por {request.user.email}"
+                + (f": {note}" if note else ".")
+            ),
+            metadata={
+                "current_tier": org.plan_tier,
+                "requested_tier": requested_tier,
+                "note": note,
+            },
+        )
+
+        return success_response(
+            {
+                "requested_tier": requested_tier,
+                "requested_at": now.isoformat(),
+                "requested_by": request.user.email,
+                "note": note,
+                "message": (
+                    f"Solicitud para {tier_label} enviada. "
+                    "Un administrador activará el cambio y te avisaremos por correo."
+                ),
+            },
+            status_code=status.HTTP_200_OK,
+        )
+
+
 class OrganizationExportBackupView(APIView):
     """Endpoint for downloading full organization backup and settings (JSON).
 

@@ -3,7 +3,8 @@
 PLAN_LIMITS = {
     "free": {
         "tier": "free",
-        "name": "Starter / Free",
+        "name": "Starter",
+        "audience": "Para probar Sentinel",
         "price_monthly_usd": 0,
         "max_monitoring_targets": 5,
         "max_ssl_certificates": 2,
@@ -24,7 +25,8 @@ PLAN_LIMITS = {
     },
     "pro": {
         "tier": "pro",
-        "name": "Pro / Growth",
+        "name": "Pro",
+        "audience": "Para equipos en producción",
         "price_monthly_usd": 29,
         "max_monitoring_targets": 25,
         "max_ssl_certificates": 10,
@@ -46,6 +48,7 @@ PLAN_LIMITS = {
     "business": {
         "tier": "business",
         "name": "Business",
+        "audience": "Para equipos con compromisos de SLA",
         "price_monthly_usd": 99,
         "max_monitoring_targets": 75,
         "max_ssl_certificates": 50,
@@ -66,7 +69,8 @@ PLAN_LIMITS = {
     },
     "enterprise": {
         "tier": "enterprise",
-        "name": "Enterprise Dedicated",
+        "name": "Enterprise",
+        "audience": "A medida",
         "price_monthly_usd": 399,
         "max_monitoring_targets": 9999,
         "max_ssl_certificates": 9999,
@@ -76,7 +80,7 @@ PLAN_LIMITS = {
         "max_security_headers": 9999,
         "max_notification_channels": 9999,
         "max_private_agents": 9999,
-        "min_check_interval_seconds": 15,
+        "min_check_interval_seconds": 30,
         "metrics_retention_days": 365,
         "max_team_members": 9999,
         "max_status_pages": 9999,
@@ -87,6 +91,8 @@ PLAN_LIMITS = {
     },
 }
 
+PUBLIC_PLAN_TIERS = ("free", "pro", "business")
+
 
 def plan_limits(tier, *, beta=False):
     limits = dict(PLAN_LIMITS.get(tier, PLAN_LIMITS["free"]))
@@ -95,24 +101,47 @@ def plan_limits(tier, *, beta=False):
     return limits
 
 
+RESOURCE_SINGULAR_PLURAL = {
+    "max_monitoring_targets": ("monitor de Uptime", "monitores de Uptime"),
+    "max_ssl_certificates": ("certificado SSL", "certificados SSL"),
+    "max_api_checks": ("API Check", "API Checks"),
+    "max_dns_records": ("registro DNS", "registros DNS"),
+    "max_domains": ("dominio", "dominios"),
+    "max_security_headers": ("cabecera de seguridad", "cabeceras de seguridad"),
+    "max_notification_channels": ("canal de notificación", "canales de notificación"),
+    "max_private_agents": ("Guardián", "Guardianes"),
+    "max_team_members": ("integrante", "integrantes"),
+    "max_status_pages": ("página de estado", "páginas de estado"),
+}
+
 RESOURCE_LABELS = {
     "max_monitoring_targets": "Monitores de Uptime",
     "max_ssl_certificates": "Certificados SSL",
     "max_api_checks": "API Checks",
     "max_dns_records": "Registros DNS",
     "max_domains": "Dominios",
-    "max_security_headers": "Chequeos de cabeceras",
+    "max_security_headers": "Cabeceras de seguridad",
     "max_notification_channels": "Canales de notificación",
-    "max_private_agents": "Agentes privados",
+    "max_private_agents": "Guardianes",
     "max_team_members": "Integrantes",
-    "max_status_pages": "Status Pages",
+    "max_status_pages": "Páginas de estado",
 }
+
 FEATURE_LABELS = {
     "custom_domain_status_page": "Dominio personalizado",
     "sla_reports": "Reportes SLA",
-    "maintenance_windows": "Ventanas de mantenimiento",
-    "rca_postmortem": "Análisis RCA",
+    "rca_postmortem": "Postmortem / RCA",
+    "maintenance_windows": "Mantenimientos programados",
 }
+
+
+def format_resource_count(key: str, count: int) -> str:
+    singular, plural = RESOURCE_SINGULAR_PLURAL[key]
+    if count >= 9999:
+        return f"Sin límite de {plural}"
+    if count == 0:
+        return f"Sin {plural}"
+    return f"{count} {singular if count == 1 else plural}"
 
 
 COMMERCIAL_CHECK_INTERVALS = (
@@ -147,7 +176,11 @@ def _format_interval_label(seconds: int) -> tuple[str, str]:
     return f"Cada {seconds} s", f"{seconds} s"
 
 
-def _build_interval_list(catalog: list[tuple[int, str, str, str]], min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+def _build_interval_list(
+    catalog: list[tuple[int, str, str, str]],
+    min_check_interval_seconds: int,
+    current_interval: int | None = None,
+) -> list[dict]:
     floor = max(10, int(min_check_interval_seconds or 300))
     options = [
         {
@@ -174,45 +207,63 @@ def _build_interval_list(catalog: list[tuple[int, str, str, str]], min_check_int
     return options
 
 
-def check_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+def check_interval_options(
+    min_check_interval_seconds: int, current_interval: int | None = None
+) -> list[dict]:
     """Canonical check intervals grounded in commercial plan limits (plus active legacy value if any)."""
     floor = max(10, int(min_check_interval_seconds or 300))
     catalog = list(COMMERCIAL_CHECK_INTERVALS)
-    if floor <= 15:
-        catalog.insert(0, (15, "Cada 15 s", "15 s", "Enterprise"))
     return _build_interval_list(catalog, floor, current_interval)
 
 
-def heartbeat_interval_options(min_check_interval_seconds: int, current_interval: int | None = None) -> list[dict]:
+def heartbeat_interval_options(
+    min_check_interval_seconds: int, current_interval: int | None = None
+) -> list[dict]:
     """Expected pulse periods for passive Heartbeat/Cron monitors."""
-    return _build_interval_list(list(HEARTBEAT_INTERVALS), min_check_interval_seconds, current_interval)
+    return _build_interval_list(
+        list(HEARTBEAT_INTERVALS), min_check_interval_seconds, current_interval
+    )
 
 
 def plan_catalog(*, beta=False):
     result = []
-    for tier in PLAN_LIMITS:
-        if beta and tier == "enterprise":
-            continue
+    for tier in PUBLIC_PLAN_TIERS:
         limits = plan_limits(tier, beta=beta)
+        interval_label, _ = _format_interval_label(limits["min_check_interval_seconds"])
+        days = limits["metrics_retention_days"]
         features = [
-            f"{'Sin límite' if limits[key] >= 9999 else limits[key]} {label}" for key, label in RESOURCE_LABELS.items()
+            format_resource_count(key, limits[key])
+            for key in RESOURCE_LABELS
+            if limits[key] > 0
         ]
         features += [
-            f"Intervalo mínimo: {limits['min_check_interval_seconds']} segundos",
-            f"{limits['metrics_retention_days']} días de retención",
+            f"Chequeo {interval_label.lower()}",
+            f"Historial de {days} {'día' if days == 1 else 'días'}",
         ]
         features += [label for key, label in FEATURE_LABELS.items() if limits[key]]
+
+        not_included = [
+            format_resource_count(key, 0)
+            for key in RESOURCE_LABELS
+            if limits[key] == 0
+        ]
+        not_included += [
+            label for key, label in FEATURE_LABELS.items() if not limits[key]
+        ]
+
         quote = beta and tier == "business"
         result.append(
             {
                 "id": tier,
                 "tier": tier,
                 "name": limits["name"],
-                "price_monthly_usd": limits["price_monthly_usd"],
+                "audience": limits.get("audience", ""),
+                "price_monthly_usd": None if quote else limits["price_monthly_usd"],
                 "price": "Cotización" if quote else f"${limits['price_monthly_usd']}",
-                "period": "Contacta al administrador" if quote else "USD / mes",
+                "period": "Contacta al administrador" if quote else "/mes",
+                "interval_label": interval_label,
                 "features": features,
-                "notIncluded": [label for key, label in FEATURE_LABELS.items() if not limits[key]],
+                "notIncluded": not_included,
                 "limits": limits,
                 "beta": beta,
             }

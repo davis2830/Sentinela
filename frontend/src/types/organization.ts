@@ -76,6 +76,13 @@ export interface RetentionPolicy {
   review_required: boolean;
 }
 
+export interface PendingPlanRequest {
+  requested_tier: 'pro' | 'business' | 'custom';
+  requested_at: string;
+  requested_by?: string;
+  note?: string;
+}
+
 export interface SubscriptionSummary {
   retention_policy?: RetentionPolicy;
   beta_managed?: boolean;
@@ -87,6 +94,7 @@ export interface SubscriptionSummary {
   is_in_trial: boolean;
   trial_days_remaining: number;
   trial_ends_at: string | null;
+  pending_plan_request?: PendingPlanRequest | null;
   limits: PlanLimitInfo;
   usage: {
     targets: QuotaMetric;
