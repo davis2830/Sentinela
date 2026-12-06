@@ -82,7 +82,6 @@ export default function IncidentsPage() {
     setAssigneeState,
     teamAssigneeState,
     setTeamAssigneeState,
-    autoRefresh,
     stats,
     hasNotificationChannels,
     isLoading,
@@ -206,14 +205,8 @@ export default function IncidentsPage() {
           "teams-list-select",
         ]}
         title="Incidentes"
-        badgeText="INCIDENTES"
         description="Seguimiento de incidentes, metas SLA, responsables y análisis postmortem."
         icon={<AlertOctagon size={24} />}
-        autoRefresh={{
-          enabled: autoRefresh.enabled,
-          countdown: autoRefresh.countdown,
-          onToggle: autoRefresh.toggle,
-        }}
         actions={
           <div className="flex items-center gap-2">
             <button
