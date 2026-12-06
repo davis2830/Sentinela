@@ -4,6 +4,12 @@
 
 :root {
   accent-color: rgb(var(--accent));
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --plan-card-halo: 0 0 0 1px rgb(var(--accent) / 0.18), 0 12px 30px -14px rgb(var(--accent) / 0.16);
+  --plan-card-radial: radial-gradient(120% 65% at 50% 0%, rgb(var(--accent) / 0.08), transparent 65%);
 }
 
 :root,
@@ -63,6 +69,8 @@
   --down: 173 24 24;
   --nodata: 84 98 116;
   --overlay-alpha: 0.4;
+  --plan-card-halo: 0 8px 24px -8px rgb(15 23 42 / 0.12), 0 1px 3px rgb(15 23 42 / 0.06);
+  --plan-card-radial: radial-gradient(120% 65% at 50% 0%, rgb(var(--accent) / 0.04), transparent 60%);
 
   /* Compatibility aliases */
   --sentinel-bg-dark: var(--bg);

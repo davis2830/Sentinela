@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Info,
+  LayoutGrid,
   Loader2,
   Minus,
+  Table2,
   X,
 } from "lucide-react";
 import { api } from "../../services/api";
@@ -92,6 +92,29 @@ function formatShortDate(iso?: string | null): string | null {
   }).format(parsed);
 }
 
+function AnimatedCheckIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="8" cy="8" r="6.75" stroke="currentColor" strokeWidth="1.4" opacity="0.35" />
+      <path
+        d="M5 8.2L7.1 10.3L11.2 5.9"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="check-draw-path"
+      />
+    </svg>
+  );
+}
+
 type ConfirmAction =
   | { kind: "request"; tier: "pro" | "business" | "custom"; label: string }
   | { kind: "downgrade"; tier: "free"; label: string };
@@ -100,6 +123,8 @@ type RequestOverride =
   | { state: "unset" }
   | { state: "cancelled" }
   | { state: "sent"; request: PendingPlanRequest };
+
+type ModalViewMode = "cards" | "comparison";
 
 export default function UpgradePlanModal({
   isOpen,
@@ -113,7 +138,8 @@ export default function UpgradePlanModal({
   const noteInputRef = useRef<HTMLInputElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
-  const [showComparison, setShowComparison] = useState(false);
+  const [viewMode, setViewMode] = useState<ModalViewMode>("cards");
+  const [hoveredTier, setHoveredTier] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [requestNote, setRequestNote] = useState("");
   const [requestOverride, setRequestOverride] = useState<RequestOverride>({ state: "unset" });
@@ -124,6 +150,8 @@ export default function UpgradePlanModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setViewMode("cards");
+    setHoveredTier(null);
     setConfirmAction(null);
     setRequestNote("");
     setFeedback(null);
@@ -224,32 +252,53 @@ export default function UpgradePlanModal({
     return null;
   }, [usage, currentTier, isInTrial]);
 
-  // Compute exact blockers if downgrading / ending trial to Starter
   const starterPlan = useMemo(() => plans.find((p) => p.tier === "free"), [plans]);
   const currentPlan = useMemo(() => plans.find((p) => p.tier === currentTier), [plans, currentTier]);
+  const businessPlan = useMemo(() => plans.find((p) => p.tier === "business"), [plans]);
 
+  // Exact blockers if downgrading / ending trial to Starter
   const downgradeBlockers = useMemo(() => {
     if (!usage || !starterPlan?.limits) return [];
     const lim = starterPlan.limits;
     const checks: Array<{
+      key: string;
       current: number;
       limit: number;
       singular: string;
       pluralWord: string;
     }> = [
-      { current: usage.targets.current, limit: lim.max_monitoring_targets, singular: "monitor", pluralWord: "monitores" },
-      { current: usage.team_members.current, limit: lim.max_team_members, singular: "integrante", pluralWord: "integrantes" },
-      { current: usage.private_agents.current, limit: lim.max_private_agents, singular: "Guardián", pluralWord: "Guardianes" },
-      { current: usage.ssl_certificates.current, limit: lim.max_ssl_certificates, singular: "certificado SSL", pluralWord: "certificados SSL" },
-      { current: usage.api_checks.current, limit: lim.max_api_checks, singular: "API Check", pluralWord: "API Checks" },
-      { current: usage.dns_records.current, limit: lim.max_dns_records, singular: "registro DNS", pluralWord: "registros DNS" },
-      { current: usage.domains.current, limit: lim.max_domains, singular: "dominio", pluralWord: "dominios" },
-      { current: usage.security_headers.current, limit: lim.max_security_headers, singular: "cabecera de seguridad", pluralWord: "cabeceras de seguridad" },
-      { current: usage.status_pages.current, limit: lim.max_status_pages, singular: "página de estado", pluralWord: "páginas de estado" },
-      { current: usage.notification_channels.current, limit: lim.max_notification_channels, singular: "canal de notificación", pluralWord: "canales de notificación" },
+      { key: "private_agents", current: usage.private_agents.current, limit: lim.max_private_agents, singular: "Guardián", pluralWord: "Guardianes" },
+      { key: "targets", current: usage.targets.current, limit: lim.max_monitoring_targets, singular: "monitor", pluralWord: "monitores" },
+      { key: "team_members", current: usage.team_members.current, limit: lim.max_team_members, singular: "integrante", pluralWord: "integrantes" },
+      { key: "ssl_certificates", current: usage.ssl_certificates.current, limit: lim.max_ssl_certificates, singular: "certificado SSL", pluralWord: "certificados SSL" },
+      { key: "api_checks", current: usage.api_checks.current, limit: lim.max_api_checks, singular: "API Check", pluralWord: "API Checks" },
+      { key: "dns_records", current: usage.dns_records.current, limit: lim.max_dns_records, singular: "registro DNS", pluralWord: "registros DNS" },
+      { key: "domains", current: usage.domains.current, limit: lim.max_domains, singular: "dominio", pluralWord: "dominios" },
+      { key: "security_headers", current: usage.security_headers.current, limit: lim.max_security_headers, singular: "cabecera de seguridad", pluralWord: "cabeceras de seguridad" },
+      { key: "status_pages", current: usage.status_pages.current, limit: lim.max_status_pages, singular: "página de estado", pluralWord: "páginas de estado" },
+      { key: "notification_channels", current: usage.notification_channels.current, limit: lim.max_notification_channels, singular: "canal de notificación", pluralWord: "canales de notificación" },
     ];
     return checks.filter((item) => item.limit < 9999 && item.current > item.limit);
   }, [usage, starterPlan]);
+
+  // Honest, resource-accurate trial end impact message
+  const trialImpactSentence = useMemo(() => {
+    if (!isInTrial) return null;
+    if (downgradeBlockers.length === 0) {
+      return "Al terminar pasarás a Starter. Todos tus recursos actuales caben en Starter.";
+    }
+    if (downgradeBlockers.length === 1 && downgradeBlockers[0].key === "private_agents") {
+      const b = downgradeBlockers[0];
+      return b.current === 1
+        ? "Al terminar pasarás a Starter. Tu Guardián dejará de estar incluido (Starter permite 0)."
+        : `Al terminar pasarás a Starter. Tus ${b.current} Guardianes dejarán de estar incluidos (Starter permite 0).`;
+    }
+    const summaryList = downgradeBlockers
+      .slice(0, 3)
+      .map((b) => `${plural(b.current, b.singular, b.pluralWord)} (permite ${b.limit})`)
+      .join(" · ");
+    return `Al terminar pasarás a Starter. Superas su límite en: ${summaryList}.`;
+  }, [isInTrial, downgradeBlockers]);
 
   const requestPlanMutation = useMutation({
     mutationFn: async (payload: { plan_tier: "pro" | "business" | "custom"; note?: string }) => {
@@ -353,35 +402,61 @@ export default function UpgradePlanModal({
   const openUpgradeRequest = (
     tier: "pro" | "business" | "custom",
     label: string,
-    scrollToCard = false
+    switchToCards = false
   ) => {
     setFeedback(null);
     setRequestNote("");
+    if (switchToCards && tier !== "custom") {
+      setViewMode("cards");
+    }
     setConfirmAction({ kind: "request", tier, label });
-    if (scrollToCard && tier !== "custom") {
+    if (switchToCards && tier !== "custom") {
       window.requestAnimationFrame(() => {
         cardRefs.current[tier]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     }
   };
 
-  // Labeled critical usage meters for header context band
+  // Labeled critical usage meters (100% quota = amber warn, never red down)
+  const businessAgentsLimit = businessPlan?.limits.max_private_agents ?? 3;
   const headerMeters = usage
     ? [
-        { label: "Monitores", metric: usage.targets },
-        { label: "Integrantes", metric: usage.team_members },
+        {
+          label: "Monitores",
+          metric: usage.targets,
+          limitHint:
+            usage.targets.is_exceeded || usage.targets.percentage >= 100
+              ? `Monitores al límite · ${currentTier === "free" ? "Pro permite 20" : "Business permite 75"}`
+              : undefined,
+        },
+        {
+          label: "Integrantes",
+          metric: usage.team_members,
+          limitHint:
+            usage.team_members.is_exceeded || usage.team_members.percentage >= 100
+              ? `Integrantes al límite · ${currentTier === "free" ? "Pro permite 3" : "Business permite 15"}`
+              : undefined,
+        },
         ...(usage.private_agents.limit > 0 || usage.private_agents.current > 0
-          ? [{ label: "Guardianes", metric: usage.private_agents }]
+          ? [
+              {
+                label: "Guardianes",
+                metric: usage.private_agents,
+                limitHint:
+                  usage.private_agents.is_exceeded || usage.private_agents.percentage >= 100
+                    ? `Guardianes al límite · Business permite ${businessAgentsLimit}`
+                    : undefined,
+              },
+            ]
           : []),
       ]
     : [];
 
-  const starterTargetLimit = starterPlan?.limits.max_monitoring_targets ?? 5;
-  const currentTargets = usage?.targets.current ?? 0;
+  const activeLimitHint = headerMeters.find((m) => m.limitHint)?.limitHint;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm modal-backdrop-enter"
       onClick={onClose}
     >
       <div
@@ -391,15 +466,51 @@ export default function UpgradePlanModal({
         aria-labelledby="plans-modal-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden bg-surface border border-border rounded-2xl shadow-2xl animate-in fade-in duration-150 focus:outline-none font-sans"
+        className="w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden bg-surface border border-border rounded-2xl shadow-2xl modal-panel-enter focus:outline-none font-sans"
       >
-        {/* 1. Compact Header */}
-        <header className="shrink-0 px-5 pt-4 pb-3 border-b border-border space-y-2.5">
+        {/* 1. Header with segmented view switcher + single unified context band */}
+        <header className="shrink-0 px-5 pt-4 pb-3 border-b border-border space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+            <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h2 id="plans-modal-title" className="text-lg font-semibold text-fg">
                 Planes
               </h2>
+              {plans.length === 3 && (
+                <div
+                  role="tablist"
+                  aria-label="Vista de planes"
+                  className="inline-flex items-center p-0.5 rounded-full bg-surface-2 border border-border text-xs"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === "cards"}
+                    onClick={() => setViewMode("cards")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium transition-colors cursor-pointer ${
+                      viewMode === "cards"
+                        ? "bg-surface text-fg shadow-xs"
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    <LayoutGrid size={12} />
+                    <span>Tarjetas</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === "comparison"}
+                    onClick={() => setViewMode("comparison")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium transition-colors cursor-pointer ${
+                      viewMode === "comparison"
+                        ? "bg-surface text-fg shadow-xs"
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    <Table2 size={12} />
+                    <span>Comparación</span>
+                  </button>
+                </div>
+              )}
               {subscriptionSummary?.monitoring_allowed === false && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-down/10 text-down border border-down/30">
                   Operación bloqueada
@@ -417,8 +528,8 @@ export default function UpgradePlanModal({
             </button>
           </div>
 
-          {/* Unified plan + trial status + labeled usage meters */}
-          <div className="flex flex-col gap-2 text-xs">
+          {/* Single unified context band: plan status + usage meters + impact + payment notice */}
+          <div className="rounded-xl bg-surface-2/60 border border-border px-3.5 py-2.5 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap text-muted">
                 <span>
@@ -438,27 +549,31 @@ export default function UpgradePlanModal({
 
               {headerMeters.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3">
-                  {headerMeters.map(({ label, metric }) => {
+                  {headerMeters.map(({ label, metric, limitHint }) => {
                     const pct = metric.is_unlimited ? 0 : Math.min(100, metric.percentage);
-                    const tone =
-                      !metric.is_unlimited && (metric.is_exceeded || pct >= 100)
-                        ? "bg-down"
-                        : !metric.is_unlimited && pct >= 80
-                        ? "bg-warn"
-                        : "bg-accent";
+                    const atWarning =
+                      !metric.is_unlimited &&
+                      metric.limit > 0 &&
+                      (metric.is_exceeded || pct >= 80);
                     return (
-                      <div key={label} className="flex items-center gap-1.5 text-xs tabular-nums">
+                      <div
+                        key={label}
+                        title={limitHint}
+                        className="flex items-center gap-1.5 text-xs tabular-nums"
+                      >
                         <span className="text-muted">{label}</span>
-                        <span className="text-fg font-medium">
+                        <span className={atWarning ? "text-warn font-semibold" : "text-fg font-medium"}>
                           {metric.current}/{metric.is_unlimited ? "∞" : metric.limit}
                         </span>
                         {!metric.is_unlimited && metric.limit > 0 && (
                           <span
                             aria-hidden="true"
-                            className="w-10 h-1.5 rounded-full bg-surface-2 overflow-hidden inline-block"
+                            className="w-10 h-1.5 rounded-full bg-surface overflow-hidden inline-block border border-border/60"
                           >
                             <span
-                              className={`block h-full ${tone}`}
+                              className={`block h-full usage-meter-fill ${
+                                atWarning ? "bg-warn" : "bg-accent"
+                              }`}
                               style={{ width: `${pct}%` }}
                             />
                           </span>
@@ -470,15 +585,23 @@ export default function UpgradePlanModal({
               )}
             </div>
 
-            {isInTrial && (
-              <p className="text-xs text-muted">
-                Al terminar pasarás a Starter. Hoy usas{" "}
-                <strong className="text-fg font-medium">
-                  {plural(currentTargets, "monitor", "monitores")}
-                </strong>{" "}
-                (Starter permite {starterTargetLimit}).
-              </p>
+            {(trialImpactSentence || activeLimitHint) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                {trialImpactSentence && (
+                  <span className="text-fg">{trialImpactSentence}</span>
+                )}
+                {activeLimitHint && currentTier !== "business" && (
+                  <span className="text-warn font-medium">{activeLimitHint}</span>
+                )}
+              </div>
             )}
+
+            <div className="flex items-center gap-2 pt-1.5 border-t border-border/60 text-muted">
+              <Info size={13} className="text-muted shrink-0" />
+              <span>
+                Los pagos en línea aún no están disponibles. Los cambios de plan los activa un administrador.
+              </span>
+            </div>
           </div>
 
           {initialReason && (
@@ -487,13 +610,6 @@ export default function UpgradePlanModal({
               <span>{initialReason}</span>
             </div>
           )}
-
-          <div className="flex items-center gap-2 text-xs text-muted bg-surface-2/60 border border-border rounded-xl px-3 py-2">
-            <Info size={14} className="text-muted shrink-0" />
-            <span>
-              Los pagos en línea aún no están disponibles. Los cambios de plan los activa un administrador.
-            </span>
-          </div>
         </header>
 
         {/* 2. Scrollable Body */}
@@ -501,7 +617,7 @@ export default function UpgradePlanModal({
           {feedback && (
             <div
               role="status"
-              className={`px-3.5 py-2.5 rounded-xl border flex items-center gap-2.5 text-xs ${
+              className={`px-3.5 py-2.5 rounded-xl border flex items-center gap-2.5 text-xs plan-view-enter ${
                 feedback.type === "success"
                   ? "bg-ok/10 border-ok/30 text-ok"
                   : "bg-down/10 border-down/30 text-down"
@@ -559,10 +675,10 @@ export default function UpgradePlanModal({
             </div>
           )}
 
-          {/* 3. Three Decision Cards */}
-          {!catalog.isLoading && plans.length > 0 && (
+          {/* 3A. Cards View */}
+          {!catalog.isLoading && plans.length > 0 && viewMode === "cards" && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {plans.map((plan) => {
+              {plans.map((plan, index) => {
                 const isCurrent = currentTier === plan.tier;
                 const isTrialActivation = isCurrent && isInTrial && plan.tier !== "free";
                 const isRecommended = recommendation?.tier === plan.tier;
@@ -612,15 +728,20 @@ export default function UpgradePlanModal({
                 const useAccentButton =
                   isRecommended && (isUpgrade || isTrialActivation);
 
+                const staggerStyle = {
+                  "--stagger": `${index * 40}ms`,
+                } as CSSProperties;
+
                 return (
                   <article
                     key={plan.tier}
                     ref={(el) => {
                       cardRefs.current[plan.tier] = el;
                     }}
-                    className={`rounded-2xl p-4 border flex flex-col justify-between gap-4 transition-colors ${
+                    style={staggerStyle}
+                    className={`rounded-2xl p-4 border flex flex-col justify-between gap-4 plan-card-stagger plan-card-surface ${
                       isCurrent
-                        ? "order-first md:order-none bg-surface-2/60 border-border-input"
+                        ? "order-first md:order-none bg-surface-2/60 border-border-input plan-card-featured"
                         : isConfirmingHere
                         ? "bg-surface border-accent"
                         : "bg-surface border-border"
@@ -687,7 +808,7 @@ export default function UpgradePlanModal({
                     {/* In-card Action / Inline Confirmation */}
                     <div className="pt-3 border-t border-border/60">
                       {isConfirmingHere && confirmAction?.kind === "request" ? (
-                        <div className="space-y-2.5">
+                        <div className="space-y-2.5 plan-view-enter">
                           <div className="space-y-0.5">
                             <p className="text-xs font-semibold text-fg">{changeSummary}</p>
                             <p className="text-xs text-muted">
@@ -733,17 +854,17 @@ export default function UpgradePlanModal({
                           </div>
                         </div>
                       ) : isConfirmingHere && confirmAction?.kind === "downgrade" ? (
-                        <div className="space-y-2.5">
+                        <div className="space-y-2.5 plan-view-enter">
                           <p className="text-xs text-muted">
                             {downgradeBlockers.length > 0
                               ? "Reduce estos recursos antes de cambiar a Starter (no borramos datos automáticamente):"
                               : "Perderás Reportes SLA, dominio personalizado y Guardianes. El historial consultará hasta 7 días."}
                           </p>
                           {downgradeBlockers.length > 0 && (
-                            <ul className="space-y-1 rounded-xl bg-surface-2/60 border border-down/30 p-2.5 text-xs text-fg">
+                            <ul className="space-y-1 rounded-xl bg-surface-2/60 border border-warn/35 p-2.5 text-xs text-fg">
                               {downgradeBlockers.map((b) => (
-                                <li key={b.pluralWord} className="flex items-start gap-1.5">
-                                  <AlertCircle size={13} className="text-down shrink-0 mt-0.5" />
+                                <li key={b.key} className="flex items-start gap-1.5">
+                                  <AlertCircle size={13} className="text-warn shrink-0 mt-0.5" />
                                   <span>
                                     {plural(b.current, b.singular, b.pluralWord)} (permite {b.limit})
                                   </span>
@@ -773,12 +894,15 @@ export default function UpgradePlanModal({
                           </div>
                         </div>
                       ) : isRequested ? (
-                        <div className="space-y-2">
+                        <div className="space-y-2 plan-view-enter">
                           <div className="w-full py-2 px-3 rounded-xl text-xs font-medium bg-ok/10 text-ok border border-ok/30 text-center flex items-center justify-center gap-1.5">
-                            <CheckCircle2 size={13} className="shrink-0" />
+                            <AnimatedCheckIcon className="shrink-0" />
                             <span>
                               Solicitud enviada ·{" "}
-                              <RelativeTime value={pendingRequest.requested_at} />
+                              <RelativeTime
+                                value={pendingRequest.requested_at}
+                                className="font-sans tabular-nums"
+                              />
                             </span>
                           </div>
                           <button
@@ -840,194 +964,250 @@ export default function UpgradePlanModal({
             </div>
           )}
 
-          {/* 4. Collapsible Full Comparison */}
-          {plans.length === 3 && (
-            <div className="border-t border-border pt-3 space-y-3">
-              <button
-                type="button"
-                onClick={() => setShowComparison((prev) => !prev)}
-                aria-expanded={showComparison}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline cursor-pointer"
-              >
-                <span>Ver comparación completa</span>
-                {showComparison ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-
-              {showComparison && (
-                <div className="overflow-x-auto max-h-[340px] overflow-y-auto rounded-xl border border-border bg-surface">
-                  <table className="w-full text-left text-xs border-collapse min-w-[540px]">
-                    <thead className="sticky top-0 z-10 bg-surface border-b border-border shadow-xs">
-                      <tr className="text-muted">
-                        <th className="py-2.5 px-3 font-medium">Capacidad</th>
-                        {plans.map((p) => {
-                          const isColCurrent = p.tier === currentTier;
-                          return (
-                            <th
-                              key={p.tier}
-                              className={`py-2.5 px-3 font-semibold text-fg text-right ${
-                                isColCurrent ? "bg-surface-2/70" : ""
-                              }`}
-                            >
-                              {p.name}
-                              {isColCurrent && (
-                                <span className="ml-1 text-[11px] font-normal text-muted">
-                                  (actual)
-                                </span>
-                              )}
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60">
-                      <tr className="bg-surface-2/50">
-                        <td colSpan={4} className="py-1.5 px-3 text-xs font-semibold text-muted">
-                          Cobertura
-                        </td>
-                      </tr>
-                      {[
-                        { label: "Monitores de Uptime", key: "max_monitoring_targets" as const },
-                        { label: "Certificados SSL", key: "max_ssl_certificates" as const },
-                        { label: "API Checks", key: "max_api_checks" as const },
-                        { label: "Registros DNS", key: "max_dns_records" as const },
-                        { label: "Dominios", key: "max_domains" as const },
-                        { label: "Cabeceras de seguridad", key: "max_security_headers" as const },
-                        { label: "Páginas de estado", key: "max_status_pages" as const },
-                        { label: "Canales de notificación", key: "max_notification_channels" as const },
-                      ].map((row) => (
-                        <tr key={row.key}>
-                          <td className="py-2 px-3 text-fg">{row.label}</td>
-                          {plans.map((p) => (
-                            <td
-                              key={p.tier}
-                              className={`py-2 px-3 text-right font-mono tabular-nums text-fg ${
-                                p.tier === currentTier ? "bg-surface-2/60 font-medium" : ""
-                              }`}
-                            >
-                              {formatLimitCell(p.limits[row.key])}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-
-                      <tr className="bg-surface-2/50">
-                        <td colSpan={4} className="py-1.5 px-3 text-xs font-semibold text-muted">
-                          Frecuencia e historial
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-fg">Frecuencia de chequeo</td>
-                        {plans.map((p) => (
+          {/* 3B. Full Comparison Table View (sticky opaque header + column hover) */}
+          {!catalog.isLoading && plans.length === 3 && viewMode === "comparison" && (
+            <div
+              className="overflow-x-auto max-h-[52vh] overflow-y-auto rounded-xl border border-border bg-surface plan-view-enter"
+              onMouseLeave={() => setHoveredTier(null)}
+            >
+              <table className="w-full text-left text-xs border-separate border-spacing-0 min-w-[540px]">
+                <thead>
+                  <tr className="text-muted">
+                    <th className="sticky top-0 z-20 bg-surface py-2.5 px-3 font-medium border-b border-border">
+                      Capacidad
+                    </th>
+                    {plans.map((p) => {
+                      const isColCurrent = p.tier === currentTier;
+                      const isColHovered = hoveredTier === p.tier;
+                      return (
+                        <th
+                          key={p.tier}
+                          onMouseEnter={() => setHoveredTier(p.tier)}
+                          className={`sticky top-0 z-20 py-2.5 px-3 font-semibold text-fg text-right border-b border-border transition-colors ${
+                            isColCurrent
+                              ? "bg-surface-2"
+                              : isColHovered
+                              ? "bg-surface-2/80"
+                              : "bg-surface"
+                          }`}
+                        >
+                          <div>
+                            {p.name}
+                            {isColCurrent && (
+                              <span className="ml-1 text-[11px] font-normal text-muted">
+                                (actual)
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-normal text-muted font-mono tabular-nums">
+                            {p.price}
+                            {p.period}
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-1.5 px-3 text-xs font-semibold text-muted bg-surface-2/60 border-b border-border"
+                    >
+                      Cobertura
+                    </td>
+                  </tr>
+                  {[
+                    { label: "Monitores de Uptime", key: "max_monitoring_targets" as const },
+                    { label: "Certificados SSL", key: "max_ssl_certificates" as const },
+                    { label: "API Checks", key: "max_api_checks" as const },
+                    { label: "Registros DNS", key: "max_dns_records" as const },
+                    { label: "Dominios", key: "max_domains" as const },
+                    { label: "Cabeceras de seguridad", key: "max_security_headers" as const },
+                    { label: "Páginas de estado", key: "max_status_pages" as const },
+                    { label: "Canales de notificación", key: "max_notification_channels" as const },
+                  ].map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-2 px-3 text-fg border-b border-border/50">{row.label}</td>
+                      {plans.map((p) => {
+                        const isColCurrent = p.tier === currentTier;
+                        const isColHovered = hoveredTier === p.tier;
+                        return (
                           <td
                             key={p.tier}
-                            className={`py-2 px-3 text-right text-fg ${
-                              p.tier === currentTier ? "bg-surface-2/60 font-medium" : ""
+                            onMouseEnter={() => setHoveredTier(p.tier)}
+                            className={`py-2 px-3 text-right font-mono tabular-nums text-fg border-b border-border/50 transition-colors ${
+                              isColCurrent
+                                ? "bg-surface-2/60 font-medium"
+                                : isColHovered
+                                ? "bg-accent/5"
+                                : ""
                             }`}
                           >
-                            {p.interval_label || formatInterval(p.limits.min_check_interval_seconds)}
+                            {formatLimitCell(p.limits[row.key])}
                           </td>
-                        ))}
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-fg">Historial de consulta</td>
-                        {plans.map((p) => (
-                          <td
-                            key={p.tier}
-                            className={`py-2 px-3 text-right text-fg tabular-nums ${
-                              p.tier === currentTier ? "bg-surface-2/60 font-medium" : ""
-                            }`}
-                          >
-                            {plural(p.limits.metrics_retention_days, "día", "días")}
-                          </td>
-                        ))}
-                      </tr>
+                        );
+                      })}
+                    </tr>
+                  ))}
 
-                      <tr className="bg-surface-2/50">
-                        <td colSpan={4} className="py-1.5 px-3 text-xs font-semibold text-muted">
-                          Equipo e infraestructura
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-fg">Integrantes</td>
-                        {plans.map((p) => (
-                          <td
-                            key={p.tier}
-                            className={`py-2 px-3 text-right font-mono tabular-nums text-fg ${
-                              p.tier === currentTier ? "bg-surface-2/60 font-medium" : ""
-                            }`}
-                          >
-                            {formatLimitCell(p.limits.max_team_members)}
-                          </td>
-                        ))}
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-fg">Guardianes</td>
-                        {plans.map((p) => (
-                          <td
-                            key={p.tier}
-                            className={`py-2 px-3 text-right font-mono tabular-nums text-fg ${
-                              p.tier === currentTier ? "bg-surface-2/60 font-medium" : ""
-                            }`}
-                          >
-                            {p.limits.max_private_agents === 0 ? "—" : p.limits.max_private_agents}
-                          </td>
-                        ))}
-                      </tr>
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-1.5 px-3 text-xs font-semibold text-muted bg-surface-2/60 border-b border-border"
+                    >
+                      Frecuencia e historial
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-fg border-b border-border/50">Frecuencia de chequeo</td>
+                    {plans.map((p) => (
+                      <td
+                        key={p.tier}
+                        onMouseEnter={() => setHoveredTier(p.tier)}
+                        className={`py-2 px-3 text-right text-fg border-b border-border/50 transition-colors ${
+                          p.tier === currentTier
+                            ? "bg-surface-2/60 font-medium"
+                            : hoveredTier === p.tier
+                            ? "bg-accent/5"
+                            : ""
+                        }`}
+                      >
+                        {p.interval_label || formatInterval(p.limits.min_check_interval_seconds)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-fg border-b border-border/50">Historial de consulta</td>
+                    {plans.map((p) => (
+                      <td
+                        key={p.tier}
+                        onMouseEnter={() => setHoveredTier(p.tier)}
+                        className={`py-2 px-3 text-right text-fg tabular-nums border-b border-border/50 transition-colors ${
+                          p.tier === currentTier
+                            ? "bg-surface-2/60 font-medium"
+                            : hoveredTier === p.tier
+                            ? "bg-accent/5"
+                            : ""
+                        }`}
+                      >
+                        {plural(p.limits.metrics_retention_days, "día", "días")}
+                      </td>
+                    ))}
+                  </tr>
 
-                      <tr className="bg-surface-2/50">
-                        <td colSpan={4} className="py-1.5 px-3 text-xs font-semibold text-muted">
-                          Funciones
-                        </td>
-                      </tr>
-                      {[
-                        { label: "Dominio personalizado", key: "custom_domain_status_page" as const, minTier: "pro" as const, minLabel: "Pro" },
-                        { label: "Reportes SLA", key: "sla_reports" as const, minTier: "pro" as const, minLabel: "Pro" },
-                        { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "business" as const, minLabel: "Business" },
-                        { label: "Mantenimientos programados", key: "maintenance_windows" as const, minTier: "business" as const, minLabel: "Business" },
-                      ].map((row) => (
-                        <tr key={row.key}>
-                          <td className="py-2 px-3 text-fg">{row.label}</td>
-                          {plans.map((p) => {
-                            const included = Boolean(p.limits[row.key]);
-                            return (
-                              <td
-                                key={p.tier}
-                                className={`py-2 px-3 text-right ${
-                                  p.tier === currentTier ? "bg-surface-2/60" : ""
-                                }`}
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-1.5 px-3 text-xs font-semibold text-muted bg-surface-2/60 border-b border-border"
+                    >
+                      Equipo e infraestructura
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-fg border-b border-border/50">Integrantes</td>
+                    {plans.map((p) => (
+                      <td
+                        key={p.tier}
+                        onMouseEnter={() => setHoveredTier(p.tier)}
+                        className={`py-2 px-3 text-right font-mono tabular-nums text-fg border-b border-border/50 transition-colors ${
+                          p.tier === currentTier
+                            ? "bg-surface-2/60 font-medium"
+                            : hoveredTier === p.tier
+                            ? "bg-accent/5"
+                            : ""
+                        }`}
+                      >
+                        {formatLimitCell(p.limits.max_team_members)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-fg border-b border-border/50">Guardianes</td>
+                    {plans.map((p) => (
+                      <td
+                        key={p.tier}
+                        onMouseEnter={() => setHoveredTier(p.tier)}
+                        className={`py-2 px-3 text-right font-mono tabular-nums text-fg border-b border-border/50 transition-colors ${
+                          p.tier === currentTier
+                            ? "bg-surface-2/60 font-medium"
+                            : hoveredTier === p.tier
+                            ? "bg-accent/5"
+                            : ""
+                        }`}
+                      >
+                        {p.limits.max_private_agents === 0 ? "—" : p.limits.max_private_agents}
+                      </td>
+                    ))}
+                  </tr>
+
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-1.5 px-3 text-xs font-semibold text-muted bg-surface-2/60 border-b border-border"
+                    >
+                      Funciones
+                    </td>
+                  </tr>
+                  {[
+                    { label: "Dominio personalizado", key: "custom_domain_status_page" as const, minTier: "pro" as const, minLabel: "Pro" },
+                    { label: "Reportes SLA", key: "sla_reports" as const, minTier: "pro" as const, minLabel: "Pro" },
+                    { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "business" as const, minLabel: "Business" },
+                    { label: "Mantenimientos programados", key: "maintenance_windows" as const, minTier: "business" as const, minLabel: "Business" },
+                  ].map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-2 px-3 text-fg border-b border-border/50">{row.label}</td>
+                      {plans.map((p) => {
+                        const included = Boolean(p.limits[row.key]);
+                        return (
+                          <td
+                            key={p.tier}
+                            onMouseEnter={() => setHoveredTier(p.tier)}
+                            className={`py-2 px-3 text-right border-b border-border/50 transition-colors ${
+                              p.tier === currentTier
+                                ? "bg-surface-2/60"
+                                : hoveredTier === p.tier
+                                ? "bg-accent/5"
+                                : ""
+                            }`}
+                          >
+                            {included ? (
+                              <Check size={14} className="text-ok inline-block" aria-label="Incluido" />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openUpgradeRequest(row.minTier, row.minLabel, true)}
+                                className="text-xs text-muted hover:text-accent hover:underline cursor-pointer"
                               >
-                                {included ? (
-                                  <Check size={14} className="text-ok inline-block" aria-label="Incluido" />
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => openUpgradeRequest(row.minTier, row.minLabel, true)}
-                                    className="text-xs text-muted hover:text-accent hover:underline cursor-pointer"
-                                  >
-                                    Desde {row.minLabel}
-                                  </button>
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                                Desde {row.minLabel}
+                              </button>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 
-          {/* 5. Custom Capacity Footer + Inline Custom Form */}
+          {/* 4. Custom Capacity Footer + Inline Custom Form */}
           <div className="pt-1 space-y-2.5 text-xs text-muted">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 ¿Necesitas más de 75 monitores o más Guardianes?{" "}
                 {pendingRequest?.requested_tier === "custom" ? (
                   <span className="inline-flex items-center gap-2">
-                    <span className="text-ok font-medium">
-                      Solicitud enviada · <RelativeTime value={pendingRequest.requested_at} />
+                    <span className="text-ok font-medium inline-flex items-center gap-1">
+                      <AnimatedCheckIcon className="shrink-0" />
+                      <span>
+                        Solicitud enviada ·{" "}
+                        <RelativeTime
+                          value={pendingRequest.requested_at}
+                          className="font-sans tabular-nums"
+                        />
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -1051,7 +1231,7 @@ export default function UpgradePlanModal({
             </div>
 
             {confirmAction?.kind === "request" && confirmAction.tier === "custom" && (
-              <div className="p-3.5 rounded-xl bg-surface-2/60 border border-accent/40 space-y-2.5">
+              <div className="p-3.5 rounded-xl bg-surface-2/60 border border-accent/40 space-y-2.5 plan-view-enter">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-fg">Solicitar capacidad a medida</p>

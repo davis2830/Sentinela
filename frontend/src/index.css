@@ -384,3 +384,94 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   outline: 2px solid rgb(var(--accent));
   outline-offset: 2px;
 }
+
+/* Shared motion primitives (GPU-only transform/opacity, respecting prefers-reduced-motion). */
+@keyframes sentinel-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sentinel-dialog-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sentinel-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sentinel-view-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sentinel-meter-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes sentinel-check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.modal-backdrop-enter {
+  animation: sentinel-fade-in var(--dur-fast) var(--ease-out) both;
+}
+.modal-panel-enter {
+  animation: sentinel-dialog-in var(--dur-base) var(--ease-out) both;
+}
+.plan-card-stagger {
+  animation: sentinel-card-in var(--dur-base) var(--ease-out) var(--stagger, 0ms) both;
+}
+.plan-view-enter {
+  animation: sentinel-view-in var(--dur-fast) var(--ease-out) both;
+}
+.plan-card-surface {
+  position: relative;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.plan-card-surface:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--border-input));
+}
+.plan-card-featured {
+  background-image: var(--plan-card-radial);
+  box-shadow: var(--plan-card-halo);
+}
+.plan-card-featured::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(180deg, rgb(var(--accent) / 0.38), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.usage-meter-fill {
+  transform-origin: left center;
+  animation: sentinel-meter-in 360ms var(--ease-out) 60ms both;
+}
+.check-draw-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: sentinel-check-draw 280ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop-enter,
+  .modal-panel-enter,
+  .plan-card-stagger,
+  .plan-view-enter {
+    animation: sentinel-fade-in 100ms linear both;
+  }
+  .plan-card-surface {
+    transition: border-color 100ms linear;
+  }
+  .plan-card-surface:hover {
+    transform: none;
+  }
+  .usage-meter-fill,
+  .check-draw-path {
+    animation: none;
+  }
+}
