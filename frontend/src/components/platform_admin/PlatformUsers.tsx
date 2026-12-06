@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { platformApi } from "../../services/platformApi";
 import ModalSurface from "../common/ModalSurface";
+import { ModuleListSkeleton } from "../common/module";
 import { NOCToolbar } from "../common/noc";
 import {
   Building2,
@@ -378,7 +379,16 @@ export default function PlatformUsers({
       {notice && (
         <InlineNotice message={notice} onDismiss={() => setNotice("")} />
       )}
-      {query.isPending && <p role="status">Cargando usuarios…</p>}
+      {query.isPending && (
+        <ModuleListSkeleton
+          viewMode="table"
+          density="compact"
+          count={6}
+          columns={4}
+          hasCheckbox={false}
+          label="Cargando usuarios..."
+        />
+      )}
       {query.isError && (
         <p role="alert">
           No se pudo cargar el directorio.{" "}

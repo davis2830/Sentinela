@@ -13,7 +13,6 @@ import {
   Code2,
   Copy,
   ExternalLink,
-  Loader2,
   MoreHorizontal,
   Pencil,
   RefreshCw,
@@ -1433,8 +1432,19 @@ export default function APICheckDetailDrawer({
             </div>
 
             {isLoadingResults ? (
-              <div className="flex items-center justify-center py-10">
-                <Loader2 className="animate-spin text-accent-green" size={24} />
+              <div
+                role="status"
+                aria-label="Cargando historial de resultados..."
+                className="rounded-xl border border-border bg-surface p-3 space-y-2 animate-pulse"
+              >
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-3 py-1.5">
+                    <div className="h-3 w-24 rounded bg-surface-2" />
+                    <div className="h-4 w-16 rounded-full bg-surface-2" />
+                    <div className="h-3 w-14 rounded bg-surface-2" />
+                  </div>
+                ))}
+                <span className="sr-only">Cargando historial de resultados...</span>
               </div>
             ) : resultFilter === "failures" && filteredResults.length === 0 ? (
               <div className="rounded-xl border border-ok/25 bg-ok/[0.05] px-4 py-4 flex items-center justify-center gap-2 text-xs text-ok">

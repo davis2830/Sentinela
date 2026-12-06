@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, CartesianGrid } from 'recharts';
-import { TrendingUp, RefreshCw } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import type { TimeseriesPeriod, TimeseriesPoint, TimeseriesSummary } from '../../types/monitoring';
 import { finite, formatMetric, latencyTone } from '../../utils/endpointPresentation';
 
@@ -39,7 +39,22 @@ function ChartTooltip({ active, payload, threshold }: { active?: boolean; payloa
 export default function LatencyChart({ timeseries, summary, period, isLoading = false, thresholdMs = null, compact = false, preview = false, periodControl }: LatencyChartProps) {
   const [viewMode, setViewMode] = useState<'both' | 'avg' | 'max'>(preview ? 'avg' : 'both');
   const gradientId = `latency-${useId().replace(/:/g, '')}`;
-  if (isLoading) return <div className="ui-card flex min-h-64 items-center justify-center" role="status" aria-label="Cargando latencia"><RefreshCw className="animate-spin text-accent-green" size={24}/></div>;
+  if (isLoading) {
+    return (
+      <div
+        className="ui-card min-h-64 space-y-4 animate-pulse"
+        role="status"
+        aria-label="Cargando latencia"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="h-4 w-28 rounded bg-surface-2" />
+          <div className="h-7 w-36 rounded-lg bg-surface-2/80" />
+        </div>
+        <div className="h-44 w-full rounded-xl bg-surface-2/60" />
+        <span className="sr-only">Cargando latencia...</span>
+      </div>
+    );
+  }
   // Missing measurements stay null: no synthetic zeros, max fallback or gap bridging.
   const chartData = timeseries.map(point => ({...point,
     displayLatency: point.total_count > 0 ? latencyValue(point.latency) : null,

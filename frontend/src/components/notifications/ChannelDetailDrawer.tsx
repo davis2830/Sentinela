@@ -509,8 +509,21 @@ export default function ChannelDetailDrawer({
       {activeTab === "logs" && (
         <div className="space-y-3 text-xs">
           {isLoadingLogs ? (
-            <div className="flex items-center justify-center py-10">
-              <Loader2 size={22} className="animate-spin text-accent-green" />
+            <div
+              role="status"
+              aria-label="Cargando envíos del canal..."
+              className="space-y-2 animate-pulse"
+            >
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-surface-2/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3.5 w-32 rounded bg-surface-2" />
+                    <div className="h-4 w-16 rounded-full bg-surface-2" />
+                  </div>
+                  <div className="h-3 w-3/4 rounded bg-surface-2/80" />
+                </div>
+              ))}
+              <span className="sr-only">Cargando envíos del canal...</span>
             </div>
           ) : thisChannelLogs.length > 0 ? (
             thisChannelLogs.slice(0, 25).map((log) => {

@@ -12,7 +12,6 @@ import {
   Circle,
   Copy,
   ExternalLink,
-  Loader2,
   Pause,
   Pencil,
   Play,
@@ -833,9 +832,18 @@ export default function SecurityHeaderDetailDrawer({
               </div>
 
               {isLoadingResults && !latestResult ? (
-                <div className="flex items-center justify-center py-8 text-text-muted gap-2">
-                  <Loader2 size={16} className="animate-spin text-accent-green" />
-                  <span>Cargando auditoría...</span>
+                <div
+                  role="status"
+                  aria-label="Cargando auditoría..."
+                  className="rounded-xl border border-border bg-surface divide-y divide-border/50 animate-pulse"
+                >
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <div key={idx} className="p-3 flex items-center justify-between gap-3">
+                      <div className="h-3.5 w-44 rounded bg-surface-2" />
+                      <div className="h-5 w-20 rounded-full bg-surface-2" />
+                    </div>
+                  ))}
+                  <span className="sr-only">Cargando auditoría...</span>
                 </div>
               ) : (
                 <div className="rounded-xl border border-border-base bg-bg-dark/60 divide-y divide-border-base/50 overflow-hidden">

@@ -13,7 +13,6 @@ import {
   ExternalLink,
   History,
   Link2,
-  Loader2,
   MoreHorizontal,
   Network,
   Pencil,
@@ -937,11 +936,21 @@ export default function DNSDetailDrawer({
               {historyOpen && (
                 <div className="border-t border-border-base/60 p-3 space-y-2.5">
                   {isLoadingHistory ? (
-                    <div className="flex items-center justify-center py-4">
-                      <Loader2
-                        size={18}
-                        className="animate-spin text-accent-green"
-                      />
+                    <div
+                      role="status"
+                      aria-label="Cargando historial de cambios..."
+                      className="space-y-2 animate-pulse"
+                    >
+                      {[0, 1, 2].map((idx) => (
+                        <div key={idx} className="rounded-lg border border-border bg-surface p-2.5 space-y-1.5">
+                          <div className="flex justify-between gap-2">
+                            <div className="h-3 w-24 rounded bg-surface-2" />
+                            <div className="h-3 w-28 rounded bg-surface-2/70" />
+                          </div>
+                          <div className="h-3 w-3/4 rounded bg-surface-2/80" />
+                        </div>
+                      ))}
+                      <span className="sr-only">Cargando historial de cambios...</span>
                     </div>
                   ) : (
                     history.map((item) => {

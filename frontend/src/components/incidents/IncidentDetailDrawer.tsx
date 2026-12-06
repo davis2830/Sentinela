@@ -710,8 +710,21 @@ export default function IncidentDetailDrawer({
           </div>
 
           {isLoadingTimeline ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="animate-spin text-accent" size={22} />
+            <div
+              role="status"
+              aria-label="Cargando bitácora..."
+              className="space-y-2.5 animate-pulse"
+            >
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-surface-2/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3 w-36 rounded bg-surface-2" />
+                    <div className="h-3 w-20 rounded bg-surface-2/70" />
+                  </div>
+                  <div className="h-3 w-4/5 rounded bg-surface-2/80" />
+                </div>
+              ))}
+              <span className="sr-only">Cargando bitácora...</span>
             </div>
           ) : (
             <TimelineView

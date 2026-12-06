@@ -8,6 +8,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "../../../services/api";
+import { ModuleListSkeleton } from "../../common/module";
 import RelativeTime from "../../common/connectivity/RelativeTime";
 import type {
   Daily30dItem,
@@ -279,10 +280,15 @@ export default function EndpointAvailabilityTab({
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-xs text-text-muted">
-            <Loader2 size={15} className="animate-spin" />
-            <span>Cargando comprobaciones…</span>
-          </div>
+          <ModuleListSkeleton
+            embedded
+            viewMode="table"
+            density="compact"
+            count={5}
+            columns={3}
+            hasCheckbox={false}
+            label="Cargando comprobaciones..."
+          />
         ) : error ? (
           <div className="p-4 text-xs text-down flex items-center justify-between">
             <span>{error}</span>

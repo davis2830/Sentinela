@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ModuleListSkeleton } from "../common/module";
 import {
   ArrowRight,
   Building2,
@@ -452,11 +453,15 @@ export default function PlatformAudit({
           )}
         </section>
       )}
-      {query.isFetching && (
-        <p role="status" className="flex items-center gap-2 py-3 text-sm">
-          <History size={17} aria-hidden="true" />
-          Cargando auditoría…
-        </p>
+      {query.isFetching && !query.data && (
+        <ModuleListSkeleton
+          viewMode="table"
+          density="compact"
+          count={6}
+          columns={4}
+          hasCheckbox={false}
+          label="Cargando auditoría..."
+        />
       )}
       {query.isError && (
         <p

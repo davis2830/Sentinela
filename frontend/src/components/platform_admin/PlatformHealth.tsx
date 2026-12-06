@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ModuleListSkeleton } from "../common/module";
 import {
   Activity,
   ArrowUpRight,
@@ -219,13 +220,14 @@ export default function PlatformHealth({
         </p>
       )}
       {query.isPending && (
-        <div
-          role="status"
-          className="flex items-center gap-3 py-10 text-sm text-text-muted"
-        >
-          <RefreshCw size={20} className="animate-spin" aria-hidden="true" />
-          Consultando dependencias…
-        </div>
+        <ModuleListSkeleton
+          viewMode="table"
+          density="compact"
+          count={5}
+          columns={3}
+          hasCheckbox={false}
+          label="Consultando dependencias..."
+        />
       )}
       {query.isError && (
         <p

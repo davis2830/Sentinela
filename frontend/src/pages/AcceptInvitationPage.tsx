@@ -92,9 +92,22 @@ export default function AcceptInvitationPage() {
 
       <div className="bg-bg-card border border-border-base rounded-2xl w-full max-w-md p-8 shadow-2xl space-y-6">
         {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-3">
-            <Loader2 size={32} className="animate-spin text-accent-green" />
-            <p className="text-xs font-mono text-text-muted">Validando enlace de invitación seguro...</p>
+          <div
+            role="status"
+            aria-label="Validando enlace de invitación..."
+            className="py-4 space-y-5 animate-pulse"
+          >
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-surface-2" />
+              <div className="h-5 w-48 rounded bg-surface-2" />
+              <div className="h-3 w-64 rounded bg-surface-2/70" />
+            </div>
+            <div className="space-y-3">
+              <div className="h-10 w-full rounded-xl bg-surface-2" />
+              <div className="h-10 w-full rounded-xl bg-surface-2" />
+              <div className="h-10 w-full rounded-full bg-surface-2" />
+            </div>
+            <span className="sr-only">Validando enlace de invitación...</span>
           </div>
         ) : errorMsg ? (
           <div className="py-6 text-center space-y-4">

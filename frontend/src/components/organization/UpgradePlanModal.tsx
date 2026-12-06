@@ -105,7 +105,31 @@ export default function UpgradePlanModal({
           </div>
         )}
 
-        {catalog.isLoading && <p className="p-6" role="status">Cargando catálogo de planes…</p>}
+        {catalog.isLoading && (
+          <div
+            role="status"
+            aria-label="Cargando catálogo de planes..."
+            className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-pulse"
+          >
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-2xl border border-border bg-surface-2/50 p-6 space-y-4"
+              >
+                <div className="h-5 w-20 rounded-full bg-surface-2" />
+                <div className="h-6 w-32 rounded bg-surface-2" />
+                <div className="h-8 w-24 rounded bg-surface-2" />
+                <div className="space-y-2 pt-3 border-t border-border/50">
+                  <div className="h-3 w-full rounded bg-surface-2/80" />
+                  <div className="h-3 w-5/6 rounded bg-surface-2/80" />
+                  <div className="h-3 w-4/5 rounded bg-surface-2/80" />
+                </div>
+                <div className="h-10 w-full rounded-xl bg-surface-2 pt-4" />
+              </div>
+            ))}
+            <span className="sr-only">Cargando catálogo de planes...</span>
+          </div>
+        )}
         {catalog.isError && <div className="p-6" role="alert">No se pudo cargar el catálogo. <button type="button" onClick={() => void catalog.refetch()}>Reintentar</button></div>}
         {/* Plan Cards Grid */}
         <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

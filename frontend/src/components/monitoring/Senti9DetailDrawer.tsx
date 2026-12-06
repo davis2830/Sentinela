@@ -11,7 +11,6 @@ import {
   Download,
   ExternalLink,
   Laptop,
-  Loader2,
   Plus,
   RotateCw,
   Server,
@@ -384,9 +383,25 @@ export default function Senti9DetailDrawer({
         <ActionFeedback>{message}</ActionFeedback>
 
         {!probe && detailQuery.isLoading && (
-          <div className="flex items-center justify-center py-12 text-text-muted gap-2">
-            <Loader2 size={18} className="animate-spin text-accent-green" />
-            <span>Consultando estado del guardián...</span>
+          <div
+            role="status"
+            aria-label="Consultando estado del guardián..."
+            className="space-y-4 animate-pulse"
+          >
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-surface-2/60 p-3 space-y-2">
+                  <div className="h-2.5 w-16 rounded bg-surface-2" />
+                  <div className="h-4 w-20 rounded bg-surface-2" />
+                </div>
+              ))}
+            </div>
+            <div className="rounded-xl border border-border bg-surface p-3 space-y-2.5">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="h-8 rounded-lg bg-surface-2/70" />
+              ))}
+            </div>
+            <span className="sr-only">Consultando estado del guardián...</span>
           </div>
         )}
 
@@ -692,9 +707,18 @@ export default function Senti9DetailDrawer({
               </div>
 
               {monitorsQuery.isLoading ? (
-                <div className="p-4 flex items-center gap-2 text-text-muted">
-                  <Loader2 size={13} className="animate-spin" />
-                  <span>Cargando monitores...</span>
+                <div
+                  role="status"
+                  aria-label="Cargando monitores..."
+                  className="p-3 space-y-2 animate-pulse"
+                >
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2 py-1">
+                      <div className="h-3.5 w-40 rounded bg-surface-2" />
+                      <div className="h-4 w-16 rounded-full bg-surface-2" />
+                    </div>
+                  ))}
+                  <span className="sr-only">Cargando monitores...</span>
                 </div>
               ) : assignedMonitors.length > 0 ? (
                 <ul className="divide-y divide-border-base/50">

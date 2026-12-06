@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import PlatformSectionHeader from "../components/platform_admin/PlatformSectionHeader";
+import { ModuleListSkeleton } from "../components/common/module";
 import {
   usePlatformNavigation,
   platformSections,
@@ -608,9 +609,14 @@ export default function PlatformAdminPage() {
               </ActionButton>
             </p>
           ) : isLoadingOrgs ? (
-            <p role="status" className="py-8 text-sm text-text-muted">
-              Cargando directorio de organizaciones…
-            </p>
+            <ModuleListSkeleton
+              viewMode="table"
+              density="compact"
+              count={6}
+              columns={4}
+              hasCheckbox={false}
+              label="Cargando directorio de organizaciones..."
+            />
           ) : !organizations?.length ? (
             <div className="platform-directory-empty">
               <span className="platform-section-icon">

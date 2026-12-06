@@ -153,8 +153,12 @@ export default function TwoFactorModal({
                     className="w-48 h-48 object-contain"
                   />
                 ) : (
-                  <div className="w-48 h-48 flex items-center justify-center text-text-dim">
-                    <Loader2 className="animate-spin" size={24} />
+                  <div
+                    role="status"
+                    aria-label="Generando código QR..."
+                    className="w-48 h-48 rounded-xl bg-surface-2 animate-pulse"
+                  >
+                    <span className="sr-only">Generando código QR...</span>
                   </div>
                 )}
               </div>

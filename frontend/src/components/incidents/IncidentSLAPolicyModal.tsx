@@ -141,8 +141,22 @@ export default function IncidentSLAPolicyModal({
         </div>
 
         {isLoading ? (
-          <div className="py-12 flex items-center justify-center">
-            <Loader2 size={24} className="animate-spin text-accent" />
+          <div
+            role="status"
+            aria-label="Cargando política SLA..."
+            className="space-y-3 py-2 animate-pulse"
+          >
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-3 gap-3 items-center rounded-xl border border-border bg-surface-2/50 p-3"
+              >
+                <div className="h-4 w-20 rounded bg-surface-2" />
+                <div className="h-9 w-full rounded-lg bg-surface-2" />
+                <div className="h-9 w-full rounded-lg bg-surface-2" />
+              </div>
+            ))}
+            <span className="sr-only">Cargando política SLA...</span>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">

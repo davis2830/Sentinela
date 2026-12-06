@@ -235,10 +235,12 @@ function NOCPerformanceSection({
       {isLoading ? (
         <div
           role="status"
-          className="h-44 space-y-3 animate-pulse rounded-xl bg-bg-dark/40 p-4"
+          aria-label="Cargando tendencias..."
+          className="h-44 space-y-3 animate-pulse rounded-xl bg-surface-2/40 p-4"
         >
-          <p className="text-xs text-text-muted">Cargando tendencias…</p>
-          <div className="h-24 bg-border-base/40 rounded-lg" />
+          <div className="h-3.5 w-32 rounded bg-surface-2" />
+          <div className="h-28 bg-surface-2/80 rounded-lg" />
+          <span className="sr-only">Cargando tendencias...</span>
         </div>
       ) : isError || !hasData ? (
         <div

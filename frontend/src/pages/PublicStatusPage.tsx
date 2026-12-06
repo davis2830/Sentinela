@@ -57,14 +57,36 @@ export default function PublicStatusPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-bg-dark text-fg flex flex-col items-center justify-center p-4 font-sans">
-        <div className="relative mb-4">
-          <div className="w-12 h-12 rounded-full border-2 border-ok/30 border-t-ok animate-spin" />
-          <Activity size={22} className="text-ok absolute inset-0 m-auto" />
+      <div
+        role="status"
+        aria-label="Consultando estado de servicios..."
+        className="min-h-screen bg-bg text-fg font-sans px-4 py-10"
+      >
+        <div className="max-w-4xl mx-auto space-y-6 animate-pulse">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-surface-2" />
+              <div className="space-y-2">
+                <div className="h-5 w-44 rounded bg-surface-2" />
+                <div className="h-3 w-64 rounded bg-surface-2/70" />
+              </div>
+            </div>
+            <div className="h-9 w-28 rounded-full bg-surface-2" />
+          </div>
+          <div className="h-20 w-full rounded-2xl bg-surface border border-border" />
+          <div className="bg-surface border border-border rounded-2xl divide-y divide-border/60">
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div key={idx} className="p-4 flex items-center justify-between gap-4">
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-4 w-48 rounded bg-surface-2" />
+                  <div className="h-3 w-32 rounded bg-surface-2/70" />
+                </div>
+                <div className="h-5 w-24 rounded-full bg-surface-2" />
+              </div>
+            ))}
+          </div>
         </div>
-        <p className="text-muted font-mono text-xs tracking-wider uppercase">
-          Consultando telemetría de servicios...
-        </p>
+        <span className="sr-only">Consultando estado de servicios...</span>
       </div>
     );
   }

@@ -133,7 +133,27 @@ export default function PlatformBetaSummary({
 
   return (
     <div className="beta-overview space-y-5">
-      {beta.isPending && <p role="status">Cargando seguimiento de beta…</p>}
+      {beta.isPending && (
+        <div
+          role="status"
+          aria-label="Cargando seguimiento de beta..."
+          className="space-y-4 animate-pulse"
+        >
+          <div className="bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="px-4 py-3 space-y-2">
+                <div className="h-3 w-24 rounded bg-surface-2/80" />
+                <div className="h-5 w-16 rounded bg-surface-2" />
+              </div>
+            ))}
+          </div>
+          <div className="h-44 rounded-2xl bg-surface border border-border p-4 space-y-3">
+            <div className="h-4 w-40 rounded bg-surface-2" />
+            <div className="h-28 rounded-xl bg-surface-2/60" />
+          </div>
+          <span className="sr-only">Cargando seguimiento de beta...</span>
+        </div>
+      )}
       {beta.isError && (
         <div
           role="alert"

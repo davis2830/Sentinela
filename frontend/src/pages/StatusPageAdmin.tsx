@@ -16,6 +16,7 @@ import StatusPageDirectoryModal from '../components/status_page/StatusPageDirect
 import MaintenanceTableView from '../components/status_page/MaintenanceTableView';
 import MaintenanceUpdateModal from '../components/status_page/MaintenanceUpdateModal';
 import {
+  ModuleListSkeleton,
   formatExactDate,
   formatUserDateTime,
 } from '../components/common/module';
@@ -89,6 +90,30 @@ export default function StatusPageAdmin() {
           </div>
         }
       />
+
+      {isLoadingPages && pages.length === 0 ? (
+        <div className="space-y-4 animate-pulse" role="status" aria-label="Cargando páginas de estado...">
+          <div className="bg-surface border border-border rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-surface-2 shrink-0" />
+              <div className="space-y-2">
+                <div className="h-4 w-44 rounded bg-surface-2" />
+                <div className="h-3 w-64 rounded bg-surface-2/70" />
+              </div>
+            </div>
+            <div className="h-8 w-28 rounded-full bg-surface-2" />
+          </div>
+          <ModuleListSkeleton
+            viewMode="table"
+            density="compact"
+            count={4}
+            columns={3}
+            hasCheckbox={false}
+            label="Cargando páginas de estado..."
+          />
+          <span className="sr-only">Cargando páginas de estado...</span>
+        </div>
+      ) : null}
 
       {!isLoadingPages && !isPagesError && pages.length === 0 && (
         <p role="status" className="rounded-xl border border-border-base bg-bg-card p-4 text-sm text-text-main">

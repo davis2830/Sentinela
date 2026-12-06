@@ -241,9 +241,35 @@ export default function EndpointDetailPage() {
 
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-20 gap-2 text-xs text-text-muted">
-        <Loader2 size={16} className="animate-spin" />
-        <span>Cargando vista del sitio…</span>
+      <div
+        role="status"
+        aria-label="Cargando vista del sitio..."
+        className="compact-workspace space-y-5 font-sans pb-12 animate-pulse"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <div className="h-6 w-60 rounded-md bg-surface-2" />
+            <div className="h-3.5 w-80 max-w-full rounded-md bg-surface-2/70" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-24 rounded-full bg-surface-2" />
+            <div className="h-8 w-28 rounded-full bg-surface-2" />
+          </div>
+        </div>
+        <div className="h-14 w-full rounded-2xl bg-surface border border-border" />
+        <div className="bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="px-4 py-3 space-y-2">
+              <div className="h-3 w-20 rounded bg-surface-2/80" />
+              <div className="h-5 w-16 rounded bg-surface-2" />
+            </div>
+          ))}
+        </div>
+        <div className="h-64 w-full rounded-2xl bg-surface border border-border p-5 space-y-3">
+          <div className="h-4 w-32 rounded bg-surface-2" />
+          <div className="h-44 w-full rounded-xl bg-surface-2/60" />
+        </div>
+        <span className="sr-only">Cargando vista del sitio...</span>
       </div>
     );
   }

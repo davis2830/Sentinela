@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -128,7 +128,10 @@ export default function DashboardPage() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const dashboardQueryKey = ["unified-dashboard", orgId, range, activeModule];
+  const dashboardQueryKey = useMemo(
+    () => ["unified-dashboard", orgId, range, activeModule] as const,
+    [orgId, range, activeModule],
+  );
 
   const dashboardQuery = useQuery<DashboardPayload>({
     queryKey: dashboardQueryKey,
