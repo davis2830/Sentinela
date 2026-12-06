@@ -1,7 +1,8 @@
 import React from "react";
 import type { Incident } from "../../types/incidents";
 import PriorityBadge from "../common/PriorityBadge";
-import StatusBadge from "../common/StatusBadge";
+import { SelectionCheckbox, StatusPill } from "../common/module";
+import { getIncidentStatusMeta } from "./IncidentDetailDrawer";
 import IncidentSLABadge from "./IncidentSLABadge";
 import {
   formatExactDate,
@@ -12,7 +13,6 @@ import {
 import {
   Activity,
   Bell,
-  CheckSquare,
   Clock,
   Cpu,
   Flame,
@@ -23,7 +23,6 @@ import {
   Plug,
   Server,
   Shield,
-  Square,
   Trash2,
   User,
   UserCheck,
@@ -68,6 +67,8 @@ export default function IncidentCard({
   };
 
   const extraResponders = Math.max(0, (incident.responders?.length || 0) - 1);
+  const statusMeta = getIncidentStatusMeta(incident.status);
+  const displayTitle = formatIncidentDisplayTitle(incident.title);
 
   return (
     <div
@@ -84,21 +85,11 @@ export default function IncidentCard({
       <div>
         <div className="flex items-start justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSelect();
-              }}
-              className="text-muted hover:text-accent transition-colors shrink-0 cursor-pointer"
-              title={isSelected ? "Deseleccionar" : "Seleccionar"}
-            >
-              {isSelected ? (
-                <CheckSquare size={16} className="text-accent" />
-              ) : (
-                <Square size={16} />
-              )}
-            </button>
+            <SelectionCheckbox
+              checked={isSelected}
+              onChange={() => onToggleSelect()}
+              label={`Seleccionar ${displayTitle}`}
+            />
             <PriorityBadge priority={incident.priority} />
             {incident.priority === "critical" &&
               incident.status !== "resolved" &&
@@ -108,7 +99,12 @@ export default function IncidentCard({
                 </span>
               )}
           </div>
-          <StatusBadge status={incident.status} />
+          <StatusPill
+            size="xs"
+            label={statusMeta.label}
+            tone={statusMeta.tone}
+            shape={statusMeta.shape}
+          />
         </div>
 
         <h3

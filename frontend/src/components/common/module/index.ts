@@ -19,9 +19,19 @@ export {
   type StatusIconShape,
   type StatusTone,
 } from "../connectivity/StatusPill";
-export { default as RelativeTime } from "../connectivity/RelativeTime";
+export { default as SelectionCheckbox } from "../SelectionCheckbox";
+export { DirectoryPagination } from "../DirectoryState";
+export {
+  default as RelativeTime,
+  formatExactDate,
+  formatUserDateTime,
+  formatUserTime,
+  formatUtcDateTime,
+} from "../connectivity/RelativeTime";
 export {
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
   getTableRowClass,

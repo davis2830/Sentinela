@@ -4,6 +4,9 @@ import AdminButton from "../common/AdminButton";
 import {
   RelativeTime,
   ResourceDetailDrawer,
+  formatExactDate,
+  formatUserDateTime,
+  formatUserTime,
   type StatusIconShape,
   type StatusTone,
 } from "../common/module";
@@ -127,7 +130,7 @@ export default function AlertInspectionDrawer({
                 onNavigate(getModuleRoute(alert.target_type));
                 onClose();
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 text-xs font-medium transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/10 border border-accent/30 text-accent hover:bg-accent/20 text-xs font-medium transition-colors shrink-0 cursor-pointer"
             >
               <span>Ver módulo</span>
               <ExternalLink size={11} />
@@ -293,8 +296,11 @@ export default function AlertInspectionDrawer({
             {isItemSnoozed(alert.snoozed_until) && alert.snoozed_until && (
               <div className="relative">
                 <div className="absolute -left-[29px] top-1 w-4 h-4 rounded-full bg-warn border-4 border-bg-card" />
-                <div className="text-xs font-mono text-warn">
-                  Hasta {new Date(alert.snoozed_until).toLocaleString("es-ES")}
+                <div
+                  className="text-xs font-mono text-warn"
+                  title={formatExactDate(alert.snoozed_until)}
+                >
+                  Hasta {formatUserDateTime(alert.snoozed_until)}
                 </div>
                 <h4 className="text-sm font-semibold text-warn mt-0.5">Silencio activo</h4>
                 <p className="text-xs text-text-muted mt-0.5">
@@ -329,7 +335,7 @@ export default function AlertInspectionDrawer({
                 {alert.resolved_at ? "Tiempo total hasta resolución" : "Tiempo activa"}
               </span>
             </div>
-            <span className="text-base font-bold font-mono text-sky-400">
+            <span className="text-base font-bold font-mono text-accent">
               {(() => {
                 const start = new Date(alert.triggered_at).getTime();
                 const end = alert.resolved_at ? new Date(alert.resolved_at).getTime() : Date.now();
@@ -388,13 +394,12 @@ export default function AlertInspectionDrawer({
                 Silenciado (Snooze)
               </span>
               {isItemSnoozed(alert.snoozed_until) && alert.snoozed_until && (
-                <span className="text-xs text-warn font-semibold flex items-center gap-1">
+                <span
+                  className="text-xs text-warn font-semibold flex items-center gap-1"
+                  title={formatExactDate(alert.snoozed_until)}
+                >
                   <Moon size={11} />
-                  Hasta{" "}
-                  {new Date(alert.snoozed_until).toLocaleTimeString("es-ES", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  Hasta {formatUserTime(alert.snoozed_until)}
                 </span>
               )}
             </div>

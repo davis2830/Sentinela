@@ -13,7 +13,12 @@ import AlertInspectionDrawer from "../components/alerts/AlertInspectionDrawer";
 import AlertRuleInspectionDrawer from "../components/alerts/AlertRuleInspectionDrawer";
 import AlertSnoozeModal from "../components/alerts/AlertSnoozeModal";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
-import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import {
+  DirectoryPagination,
+  ModuleToolbar,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { usePersistentDensity } from "../hooks/usePersistentViewMode";
 import {
   Bell,
@@ -125,43 +130,66 @@ export default function AlertsPage() {
   const hasNextRule =
     selectedRuleIndex >= 0 && selectedRuleIndex < visibleRules.length - 1;
 
+  const totalAlertsCount =
+    (stats?.total_active ?? 0) + (stats?.acknowledged ?? 0) + (stats?.resolved ?? 0);
+  const activeAlertsCount = stats?.total_active ?? 0;
+  const ackAlertsCount = stats?.acknowledged ?? 0;
+  const resolvedAlertsCount = stats?.resolved ?? 0;
+
   const alertStatusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todas ${totalAlertsCount}`,
+      count: totalAlertsCount,
+      tone: "neutral",
+    },
+    {
       key: "active",
-      label: "Activas",
-      count: stats?.total_active ?? 0,
+      label: `Activas ${activeAlertsCount}`,
+      count: activeAlertsCount,
       tone: "danger",
       pulse: (stats?.active_critical ?? 0) > 0,
     },
     {
       key: "acknowledged",
-      label: "Reconocidas",
-      count: stats?.acknowledged ?? 0,
+      label: `Reconocidas ${ackAlertsCount}`,
+      count: ackAlertsCount,
       tone: "warning",
     },
     {
       key: "resolved",
-      label: "Resueltas",
-      count: stats?.resolved ?? 0,
+      label: `Resueltas ${resolvedAlertsCount}`,
+      count: resolvedAlertsCount,
       tone: "success",
     },
   ];
 
   const allRules = rules || [];
+  const enabledRulesCount = allRules.filter((r) => r.enabled).length;
+  const pausedRulesCount = allRules.filter((r) => !r.enabled).length;
   const ruleStatusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todas ${allRules.length}`,
+      count: allRules.length,
+      tone: "neutral",
+    },
+    {
       key: "enabled",
-      label: "Activas",
-      count: allRules.filter((r) => r.enabled).length,
+      label: `Activas ${enabledRulesCount}`,
+      count: enabledRulesCount,
       tone: "success",
     },
     {
       key: "paused",
-      label: "Pausadas",
-      count: allRules.filter((r) => !r.enabled).length,
+      label: `Pausadas ${pausedRulesCount}`,
+      count: pausedRulesCount,
       tone: "neutral",
     },
   ];
+
+  const alertsPagination = useClientPagination(filteredAlerts, 25);
+  const rulesPagination = useClientPagination(visibleRules, 25);
 
   const activeFiltersCount =
     activeTab === "alerts"
@@ -188,7 +216,7 @@ export default function AlertsPage() {
               type="button"
               onClick={() => evaluateMutation.mutate()}
               disabled={evaluateMutation.isPending}
-              className="flex items-center gap-2 bg-bg-card border border-border-base text-text-muted hover:text-text-main hover:border-border-accent font-medium px-3.5 py-2 rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 bg-surface border border-border-input text-fg hover:border-accent font-medium px-3.5 py-2 rounded-full text-xs transition-all disabled:opacity-50 cursor-pointer"
               title="Ejecutar evaluación de reglas inmediatamente"
             >
               <RefreshCw
@@ -201,7 +229,7 @@ export default function AlertsPage() {
               capability="alerts.create"
               type="button"
               onClick={handleOpenCreateRule}
-              className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
             >
               <Plus size={15} />
               <span>Nueva regla</span>
@@ -217,7 +245,7 @@ export default function AlertsPage() {
               ? "bg-ok/10 border-ok/30 text-ok"
               : actionNotification.type === "error"
               ? "bg-down/10 border-down/30 text-down"
-              : "bg-sky-500/10 border-sky-500/30 text-sky-400"
+              : "bg-accent/10 border-accent/30 text-accent"
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -446,64 +474,67 @@ export default function AlertsPage() {
             <Loader2 className="animate-spin text-accent-green" size={32} />
           </div>
         ) : filteredAlerts.length > 0 ? (
-          viewMode === "grid" ? (
-            <AlertCardsView
-              alerts={filteredAlerts}
-              selectedAlertIds={selectedAlertIds}
-              isItemSnoozed={isItemSnoozed}
-              getModuleName={getModuleName}
-              getModuleRoute={getModuleRoute}
-              onSelectAlert={setSelectedAlert}
-              onToggleSelectAlert={handleToggleSelectAlert}
-              onNavigate={navigate}
-              onSnooze={(alert) =>
-                setSnoozeTarget({
-                  type: "alert",
-                  id: alert.id,
-                  name: alert.title,
-                  isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
-                })
-              }
-              onCreateIncident={(id) => createIncidentMutation.mutate(id)}
-              isCreatingIncident={createIncidentMutation.isPending}
-              onUpdateStatus={(id, status) =>
-                updateAlertStatusMutation.mutate({ id, status })
-              }
-            />
-          ) : (
-            <AlertTableView
-              alerts={filteredAlerts}
-              selectedIds={selectedAlertIds}
-              selectedAlertId={selectedAlert?.id}
-              density={density}
-              getModuleName={getModuleName}
-              onToggleSelect={handleToggleSelectAlert}
-              onSelectAll={handleSelectAllVisible}
-              onSelectAlert={setSelectedAlert}
-              onSnooze={(alert, e) => {
-                e.stopPropagation();
-                setSnoozeTarget({
-                  type: "alert",
-                  id: alert.id,
-                  name: alert.title,
-                  isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
-                });
-              }}
-              onCreateIncident={(id, e) => {
-                e.stopPropagation();
-                createIncidentMutation.mutate(id);
-              }}
-              onAcknowledge={(id, e) => {
-                e.stopPropagation();
-                updateAlertStatusMutation.mutate({ id, status: "acknowledged" });
-              }}
-              onResolve={(id, e) => {
-                e.stopPropagation();
-                updateAlertStatusMutation.mutate({ id, status: "resolved" });
-              }}
-              isCreatingIncident={createIncidentMutation.isPending}
-            />
-          )
+          <>
+            {viewMode === "grid" ? (
+              <AlertCardsView
+                alerts={alertsPagination.pageItems}
+                selectedAlertIds={selectedAlertIds}
+                isItemSnoozed={isItemSnoozed}
+                getModuleName={getModuleName}
+                getModuleRoute={getModuleRoute}
+                onSelectAlert={setSelectedAlert}
+                onToggleSelectAlert={handleToggleSelectAlert}
+                onNavigate={navigate}
+                onSnooze={(alert) =>
+                  setSnoozeTarget({
+                    type: "alert",
+                    id: alert.id,
+                    name: alert.title,
+                    isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
+                  })
+                }
+                onCreateIncident={(id) => createIncidentMutation.mutate(id)}
+                isCreatingIncident={createIncidentMutation.isPending}
+                onUpdateStatus={(id, status) =>
+                  updateAlertStatusMutation.mutate({ id, status })
+                }
+              />
+            ) : (
+              <AlertTableView
+                alerts={alertsPagination.pageItems}
+                selectedIds={selectedAlertIds}
+                selectedAlertId={selectedAlert?.id}
+                density={density}
+                getModuleName={getModuleName}
+                onToggleSelect={handleToggleSelectAlert}
+                onSelectAll={handleSelectAllVisible}
+                onSelectAlert={setSelectedAlert}
+                onSnooze={(alert, e) => {
+                  e.stopPropagation();
+                  setSnoozeTarget({
+                    type: "alert",
+                    id: alert.id,
+                    name: alert.title,
+                    isCurrentlySnoozed: isItemSnoozed(alert.snoozed_until),
+                  });
+                }}
+                onCreateIncident={(id, e) => {
+                  e.stopPropagation();
+                  createIncidentMutation.mutate(id);
+                }}
+                onAcknowledge={(id, e) => {
+                  e.stopPropagation();
+                  updateAlertStatusMutation.mutate({ id, status: "acknowledged" });
+                }}
+                onResolve={(id, e) => {
+                  e.stopPropagation();
+                  updateAlertStatusMutation.mutate({ id, status: "resolved" });
+                }}
+                isCreatingIncident={createIncidentMutation.isPending}
+              />
+            )}
+            <DirectoryPagination directory={alertsPagination.directory} />
+          </>
         ) : (
           <EmptyState
             capability="alerts.evaluate"
@@ -539,42 +570,45 @@ export default function AlertsPage() {
           <Loader2 className="animate-spin text-accent-green" size={32} />
         </div>
       ) : visibleRules.length > 0 ? (
-        viewMode === "grid" ? (
-          <AlertRuleCardsView
-            rules={visibleRules}
-            isItemSnoozed={isItemSnoozed}
-            getModuleName={getModuleName}
-            onSnooze={(rule) =>
-              setSnoozeTarget({
-                type: "rule",
-                id: rule.id,
-                name: rule.name,
-                isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
-              })
-            }
-            onEdit={handleOpenEditRule}
-            onDelete={setDeleteTarget}
-          />
-        ) : (
-          <AlertRuleTableView
-            rules={visibleRules}
-            selectedRuleId={selectedRule?.id}
-            density={density}
-            getModuleName={getModuleName}
-            isItemSnoozed={isItemSnoozed}
-            onSelectRule={setSelectedRule}
-            onEdit={handleOpenEditRule}
-            onDelete={setDeleteTarget}
-            onSnooze={(rule) =>
-              setSnoozeTarget({
-                type: "rule",
-                id: rule.id,
-                name: rule.name,
-                isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
-              })
-            }
-          />
-        )
+        <>
+          {viewMode === "grid" ? (
+            <AlertRuleCardsView
+              rules={rulesPagination.pageItems}
+              isItemSnoozed={isItemSnoozed}
+              getModuleName={getModuleName}
+              onSnooze={(rule) =>
+                setSnoozeTarget({
+                  type: "rule",
+                  id: rule.id,
+                  name: rule.name,
+                  isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
+                })
+              }
+              onEdit={handleOpenEditRule}
+              onDelete={setDeleteTarget}
+            />
+          ) : (
+            <AlertRuleTableView
+              rules={rulesPagination.pageItems}
+              selectedRuleId={selectedRule?.id}
+              density={density}
+              getModuleName={getModuleName}
+              isItemSnoozed={isItemSnoozed}
+              onSelectRule={setSelectedRule}
+              onEdit={handleOpenEditRule}
+              onDelete={setDeleteTarget}
+              onSnooze={(rule) =>
+                setSnoozeTarget({
+                  type: "rule",
+                  id: rule.id,
+                  name: rule.name,
+                  isCurrentlySnoozed: isItemSnoozed(rule.snoozed_until),
+                })
+              }
+            />
+          )}
+          <DirectoryPagination directory={rulesPagination.directory} />
+        </>
       ) : (
         <EmptyState
           capability="alerts.create"

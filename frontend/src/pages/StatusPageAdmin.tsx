@@ -16,6 +16,10 @@ import StatusPageDirectoryModal from '../components/status_page/StatusPageDirect
 import MaintenanceTableView from '../components/status_page/MaintenanceTableView';
 import MaintenanceUpdateModal from '../components/status_page/MaintenanceUpdateModal';
 import {
+  formatExactDate,
+  formatUserDateTime,
+} from '../components/common/module';
+import {
   NOCPageHeader,
   NOCBulkActionBar,
 } from '../components/common/noc';
@@ -166,15 +170,20 @@ export default function StatusPageAdmin() {
         </div>
       </div>
 
-      {/* 3. NAVIGATION TABS */}
-      <div className="flex items-center gap-2 border-b border-border-base/70 pb-2 overflow-x-auto text-xs font-sans">
+      {/* 3. NAVIGATION TABS (Underline pattern aligned with 360 & Incidents) */}
+      <div
+        role="tablist"
+        className="flex items-center gap-1 border-b border-border overflow-x-auto text-xs font-sans"
+      >
         <button
           type="button"
-          onClick={() => setActiveTab('branding')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
-            activeTab === 'branding'
-              ? 'bg-accent-green text-accent-fg shadow-sm'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+          role="tab"
+          aria-selected={activeTab === "branding"}
+          onClick={() => setActiveTab("branding")}
+          className={`flex items-center gap-2 px-3.5 py-2.5 border-0 border-b-2 bg-transparent font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "branding"
+              ? "border-accent text-accent font-semibold"
+              : "border-transparent text-muted hover:text-fg"
           }`}
         >
           <Building size={14} />
@@ -183,11 +192,13 @@ export default function StatusPageAdmin() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('components')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
-            activeTab === 'components'
-              ? 'bg-accent-green text-accent-fg shadow-sm'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+          role="tab"
+          aria-selected={activeTab === "components"}
+          onClick={() => setActiveTab("components")}
+          className={`flex items-center gap-2 px-3.5 py-2.5 border-0 border-b-2 bg-transparent font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "components"
+              ? "border-accent text-accent font-semibold"
+              : "border-transparent text-muted hover:text-fg"
           }`}
         >
           <Layers size={14} />
@@ -196,11 +207,13 @@ export default function StatusPageAdmin() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('maintenances')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
-            activeTab === 'maintenances'
-              ? 'bg-accent-green text-accent-fg shadow-sm'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+          role="tab"
+          aria-selected={activeTab === "maintenances"}
+          onClick={() => setActiveTab("maintenances")}
+          className={`flex items-center gap-2 px-3.5 py-2.5 border-0 border-b-2 bg-transparent font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "maintenances"
+              ? "border-accent text-accent font-semibold"
+              : "border-transparent text-muted hover:text-fg"
           }`}
         >
           <Calendar size={14} />
@@ -209,11 +222,13 @@ export default function StatusPageAdmin() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('broadcast')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-all cursor-pointer ${
-            activeTab === 'broadcast'
-              ? 'bg-accent-green text-accent-fg shadow-sm'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+          role="tab"
+          aria-selected={activeTab === "broadcast"}
+          onClick={() => setActiveTab("broadcast")}
+          className={`flex items-center gap-2 px-3.5 py-2.5 border-0 border-b-2 bg-transparent font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "broadcast"
+              ? "border-accent text-accent font-semibold"
+              : "border-transparent text-muted hover:text-fg"
           }`}
         >
           <Radio size={14} />
@@ -665,8 +680,8 @@ export default function StatusPageAdmin() {
           <div className="bg-bg-card border border-border-base/70 rounded-3xl p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-border-base/60 pb-3">
               <div>
-                <h3 className="text-base font-bold text-text-main flex items-center gap-2">
-                  <Users size={18} className="text-purple-400" />
+                <h3 className="text-base font-bold text-fg flex items-center gap-2">
+                  <Users size={18} className="text-accent" />
                   Suscriptores por Correo ({subscribers.length})
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
@@ -693,13 +708,16 @@ export default function StatusPageAdmin() {
                     className="p-3 bg-bg-dark/80 border border-border-base/70 rounded-2xl flex items-center justify-between text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Mail size={14} className="text-purple-400 shrink-0" />
+                      <Mail size={14} className="text-accent shrink-0" />
                       <div>
-                        <span className="font-semibold text-text-main font-mono text-xs block">
+                        <span className="font-semibold text-fg font-mono text-xs block">
                           {sub.email}
                         </span>
-                        <span className="text-xs text-text-dim">
-                          Suscrito el: {new Date(sub.created_at).toLocaleDateString('es-ES')}
+                        <span
+                          className="text-xs text-muted"
+                          title={formatExactDate(sub.created_at)}
+                        >
+                          Suscrito el: {formatUserDateTime(sub.created_at)}
                         </span>
                       </div>
                     </div>

@@ -138,7 +138,7 @@ export default function CreateReportModal({
       type: 'availability',
       label: 'Disponibilidad & Uptime',
       desc: 'Desglose granular de chequeos Up, Down, Slow y Error',
-      icon: <Activity size={16} className="text-sky-400" />,
+      icon: <Activity size={16} className="text-accent" />,
     },
     {
       type: 'incidents',

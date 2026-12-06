@@ -4,6 +4,8 @@ import {
   RelativeTime,
   ResourceDetailDrawer,
   StatusPill,
+  formatExactDate,
+  formatUserDateTime,
   type StatusIconShape,
   type StatusTone,
 } from "../common/module";
@@ -180,7 +182,7 @@ export default function ReportDetailDrawer({
                 <button
                   type="button"
                   onClick={(e) => onExportPDF(report.id, e)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent/10 border border-accent/30 text-accent hover:bg-accent/20 text-xs font-medium cursor-pointer"
                 >
                   <Printer size={13} />
                   Imprimible (HTML)
@@ -244,22 +246,22 @@ export default function ReportDetailDrawer({
                     Error Budget restante
                   </span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold font-mono text-sky-400">
+                    <span className="text-2xl font-bold font-mono text-accent">
                       {typeof remainingBudget === "number"
                         ? `${remainingBudget.toFixed(1)}m`
                         : "Sin mediciones"}
                     </span>
                     {typeof allowedDowntime === "number" && (
-                      <span className="text-xs text-text-dim font-mono">
+                      <span className="text-xs text-muted font-mono">
                         / {allowedDowntime.toFixed(1)}m
                       </span>
                     )}
                   </div>
                   {typeof budgetConsumedPct === "number" && (
                     <>
-                      <div className="w-full bg-border-base h-1.5 rounded-full mt-2 overflow-hidden">
+                      <div className="w-full bg-border h-1.5 rounded-full mt-2 overflow-hidden">
                         <div
-                          className="bg-sky-400 h-full rounded-full"
+                          className="bg-accent h-full rounded-full"
                           style={{ width: `${Math.min(Math.max(budgetConsumedPct, 0), 100)}%` }}
                         />
                       </div>
@@ -344,7 +346,7 @@ export default function ReportDetailDrawer({
                   <span className="text-[11px] text-text-dim uppercase block">
                     MTTR (Tiempo medio de resolución)
                   </span>
-                  <span className="text-lg font-bold font-mono text-sky-400">
+                  <span className="text-lg font-bold font-mono text-accent">
                     {mttr != null ? `${mttr} min` : "—"}
                   </span>
                 </div>
@@ -392,14 +394,16 @@ export default function ReportDetailDrawer({
             <div className="grid grid-cols-2 gap-2 text-text-muted pt-1">
               <div>
                 <span className="text-text-dim block text-[11px]">Rango analizado</span>
-                <span className="font-mono text-text-main">
-                  {report.period_start
-                    ? new Date(report.period_start).toLocaleDateString("es-ES")
-                    : "—"}{" "}
-                  –{" "}
-                  {report.period_end
-                    ? new Date(report.period_end).toLocaleDateString("es-ES")
-                    : "—"}
+                <span
+                  className="font-mono text-fg"
+                  title={
+                    report.period_start && report.period_end
+                      ? `${formatExactDate(report.period_start)} – ${formatExactDate(report.period_end)}`
+                      : undefined
+                  }
+                >
+                  {report.period_start ? formatUserDateTime(report.period_start) : "—"} –{" "}
+                  {report.period_end ? formatUserDateTime(report.period_end) : "—"}
                 </span>
               </div>
               <div>
@@ -481,10 +485,11 @@ export default function ReportDetailDrawer({
                           {inc.priority}
                         </td>
                         <td className="py-2 px-3 capitalize text-text-muted">{inc.status}</td>
-                        <td className="py-2 px-3 text-right font-mono text-text-dim">
-                          {inc.closed_at
-                            ? new Date(inc.closed_at).toLocaleDateString("es-ES")
-                            : "En curso"}
+                        <td
+                          className="py-2 px-3 text-right font-mono text-muted"
+                          title={inc.closed_at ? formatExactDate(inc.closed_at) : undefined}
+                        >
+                          {inc.closed_at ? formatUserDateTime(inc.closed_at) : "En curso"}
                         </td>
                       </tr>
                     ))}
@@ -526,7 +531,7 @@ export default function ReportDetailDrawer({
                         </td>
                         <td className="py-2 px-3 text-right font-mono font-semibold">
                           {isTrends ? (
-                            <span className="text-sky-400">
+                            <span className="text-accent">
                               {t.avg_latency_ms != null
                                 ? `${t.avg_latency_ms}ms / ${t.max_latency_ms ?? 0}ms`
                                 : "Sin mediciones"}
@@ -573,7 +578,7 @@ export default function ReportDetailDrawer({
               <button
                 type="button"
                 onClick={(e) => onExportPDF(report.id, e)}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 rounded-xl font-medium cursor-pointer"
+                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 rounded-xl font-medium cursor-pointer"
               >
                 <Printer size={15} />
                 Imprimible (HTML)

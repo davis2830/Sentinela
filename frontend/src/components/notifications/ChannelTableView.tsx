@@ -2,8 +2,11 @@ import type { NotificationChannel, ChannelType } from "../../types/notifications
 import { useCapability } from "../../hooks/useCapability";
 import {
   RowActionMenu,
+  SelectionCheckbox,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
   getTableRowClass,
@@ -67,24 +70,21 @@ export default function ChannelTableView({
   const canTest = useCapability("notifications.test");
   const canDelete = useCapability("notifications.delete");
   const allSelected = channels.length > 0 && selectedIds.length === channels.length;
-  const padY = density === "compact" ? "py-2" : "py-3";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={`${TABLE_HEAD_CELL} w-10`}>
-                <input
-                  type="checkbox"
+              <th className={TABLE_CHECK_CELL}>
+                <SelectionCheckbox
                   checked={allSelected}
-                  onChange={onSelectAll}
-                  aria-label="Seleccionar todos los canales"
-                  className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                  onChange={() => onSelectAll()}
+                  label="Seleccionar todos los canales"
                 />
               </th>
-              <th className={TABLE_HEAD_CELL}>Canal</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Canal</th>
               <th className={TABLE_HEAD_CELL}>Tipo</th>
               <th className={TABLE_HEAD_CELL}>Enrutamiento</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
@@ -138,66 +138,76 @@ export default function ChannelTableView({
                 });
               }
 
+              const isChecked = selectedIds.includes(channel.id);
+
               return (
                 <tr
                   key={channel.id}
                   onClick={() => onInspect(channel)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  tabIndex={0}
+                  aria-label={channel.name}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onInspect(channel);
+                    }
+                  }}
+                  className={`${getTableRowClass(density)} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors border-l-2 border-l-transparent ${
+                    isSelected || isChecked
+                      ? "bg-accent/[0.08]"
+                      : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className={`px-3 ${padY}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSelect(channel.id);
-                    }}
+                    className={TABLE_CHECK_CELL}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(channel.id)}
-                      onChange={() => {}}
-                      aria-label={`Seleccionar ${channel.name}`}
-                      className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                    <SelectionCheckbox
+                      checked={isChecked}
+                      onChange={() => onToggleSelect(channel.id)}
+                      label={`Seleccionar ${channel.name}`}
                     />
                   </td>
-                  <td className={`px-3 ${padY} max-w-[300px]`}>
-                    <div className="font-semibold text-text-main text-xs truncate">
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
+                    <div className="font-semibold text-fg text-xs truncate">
                       {channel.name}
                     </div>
                     {channel.description && (
-                      <div className="text-[11px] text-text-dim truncate mt-0.5">
+                      <div className="text-[11px] text-muted truncate mt-0.5">
                         {channel.description}
                       </div>
                     )}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-mono text-text-muted capitalize">
-                      <Icon size={13} className="text-accent-green" />
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-mono text-muted capitalize">
+                      <Icon size={13} className="text-accent" />
                       {channel.channel_type}
                     </span>
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs text-muted whitespace-nowrap`}>
                     <div className="flex items-center gap-2 font-mono">
-                      <span className="px-2 py-0.5 rounded-full bg-bg-dark border border-border-base text-[11px]">
+                      <span className="px-2 py-0.5 rounded-full bg-surface-2 border border-border text-[11px]">
                         ≥ {channel.min_severity}
                       </span>
                       {channel.quiet_hours_enabled && (
                         <span
                           title={`Silencio ${channel.quiet_hours_start}–${channel.quiet_hours_end}`}
-                          className="text-accent-purple inline-flex items-center gap-0.5 text-[11px]"
+                          className="text-accent inline-flex items-center gap-0.5 text-[11px]"
                         >
                           <Moon size={11} />
                         </span>
                       )}
                       {channel.rate_limit_per_hour > 0 && (
-                        <span className="text-[11px] text-text-dim">
+                        <span className="text-[11px] text-muted">
                           {channel.rate_limit_per_hour}/h
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <StatusPill
                       size="xs"
                       label={channel.enabled ? "Activo" : "Pausado"}
@@ -206,31 +216,33 @@ export default function ChannelTableView({
                     />
                   </td>
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className={`${TABLE_CELL} text-right whitespace-nowrap`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={channel.name}
-                      forceVisible={isTesting}
-                      directActions={
-                        canTest ? (
-                          <button
-                            type="button"
-                            disabled={isTesting}
-                            onClick={() => void onTestChannel(channel)}
-                            title="Probar canal"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            {isTesting ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <Play size={14} />
-                            )}
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={channel.name}
+                        forceVisible={isTesting}
+                        directActions={
+                          canTest ? (
+                            <button
+                              type="button"
+                              disabled={isTesting}
+                              onClick={() => void onTestChannel(channel)}
+                              title="Probar canal"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              {isTesting ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <Play size={14} />
+                              )}
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );

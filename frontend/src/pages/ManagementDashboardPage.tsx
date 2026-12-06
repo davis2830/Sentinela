@@ -6,7 +6,11 @@ import { api } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { NOCPageHeader } from '../components/common/noc';
-import { RelativeTime } from '../components/common/module';
+import {
+  RelativeTime,
+  formatExactDate,
+  formatUserDateTime,
+} from '../components/common/module';
 import { activeIncident, unresolvedAlert, recentFailure, managementPending, managementAgenda } from '../utils/managementModel';
 import type { Alert } from '../types/alerts';
 import type { Incident } from '../types/incidents';
@@ -100,7 +104,7 @@ export default function ManagementDashboardPage() {
       </section>
       <section className="order-4 lg:order-2 lg:col-span-5 dashboard-panel" data-testid="management-agenda">
         <h2 className="text-sm font-semibold mb-3 flex items-center gap-2"><CalendarDays size={16}/>Agenda · próximos 7 días</h2>
-        {maintenance.isLoading ? <div className="h-32 animate-pulse bg-bg-dark rounded-lg"/> : maintenance.isError ? <p className="text-sm text-text-muted">Agenda no disponible</p> : agenda.length ? <div className="divide-y divide-border-base">{agenda.slice(0,5).map(w=><Link key={w.id} to={`/maintenance?status=${w.status}&resource=${w.id}`} className="block py-3 hover:text-accent-green"><strong className="text-sm font-medium">{w.title}</strong><p className="text-xs text-text-muted mt-1">{w.status==='in_progress'?'En curso':'Programado'} · {new Date(w.start_time).toLocaleString()}</p></Link>)}</div> : <p className="text-sm text-text-muted py-4">No hay mantenimientos en esta agenda.</p>}
+        {maintenance.isLoading ? <div className="h-32 animate-pulse bg-bg-dark rounded-lg"/> : maintenance.isError ? <p className="text-sm text-text-muted">Agenda no disponible</p> : agenda.length ? <div className="divide-y divide-border-base">{agenda.slice(0,5).map(w=><Link key={w.id} to={`/maintenance?status=${w.status}&resource=${w.id}`} className="block py-3 hover:text-accent-green"><strong className="text-sm font-medium">{w.title}</strong><p className="text-xs text-text-muted mt-1" title={formatExactDate(w.start_time)}>{w.status==='in_progress'?'En curso':'Programado'} · {formatUserDateTime(w.start_time)}</p></Link>)}</div> : <p className="text-sm text-text-muted py-4">No hay mantenimientos en esta agenda.</p>}
         <Link to="/maintenance" className="text-xs text-accent-green inline-block mt-3">Ver agenda completa →</Link>
       </section>
     </div>

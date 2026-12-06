@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import {
   RelativeTime,
+  formatExactDate,
+  formatUserDateTime,
   ResourceDetailDrawer,
   type StatusIconShape,
   type StatusTone,
@@ -90,9 +92,6 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
   const [isPostingUpdate, setIsPostingUpdate] = useState(false);
 
   if (!isOpen || !item) return null;
-
-  const startDate = new Date(item.start_time);
-  const endDate = new Date(item.end_time);
 
   const tabs: { id: "overview" | "timeline" | "actions"; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: "Detalles & Targets", icon: <Layers size={13} /> },
@@ -174,7 +173,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 type="button"
                 disabled={isStarting}
                 onClick={() => onStart(item.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 hover:bg-sky-500/25 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <Play size={13} />
                 <span>Iniciar</span>
@@ -241,22 +240,28 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 <div className="text-[11px] text-text-dim flex items-center gap-1 mb-1">
                   <Calendar size={11} className="text-accent-blue" /> Inicio
                 </div>
-                <div className="text-text-main font-semibold">
-                  {startDate.toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}
+                <div
+                  className="text-fg font-semibold"
+                  title={formatExactDate(item.start_time)}
+                >
+                  {formatUserDateTime(item.start_time)}
                 </div>
               </div>
-              <div className="p-2.5 bg-bg-card border border-border-base/70 rounded-xl">
-                <div className="text-[11px] text-text-dim flex items-center gap-1 mb-1">
-                  <Clock size={11} className="text-accent-yellow" /> Fin
+              <div className="p-2.5 bg-surface border border-border rounded-xl">
+                <div className="text-[11px] text-muted flex items-center gap-1 mb-1">
+                  <Clock size={11} className="text-warn" /> Fin
                 </div>
-                <div className="text-text-main font-semibold">
-                  {endDate.toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}
+                <div
+                  className="text-fg font-semibold"
+                  title={formatExactDate(item.end_time)}
+                >
+                  {formatUserDateTime(item.end_time)}
                 </div>
               </div>
             </div>
 
             {item.recurrence && item.recurrence !== "none" && (
-              <div className="p-2.5 bg-sky-500/10 border border-sky-500/30 rounded-xl text-xs text-sky-300 flex items-center gap-2">
+              <div className="p-2.5 bg-accent/10 border border-accent/30 rounded-xl text-xs text-accent flex items-center gap-2">
                 <Repeat size={13} />
                 <span>
                   Recurrencia:{" "}
@@ -300,12 +305,12 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
           </div>
 
           {item.publish_to_status_page && (
-            <div className="p-3.5 bg-sky-500/10 border border-sky-500/30 rounded-xl flex items-center justify-between gap-2">
+            <div className="p-3.5 bg-accent/10 border border-accent/30 rounded-xl flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Globe size={16} className="text-sky-400 shrink-0" />
+                <Globe size={16} className="text-accent shrink-0" />
                 <div className="min-w-0">
-                  <div className="font-semibold text-text-main">Publicado en Status Page</div>
-                  <div className="text-[11px] text-text-dim truncate">
+                  <div className="font-semibold text-fg">Publicado en Status Page</div>
+                  <div className="text-[11px] text-muted truncate">
                     {item.status_page_name || "Portal principal"}
                   </div>
                 </div>
@@ -314,7 +319,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 href={`/status/${item.status_page_slug || "global"}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-bg-dark border border-border-base text-sky-400 hover:text-fg text-xs font-medium inline-flex items-center gap-1 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-surface border border-border text-accent hover:text-fg text-xs font-medium inline-flex items-center gap-1 shrink-0"
               >
                 <span>Ver</span>
                 <ExternalLink size={11} />
@@ -440,7 +445,7 @@ export const MaintenanceDetailDrawer: React.FC<MaintenanceDetailDrawerProps> = (
                 type="button"
                 disabled={isStarting || item.status === "in_progress" || item.status === "completed"}
                 onClick={() => onStart(item.id)}
-                className="py-2.5 px-4 rounded-xl font-semibold bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                className="py-2.5 px-4 rounded-xl font-semibold bg-accent/15 text-accent hover:bg-accent/25 border border-accent/30 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
               >
                 <Play size={14} /> Iniciar ahora
               </AdminButton>

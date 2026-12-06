@@ -79,7 +79,7 @@ export default function UptimeBar90Days({
 
         <div className="flex items-center gap-2">
           {avgLatencyMs != null && avgLatencyMs > 0 && (
-            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 font-semibold flex items-center gap-1">
+            <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-accent/10 border border-accent/30 text-accent font-semibold flex items-center gap-1">
               <Clock size={11} />
               {avgLatencyMs}ms 24h
             </span>

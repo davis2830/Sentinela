@@ -565,7 +565,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
                 {dnsRecords && dnsRecords.length > 0 && (
                   <div className="pt-2 border-t border-border-base/50">
                     <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
-                      <Globe size={12} className="text-sky-400" /> Registros DNS:
+                      <Globe size={12} className="text-accent" /> Registros DNS:
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {dnsRecords.map((rec) => {
@@ -626,7 +626,7 @@ export const MaintenanceWindowModal: React.FC<MaintenanceWindowModalProps> = ({
                 {secHeadersList && secHeadersList.length > 0 && (
                   <div className="pt-2 border-t border-border-base/50">
                     <div className="text-xs font-mono text-text-dim mb-1.5 flex items-center gap-1 font-bold">
-                      <Shield size={12} className="text-cyan-400" /> Security Headers:
+                      <Shield size={12} className="text-accent" /> Security Headers:
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {secHeadersList.map((sh) => {

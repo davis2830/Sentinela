@@ -14,8 +14,13 @@ import IncidentPeoplePanel from "../components/incidents/IncidentPeoplePanel";
 import IncidentSLAPolicyModal from "../components/incidents/IncidentSLAPolicyModal";
 import { CONNECTIVITY_MODULES } from "../components/incidents/incidentFormatters";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
-import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import {
+  DirectoryPagination,
+  ModuleToolbar,
+  type ToolbarStatusChip,
+} from "../components/common/module";
 import { usePersistentDensity } from "../hooks/usePersistentViewMode";
+import { useClientPagination } from "../hooks/useClientPagination";
 import {
   AlertOctagon,
   CheckCircle2,
@@ -111,6 +116,7 @@ export default function IncidentsPage() {
 
   const [density, setDensity] = usePersistentDensity("incidents", "compact");
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const incidentsPagination = useClientPagination(filteredIncidents, 25);
 
   const selectedIndex = selectedIncident
     ? filteredIncidents.findIndex((i) => i.id === selectedIncident.id)
@@ -432,39 +438,42 @@ export default function IncidentsPage() {
           <Loader2 className="animate-spin text-accent" size={32} />
         </div>
       ) : filteredIncidents.length > 0 ? (
-        viewMode === "grid" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredIncidents.map((incident: Incident) => (
-              <IncidentCard
-                key={incident.id}
-                incident={incident}
-                isSelected={selectedIds.includes(incident.id)}
-                onToggleSelect={() => handleToggleSelect(incident.id)}
-                onClick={() => setSelectedIncident(incident)}
-                onEdit={(e) => handleOpenEdit(incident, e)}
-                onDelete={(e) => {
-                  e.stopPropagation();
-                  setDeleteTarget(incident);
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <IncidentTableView
-            incidents={filteredIncidents}
-            selectedIds={selectedIds}
-            selectedIncidentId={selectedIncident?.id}
-            density={density}
-            onToggleSelect={handleToggleSelect}
-            onSelectAll={handleSelectAllToggle}
-            onRowClick={(incident) => setSelectedIncident(incident)}
-            onEdit={(e, incident) => handleOpenEdit(incident, e)}
-            onDelete={(e, incident) => {
-              e.stopPropagation();
-              setDeleteTarget(incident);
-            }}
-          />
-        )
+        <>
+          {viewMode === "grid" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {incidentsPagination.pageItems.map((incident: Incident) => (
+                <IncidentCard
+                  key={incident.id}
+                  incident={incident}
+                  isSelected={selectedIds.includes(incident.id)}
+                  onToggleSelect={() => handleToggleSelect(incident.id)}
+                  onClick={() => setSelectedIncident(incident)}
+                  onEdit={(e) => handleOpenEdit(incident, e)}
+                  onDelete={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget(incident);
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <IncidentTableView
+              incidents={incidentsPagination.pageItems}
+              selectedIds={selectedIds}
+              selectedIncidentId={selectedIncident?.id}
+              density={density}
+              onToggleSelect={handleToggleSelect}
+              onSelectAll={handleSelectAllToggle}
+              onRowClick={(incident) => setSelectedIncident(incident)}
+              onEdit={(e, incident) => handleOpenEdit(incident, e)}
+              onDelete={(e, incident) => {
+                e.stopPropagation();
+                setDeleteTarget(incident);
+              }}
+            />
+          )}
+          <DirectoryPagination directory={incidentsPagination.directory} />
+        </>
       ) : (
         <EmptyState
           capability="incidents.create"

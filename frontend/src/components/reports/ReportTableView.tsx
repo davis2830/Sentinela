@@ -5,10 +5,15 @@ import { getReportStatusMeta } from "./ReportDetailDrawer";
 import {
   RelativeTime,
   RowActionMenu,
+  SelectionCheckbox,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
+  formatExactDate,
+  formatUserDateTime,
   getTableRowClass,
   type RowActionMenuItem,
   type TableDensity,
@@ -51,24 +56,21 @@ export default function ReportTableView({
 }: ReportTableViewProps) {
   const canDelete = useCapability("reports.delete");
   const allSelected = reports.length > 0 && selectedIds.length === reports.length;
-  const padY = density === "compact" ? "py-2" : "py-3";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={`${TABLE_HEAD_CELL} w-10`}>
-                <input
-                  type="checkbox"
+              <th className={TABLE_CHECK_CELL}>
+                <SelectionCheckbox
                   checked={allSelected}
-                  onChange={onSelectAllToggle}
-                  aria-label="Seleccionar todos los reportes"
-                  className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                  onChange={() => onSelectAllToggle()}
+                  label="Seleccionar todos los reportes"
                 />
               </th>
-              <th className={TABLE_HEAD_CELL}>Informe</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Informe</th>
               <th className={TABLE_HEAD_CELL}>Tipo</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
               <th className={TABLE_HEAD_CELL}>Período</th>
@@ -109,38 +111,52 @@ export default function ReportTableView({
                 });
               }
 
+              const isChecked = selectedIds.includes(report.id);
+
               return (
                 <tr
                   key={report.id}
                   onClick={() => onSelectReport(report)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  tabIndex={0}
+                  aria-label={report.title}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onSelectReport(report);
+                    }
+                  }}
+                  className={`${getTableRowClass(density)} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors border-l-2 ${
+                    report.status === "failed"
+                      ? "border-l-down/85"
+                      : "border-l-transparent"
+                  } ${
+                    isSelected || isChecked
+                      ? "bg-accent/[0.08]"
+                      : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className={`px-3 ${padY}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSelect(report);
-                    }}
+                    className={TABLE_CHECK_CELL}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(report.id)}
-                      onChange={() => {}}
-                      aria-label={`Seleccionar ${report.title}`}
-                      className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                    <SelectionCheckbox
+                      checked={isChecked}
+                      onChange={() => onToggleSelect(report)}
+                      label={`Seleccionar ${report.title}`}
                     />
                   </td>
-                  <td className={`px-3 ${padY} max-w-[340px]`}>
-                    <div className="font-semibold text-text-main text-xs truncate">
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
+                    <div className="font-semibold text-fg text-xs truncate">
                       {report.title}
                     </div>
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs text-muted whitespace-nowrap`}>
                     {TYPE_LABELS[report.report_type] || report.report_type}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <StatusPill
                       size="xs"
                       label={statusMeta.label}
@@ -148,36 +164,43 @@ export default function ReportTableView({
                       shape={statusMeta.shape}
                     />
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-dim whitespace-nowrap`}>
+                  <td
+                    className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}
+                    title={
+                      report.period_start && report.period_end
+                        ? `${formatExactDate(report.period_start)} – ${formatExactDate(report.period_end)}`
+                        : undefined
+                    }
+                  >
                     {report.period_start && report.period_end
-                      ? `${new Date(report.period_start).toLocaleDateString("es-ES")} – ${new Date(
-                          report.period_end
-                        ).toLocaleDateString("es-ES")}`
+                      ? `${formatUserDateTime(report.period_start)} – ${formatUserDateTime(report.period_end)}`
                       : "—"}
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-dim whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}>
                     {report.generated_at ? <RelativeTime value={report.generated_at} /> : "—"}
                   </td>
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className={`${TABLE_CELL} text-right whitespace-nowrap`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={report.title}
-                      directActions={
-                        report.status === "completed" ? (
-                          <button
-                            type="button"
-                            onClick={(e) => onExportCSV(report.id, e)}
-                            title="Exportar CSV"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <FileSpreadsheet size={14} />
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={report.title}
+                        directActions={
+                          report.status === "completed" ? (
+                            <button
+                              type="button"
+                              onClick={(e) => onExportCSV(report.id, e)}
+                              title="Exportar CSV"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <FileSpreadsheet size={14} />
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );

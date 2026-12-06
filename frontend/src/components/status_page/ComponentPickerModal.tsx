@@ -104,7 +104,7 @@ export default function ComponentPickerModal({
       case 'ssl':
         return <Lock size={15} className="text-down shrink-0" />;
       case 'dns':
-        return <Activity size={15} className="text-sky-400 shrink-0" />;
+        return <Activity size={15} className="text-accent shrink-0" />;
       default:
         return <Server size={15} className="text-text-muted shrink-0" />;
     }

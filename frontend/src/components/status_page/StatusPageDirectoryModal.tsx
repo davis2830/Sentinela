@@ -177,7 +177,7 @@ export default function StatusPageDirectoryModal({
                         Suscriptores
                       </span>
                       <span className="text-xs font-bold font-mono text-text-main flex items-center justify-center gap-1">
-                        <Users size={11} className="text-sky-400" />
+                        <Users size={11} className="text-accent" />
                         {p.subscribers_count}
                       </span>
                     </div>

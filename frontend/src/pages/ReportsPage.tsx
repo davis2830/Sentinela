@@ -9,7 +9,12 @@ import type { ReportItem, CreateReportData, ReportType } from "../types/reports"
 import EmptyState from "../components/common/EmptyState";
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
-import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import {
+  DirectoryPagination,
+  ModuleToolbar,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   usePersistentDensity,
@@ -194,34 +199,47 @@ export default function ReportsPage() {
   const hasPrev = selectedIndex > 0;
   const hasNext = selectedIndex >= 0 && selectedIndex < filteredReports.length - 1;
 
+  const completedReportsCount = allReports.filter((r) => r.status === "completed").length;
+  const generatingReportsCount = allReports.filter((r) => r.status === "generating").length;
+  const pendingReportsCount = allReports.filter((r) => r.status === "pending").length;
+  const failedReportsCount = allReports.filter((r) => r.status === "failed").length;
+
   const statusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todos ${allReports.length}`,
+      count: allReports.length,
+      tone: "neutral",
+    },
+    {
       key: "completed",
-      label: "Completados",
-      count: allReports.filter((r) => r.status === "completed").length,
+      label: `Completados ${completedReportsCount}`,
+      count: completedReportsCount,
       tone: "success",
     },
     {
       key: "generating",
-      label: "Generando",
-      count: allReports.filter((r) => r.status === "generating").length,
+      label: `Generando ${generatingReportsCount}`,
+      count: generatingReportsCount,
       tone: "warning",
       hideWhenZero: true,
     },
     {
       key: "pending",
-      label: "Pendientes",
-      count: allReports.filter((r) => r.status === "pending").length,
+      label: `Pendientes ${pendingReportsCount}`,
+      count: pendingReportsCount,
       tone: "info",
       hideWhenZero: true,
     },
     {
       key: "failed",
-      label: "Fallidos",
-      count: allReports.filter((r) => r.status === "failed").length,
+      label: `Fallidos ${failedReportsCount}`,
+      count: failedReportsCount,
       tone: "danger",
     },
   ];
+
+  const reportsPagination = useClientPagination(filteredReports, 25);
 
   useLinkedResource(reports, selectedReport, setSelectedReport);
 
@@ -243,7 +261,7 @@ export default function ReportsPage() {
             capability="reports.create"
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo reporte</span>
@@ -307,7 +325,7 @@ export default function ReportsPage() {
             type="button"
             onClick={() => setConfirmBulkDelete(true)}
             disabled={bulkDeleting}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-1.5 bg-down text-accent-fg font-semibold rounded-full text-xs hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
           >
             <Trash2 size={13} />
             {bulkDeleting ? "Eliminando..." : "Eliminar seleccionados"}
@@ -317,38 +335,41 @@ export default function ReportsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
+          <Loader2 className="animate-spin text-accent" size={32} />
         </div>
       ) : filteredReports.length > 0 ? (
-        viewMode === "table" ? (
-          <ReportTableView
-            reports={filteredReports}
-            selectedIds={selectedIds}
-            selectedReportId={selectedReport?.id}
-            density={density}
-            onToggleSelect={handleToggleSelect}
-            onSelectAllToggle={handleSelectAllToggle}
-            onSelectReport={(report) => setSelectedReport(report)}
-            onDelete={(report) => setDeleteTarget(report)}
-            onExportCSV={handleExportCSV}
-            onExportPDF={handleExportPDF}
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredReports.map((report) => (
-              <ReportCard
-                key={report.id}
-                report={report}
-                isSelected={selectedIds.includes(report.id)}
-                onToggleSelect={handleToggleSelect}
-                onSelectReport={(r) => setSelectedReport(r)}
-                onDelete={(r) => setDeleteTarget(r)}
-                onExportCSV={handleExportCSV}
-                onExportPDF={handleExportPDF}
-              />
-            ))}
-          </div>
-        )
+        <>
+          {viewMode === "table" ? (
+            <ReportTableView
+              reports={reportsPagination.pageItems}
+              selectedIds={selectedIds}
+              selectedReportId={selectedReport?.id}
+              density={density}
+              onToggleSelect={handleToggleSelect}
+              onSelectAllToggle={handleSelectAllToggle}
+              onSelectReport={(report) => setSelectedReport(report)}
+              onDelete={(report) => setDeleteTarget(report)}
+              onExportCSV={handleExportCSV}
+              onExportPDF={handleExportPDF}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {reportsPagination.pageItems.map((report) => (
+                <ReportCard
+                  key={report.id}
+                  report={report}
+                  isSelected={selectedIds.includes(report.id)}
+                  onToggleSelect={handleToggleSelect}
+                  onSelectReport={(r) => setSelectedReport(r)}
+                  onDelete={(r) => setDeleteTarget(r)}
+                  onExportCSV={handleExportCSV}
+                  onExportPDF={handleExportPDF}
+                />
+              ))}
+            </div>
+          )}
+          <DirectoryPagination directory={reportsPagination.directory} />
+        </>
       ) : (
         <EmptyState
           capability="reports.create"

@@ -6,6 +6,7 @@ import {
   RowActionMenu,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
   getTableRowClass,
@@ -40,15 +41,14 @@ export default function AlertRuleTableView({
   const canUpdate = useCapability("alerts.update");
   const canSnooze = useCapability("alerts.snooze");
   const canDelete = useCapability("alerts.delete");
-  const padY = density === "compact" ? "py-2" : "py-3";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={TABLE_HEAD_CELL}>Regla</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Regla</th>
               <th className={TABLE_HEAD_CELL}>Módulo</th>
               <th className={TABLE_HEAD_CELL}>Severidad</th>
               <th className={TABLE_HEAD_CELL}>Umbral / Cooldown</th>
@@ -94,29 +94,40 @@ export default function AlertRuleTableView({
                 <tr
                   key={rule.id}
                   onClick={() => onSelectRule?.(rule)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  tabIndex={0}
+                  aria-label={rule.name}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onSelectRule?.(rule);
+                    }
+                  }}
+                  className={`${getTableRowClass(density)} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors border-l-2 border-l-transparent ${
+                    isSelected ? "bg-accent/[0.08]" : "hover:bg-surface-2/60"
                   }`}
                 >
-                  <td className={`px-3 ${padY} max-w-[320px]`}>
-                    <div className="font-semibold text-text-main text-xs truncate">
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
+                    <div className="font-semibold text-fg text-xs truncate">
                       {rule.name}
                     </div>
-                    <div className="text-[11px] font-mono text-text-dim truncate mt-0.5">
+                    <div className="text-[11px] font-mono text-muted truncate mt-0.5">
                       {rule.condition}
                     </div>
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs text-muted whitespace-nowrap`}>
                     {getModuleName ? getModuleName(rule.target_type) : rule.target_type}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <SeverityBadge severity={rule.severity} />
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}>
                     <span>{rule.threshold}</span>
-                    <span className="text-text-dim"> · {rule.cooldown_minutes ?? 15}m</span>
+                    <span className="text-muted"> · {rule.cooldown_minutes ?? 15}m</span>
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <StatusPill
                       size="xs"
                       label={snoozed ? "Silenciada" : rule.enabled ? "Activa" : "Pausada"}
@@ -124,7 +135,7 @@ export default function AlertRuleTableView({
                       shape={snoozed ? "clock" : rule.enabled ? "check" : "pause"}
                     />
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-dim whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}>
                     {rule.last_triggered_at ? (
                       <RelativeTime value={rule.last_triggered_at} />
                     ) : (
@@ -132,25 +143,27 @@ export default function AlertRuleTableView({
                     )}
                   </td>
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className={`${TABLE_CELL} text-right whitespace-nowrap`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={rule.name}
-                      directActions={
-                        canUpdate ? (
-                          <button
-                            type="button"
-                            onClick={() => onEdit(rule)}
-                            title="Editar regla"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={rule.name}
+                        directActions={
+                          canUpdate ? (
+                            <button
+                              type="button"
+                              onClick={() => onEdit(rule)}
+                              title="Editar regla"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <Edit2 size={14} />
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );

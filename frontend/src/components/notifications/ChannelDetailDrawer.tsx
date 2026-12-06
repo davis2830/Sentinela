@@ -200,7 +200,7 @@ export default function ChannelDetailDrawer({
             </div>
             <div className="bg-bg-dark border border-border-base/70 rounded-xl p-2">
               <div className="text-[11px] text-text-dim">Latencia</div>
-              <div className="text-sm font-bold font-mono text-sky-400">
+              <div className="text-sm font-bold font-mono text-accent">
                 {avgLatency > 0 ? `${avgLatency}ms` : "—"}
               </div>
             </div>
@@ -393,7 +393,7 @@ export default function ChannelDetailDrawer({
                 <ShieldAlert size={13} className="text-down" />
                 Severidad mínima
               </h4>
-              <span className="px-2 py-0.5 rounded-full font-mono bg-sky-500/10 text-sky-400 border border-sky-500/30">
+              <span className="px-2 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/30">
                 {channel.min_severity}
               </span>
             </div>

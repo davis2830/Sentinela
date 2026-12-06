@@ -5,8 +5,11 @@ import { useCapability } from "../../hooks/useCapability";
 import {
   RelativeTime,
   RowActionMenu,
+  SelectionCheckbox,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
   getTableRowClass,
@@ -51,24 +54,21 @@ export default function AlertTableView({
   const canSnooze = useCapability("alerts.snooze");
   const canIncident = useCapability(["alerts.update", "incidents.create"]);
   const allSelected = alerts.length > 0 && selectedIds.length === alerts.length;
-  const padY = density === "compact" ? "py-2" : "py-3";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={`${TABLE_HEAD_CELL} w-10`}>
-                <input
-                  type="checkbox"
+              <th className={TABLE_CHECK_CELL}>
+                <SelectionCheckbox
                   checked={allSelected}
-                  onChange={onSelectAll}
-                  aria-label="Seleccionar todas las alertas"
-                  className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                  onChange={() => onSelectAll()}
+                  label="Seleccionar todas las alertas"
                 />
               </th>
-              <th className={TABLE_HEAD_CELL}>Alerta</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Alerta</th>
               <th className={TABLE_HEAD_CELL}>Módulo</th>
               <th className={TABLE_HEAD_CELL}>Severidad</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
@@ -121,33 +121,53 @@ export default function AlertTableView({
                 });
               }
 
+              const accentBorder =
+                alert.status !== "resolved" &&
+                (alert.severity === "critical" || alert.is_flapping)
+                  ? "border-l-2 border-l-down/85"
+                  : alert.status !== "resolved" &&
+                    (alert.severity === "warning" || alert.status === "acknowledged")
+                  ? "border-l-2 border-l-warn/75"
+                  : "border-l-2 border-l-transparent";
+
               return (
                 <tr
                   key={alert.id}
                   onClick={() => onSelectAlert(alert)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  tabIndex={0}
+                  aria-label={alert.title}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onSelectAlert(alert);
+                    }
+                  }}
+                  className={`${getTableRowClass(density)} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors ${accentBorder} ${
+                    isSelected || isChecked
+                      ? "bg-accent/[0.08]"
+                      : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className={`px-3 ${padY}`}
-                    onClick={(e) => onToggleSelect(alert.id, e)}
+                    className={TABLE_CHECK_CELL}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="checkbox"
+                    <SelectionCheckbox
                       checked={isChecked}
-                      onChange={() => {}}
-                      aria-label={`Seleccionar alerta ${alert.title}`}
-                      className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                      onChange={(e) => onToggleSelect(alert.id, e)}
+                      label={`Seleccionar alerta ${alert.title}`}
                     />
                   </td>
-                  <td className={`px-3 ${padY} max-w-[360px]`}>
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-semibold text-text-main text-xs truncate">
+                      <span className="font-semibold text-fg text-xs truncate">
                         {alert.title}
                       </span>
                       {alert.occurrence_count > 1 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-accent-purple/15 text-accent-purple text-[10px] font-mono font-bold shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[10px] font-mono font-bold shrink-0">
                           x{alert.occurrence_count}
                         </span>
                       )}
@@ -157,15 +177,15 @@ export default function AlertTableView({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-text-dim truncate mt-0.5">{alert.message}</p>
+                    <p className="text-[11px] text-muted truncate mt-0.5">{alert.message}</p>
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs text-muted whitespace-nowrap`}>
                     {getModuleName ? getModuleName(alert.target_type) : alert.target_type}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <SeverityBadge severity={alert.severity} />
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <StatusPill
                       size="xs"
                       label={
@@ -193,29 +213,31 @@ export default function AlertTableView({
                       }
                     />
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-dim whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}>
                     <RelativeTime value={alert.last_seen_at || alert.triggered_at} />
                   </td>
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className={`${TABLE_CELL} text-right whitespace-nowrap`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={alert.title}
-                      directActions={
-                        alert.status !== "resolved" && canResolve ? (
-                          <button
-                            type="button"
-                            onClick={(e) => onResolve(alert.id, e)}
-                            title="Resolver alerta"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <CheckCircle size={14} />
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={alert.title}
+                        directActions={
+                          alert.status !== "resolved" && canResolve ? (
+                            <button
+                              type="button"
+                              onClick={(e) => onResolve(alert.id, e)}
+                              title="Resolver alerta"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <CheckCircle size={14} />
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );

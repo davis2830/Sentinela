@@ -1,7 +1,12 @@
 import type { AlertRule } from "../../types/alerts";
 import SeverityBadge from "../common/SeverityBadge";
 import AdminButton from "../common/AdminButton";
-import { RelativeTime, ResourceDetailDrawer } from "../common/module";
+import {
+  RelativeTime,
+  ResourceDetailDrawer,
+  formatExactDate,
+  formatUserDateTime,
+} from "../common/module";
 import { Edit2, Moon, Trash2 } from "lucide-react";
 
 export interface AlertRuleInspectionDrawerProps {
@@ -156,8 +161,11 @@ export default function AlertRuleInspectionDrawer({
           {snoozed && rule.snoozed_until && (
             <div className="flex items-center justify-between text-warn">
               <span>Silenciada hasta</span>
-              <span className="font-mono">
-                {new Date(rule.snoozed_until).toLocaleString("es-ES")}
+              <span
+                className="font-mono"
+                title={formatExactDate(rule.snoozed_until)}
+              >
+                {formatUserDateTime(rule.snoozed_until)}
               </span>
             </div>
           )}

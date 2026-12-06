@@ -1,8 +1,9 @@
 import AdminButton from "../common/AdminButton";
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ScheduledMaintenanceItem, MaintenanceStatus } from '../../types/status_page';
-import { X, Loader2, MessageSquarePlus, Clock, CheckCircle2 } from 'lucide-react';
+import type { ScheduledMaintenanceItem, MaintenanceStatus } from "../../types/status_page";
+import { formatExactDate, formatUserDateTime } from "../common/module";
+import { X, Loader2, MessageSquarePlus, Clock, CheckCircle2 } from "lucide-react";
 
 interface MaintenanceUpdateModalProps {
   maintenance: ScheduledMaintenanceItem | null;
@@ -50,8 +51,8 @@ export default function MaintenanceUpdateModal({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border-base/60 shrink-0">
           <div>
-            <h3 className="text-base font-bold text-text-main flex items-center gap-2">
-              <MessageSquarePlus size={20} className="text-purple-400" />
+            <h3 className="text-base font-bold text-fg flex items-center gap-2">
+              <MessageSquarePlus size={20} className="text-accent" />
               Publicar Avance de Mantenimiento
             </h3>
             <p className="text-xs text-text-muted mt-0.5 truncate max-w-md">
@@ -78,11 +79,14 @@ export default function MaintenanceUpdateModal({
                   key={u.id}
                   className="bg-bg-dark/70 border border-border-base/60 rounded-xl p-2.5"
                 >
-                  <div className="flex items-center justify-between text-xs text-text-dim mb-1 font-mono">
-                    <span className="uppercase font-semibold text-purple-400">{u.status}</span>
-                    <span className="flex items-center gap-1">
+                  <div className="flex items-center justify-between text-xs text-muted mb-1 font-mono">
+                    <span className="uppercase font-semibold text-accent">{u.status}</span>
+                    <span
+                      className="flex items-center gap-1"
+                      title={formatExactDate(u.posted_at)}
+                    >
                       <Clock size={10} />
-                      {new Date(u.posted_at).toLocaleString('es-ES')}
+                      {formatUserDateTime(u.posted_at)}
                     </span>
                   </div>
                   <p className="text-text-muted text-xs leading-relaxed">{u.message}</p>
@@ -135,7 +139,7 @@ export default function MaintenanceUpdateModal({
             <AdminButton capability={`status_page.${({in_progress:"start",completed:"complete",cancelled:"cancel",scheduled:"update"} as const)[status]}`}
               type="submit"
               disabled={submitting || !message.trim()}
-              className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-accent-fg font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-sm cursor-pointer"
+              className="px-5 py-2 bg-accent hover:opacity-90 text-accent-fg font-semibold rounded-full text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-sm cursor-pointer"
             >
               {submitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
               Publicar Avance

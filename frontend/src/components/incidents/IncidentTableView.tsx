@@ -8,10 +8,14 @@ import { formatIncidentDisplayTitle } from "./incidentFormatters";
 import {
   RelativeTime,
   RowActionMenu,
+  SelectionCheckbox,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
+  getTableRowClass,
   type RowActionMenuItem,
   type TableDensity,
 } from "../common/module";
@@ -43,7 +47,7 @@ export default function IncidentTableView({
   const canUpdate = useCapability("incidents.update");
   const canDelete = useCapability("incidents.delete");
   const allSelected = incidents.length > 0 && selectedIds.length === incidents.length;
-  const rowHeight = density === "compact" ? "h-12" : "h-16";
+  const rowHeight = getTableRowClass(density);
   const hasEstimatedSla = incidents.some((i) => i.sla_summary?.is_estimated);
 
   return (
@@ -52,13 +56,11 @@ export default function IncidentTableView({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={`${TABLE_HEAD_CELL} w-10`}>
-                <input
-                  type="checkbox"
+              <th className={TABLE_CHECK_CELL}>
+                <SelectionCheckbox
                   checked={allSelected}
-                  onChange={onSelectAll}
-                  aria-label="Seleccionar todos los incidentes"
-                  className="rounded border-border-input bg-surface-2 accent-accent cursor-pointer"
+                  onChange={() => onSelectAll()}
+                  label="Seleccionar todos los incidentes"
                 />
               </th>
               <th className={`${TABLE_HEAD_CELL} w-full`}>Incidente</th>
@@ -110,31 +112,50 @@ export default function IncidentTableView({
                 });
               }
 
+              const isChecked = selectedIds.includes(incident.id);
+              const isOpen =
+                incident.status !== "resolved" && incident.status !== "closed";
+              const slaState = incident.sla_summary?.overall_status;
+              const accentBorder =
+                isOpen && (slaState === "breached" || incident.priority === "critical")
+                  ? "border-l-2 border-l-down/85"
+                  : isOpen && (slaState === "at_risk" || incident.priority === "high")
+                  ? "border-l-2 border-l-warn/75"
+                  : "border-l-2 border-l-transparent";
+
               return (
                 <tr
                   key={incident.id}
                   onClick={() => onRowClick(incident)}
-                  className={`${rowHeight} group border-b border-border/60 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent/[0.08]" : "hover:bg-surface-2/60"
+                  tabIndex={0}
+                  aria-label={formatIncidentDisplayTitle(incident.title)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onRowClick(incident);
+                    }
+                  }}
+                  className={`${rowHeight} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors ${accentBorder} ${
+                    isSelected || isChecked
+                      ? "bg-accent/[0.08]"
+                      : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className="px-3"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSelect(incident.id);
-                    }}
+                    className={TABLE_CHECK_CELL}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(incident.id)}
-                      onChange={() => {}}
-                      aria-label={`Seleccionar ${incident.title}`}
-                      className="rounded border-border-input bg-surface-2 accent-accent cursor-pointer"
+                    <SelectionCheckbox
+                      checked={isChecked}
+                      onChange={() => onToggleSelect(incident.id)}
+                      label={`Seleccionar ${formatIncidentDisplayTitle(incident.title)}`}
                     />
                   </td>
 
-                  <td className="px-3 w-full max-w-0">
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
                     <div
                       className="font-semibold text-fg text-xs truncate"
                       title={incident.title}

@@ -2,10 +2,15 @@ import type { MaintenanceWindow } from "../../types";
 import { useCapability } from "../../hooks/useCapability";
 import {
   RowActionMenu,
+  SelectionCheckbox,
   StatusPill,
   TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_CHECK_CELL,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
+  formatExactDate,
+  formatUserDateTime,
   getTableRowClass,
   type RowActionMenuItem,
   type TableDensity,
@@ -64,24 +69,21 @@ export function MaintenanceTableView({
   const canDelete = useCapability("maintenance.delete");
 
   const allSelected = windows.length > 0 && selectedIds.size === windows.length;
-  const padY = density === "compact" ? "py-2" : "py-3";
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-lg">
+    <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={TABLE_HEAD_ROW}>
-              <th className={`${TABLE_HEAD_CELL} w-10`}>
-                <input
-                  type="checkbox"
+              <th className={TABLE_CHECK_CELL}>
+                <SelectionCheckbox
                   checked={allSelected}
-                  onChange={onSelectAll}
-                  aria-label="Seleccionar todas las ventanas"
-                  className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                  onChange={() => onSelectAll()}
+                  label="Seleccionar todas las ventanas"
                 />
               </th>
-              <th className={TABLE_HEAD_CELL}>Ventana</th>
+              <th className={`${TABLE_HEAD_CELL} w-full`}>Ventana</th>
               <th className={TABLE_HEAD_CELL}>Estado</th>
               <th className={TABLE_HEAD_CELL}>Horario</th>
               <th className={TABLE_HEAD_CELL}>Alcance</th>
@@ -144,38 +146,51 @@ export function MaintenanceTableView({
                 });
               }
 
+              const isChecked = selectedIds.has(item.id);
+              const accentBorder = isLive
+                ? "border-l-2 border-l-warn/75"
+                : "border-l-2 border-l-transparent";
+
               return (
                 <tr
                   key={item.id}
                   onClick={() => onSelect(item)}
-                  className={`${getTableRowClass(density)} group border-b border-border-base/40 cursor-pointer transition-colors ${
-                    isSelected ? "bg-accent-green/[0.06]" : "hover:bg-bg-card-hover/40"
+                  tabIndex={0}
+                  aria-label={item.title}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onSelect(item);
+                    }
+                  }}
+                  className={`${getTableRowClass(density)} [&_td]:py-0 group border-b border-border/60 cursor-pointer transition-colors ${accentBorder} ${
+                    isSelected || isChecked
+                      ? "bg-accent/[0.08]"
+                      : "hover:bg-surface-2/60"
                   }`}
                 >
                   <td
-                    className={`px-3 ${padY}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSelect(item.id);
-                    }}
+                    className={TABLE_CHECK_CELL}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(item.id)}
-                      onChange={() => {}}
-                      aria-label={`Seleccionar ${item.title}`}
-                      className="rounded border-border-base bg-bg-dark accent-accent-green cursor-pointer"
+                    <SelectionCheckbox
+                      checked={isChecked}
+                      onChange={() => onToggleSelect(item.id)}
+                      label={`Seleccionar ${item.title}`}
                     />
                   </td>
-                  <td className={`px-3 ${padY} max-w-[320px]`}>
+                  <td className={`${TABLE_CELL} w-full max-w-0`}>
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-semibold text-text-main text-xs truncate">
+                      <span className="font-semibold text-fg text-xs truncate">
                         {item.title}
                       </span>
                       {item.recurrence && item.recurrence !== "none" && (
                         <span
                           title={`Recurrente: ${RECURRENCE_LABELS[item.recurrence] || item.recurrence}`}
-                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 text-[10px] font-medium shrink-0"
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[10px] font-medium shrink-0"
                         >
                           <Repeat size={9} />
                           {RECURRENCE_LABELS[item.recurrence] || item.recurrence}
@@ -183,12 +198,12 @@ export function MaintenanceTableView({
                       )}
                     </div>
                     {item.description && (
-                      <p className="text-[11px] text-text-dim truncate mt-0.5">
+                      <p className="text-[11px] text-muted truncate mt-0.5">
                         {item.description}
                       </p>
                     )}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <StatusPill
                       size="xs"
                       label={
@@ -220,25 +235,22 @@ export function MaintenanceTableView({
                       }
                     />
                   </td>
-                  <td className={`px-3 ${padY} text-xs font-mono text-text-muted whitespace-nowrap`}>
-                    <div>
-                      {new Date(item.start_time).toLocaleString("es-ES", {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
+                  <td className={`${TABLE_CELL} text-xs font-mono text-muted whitespace-nowrap`}>
+                    <div title={formatExactDate(item.start_time)}>
+                      {formatUserDateTime(item.start_time)}
                     </div>
-                    <div className="text-[11px] text-text-dim">
+                    <div className="text-[11px] text-muted">
                       {item.duration_minutes >= 60
                         ? `${Math.floor(item.duration_minutes / 60)}h ${item.duration_minutes % 60}m`
                         : `${item.duration_minutes}m`}
                     </div>
                   </td>
-                  <td className={`px-3 ${padY} text-xs text-text-muted whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} text-xs text-muted whitespace-nowrap`}>
                     {item.targets?.some((t) => t.target_type === "all")
                       ? "Global"
                       : `${item.targets?.length || 0} objetivos`}
                   </td>
-                  <td className={`px-3 ${padY} whitespace-nowrap`}>
+                  <td className={`${TABLE_CELL} whitespace-nowrap`}>
                     <div className="flex items-center gap-2">
                       <span
                         title={
@@ -247,7 +259,7 @@ export function MaintenanceTableView({
                             : "No silencia notificaciones"
                         }
                         className={
-                          item.suppress_notifications ? "text-warn" : "text-text-dim/30"
+                          item.suppress_notifications ? "text-warn" : "text-muted/30"
                         }
                       >
                         <BellOff size={13} />
@@ -255,7 +267,7 @@ export function MaintenanceTableView({
                       <span
                         title={item.exclude_from_sla ? "Excluido de SLA" : "Cuenta en SLA"}
                         className={
-                          item.exclude_from_sla ? "text-ok" : "text-text-dim/30"
+                          item.exclude_from_sla ? "text-ok" : "text-muted/30"
                         }
                       >
                         <Shield size={13} />
@@ -267,7 +279,7 @@ export function MaintenanceTableView({
                             : "Solo interno"
                         }
                         className={
-                          item.publish_to_status_page ? "text-sky-400" : "text-text-dim/30"
+                          item.publish_to_status_page ? "text-accent" : "text-muted/30"
                         }
                       >
                         <Globe size={13} />
@@ -275,34 +287,36 @@ export function MaintenanceTableView({
                     </div>
                   </td>
                   <td
-                    className={`px-3 ${padY} text-right whitespace-nowrap`}
+                    className={`${TABLE_CELL} text-right whitespace-nowrap`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <RowActionMenu
-                      resourceLabel={item.title}
-                      directActions={
-                        item.status === "scheduled" && canStart ? (
-                          <button
-                            type="button"
-                            onClick={() => onStart(item.id)}
-                            title="Iniciar mantenimiento"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <Play size={14} />
-                          </button>
-                        ) : item.status === "in_progress" && canComplete ? (
-                          <button
-                            type="button"
-                            onClick={() => onComplete(item.id)}
-                            title="Completar mantenimiento"
-                            className={TABLE_ACTION_BTN}
-                          >
-                            <CheckCircle2 size={14} />
-                          </button>
-                        ) : undefined
-                      }
-                      items={menuItems}
-                    />
+                    <div className="inline-flex items-center justify-end opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                      <RowActionMenu
+                        resourceLabel={item.title}
+                        directActions={
+                          item.status === "scheduled" && canStart ? (
+                            <button
+                              type="button"
+                              onClick={() => onStart(item.id)}
+                              title="Iniciar mantenimiento"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <Play size={14} />
+                            </button>
+                          ) : item.status === "in_progress" && canComplete ? (
+                            <button
+                              type="button"
+                              onClick={() => onComplete(item.id)}
+                              title="Completar mantenimiento"
+                              className={TABLE_ACTION_BTN}
+                            >
+                              <CheckCircle2 size={14} />
+                            </button>
+                          ) : undefined
+                        }
+                        items={menuItems}
+                      />
+                    </div>
                   </td>
                 </tr>
               );

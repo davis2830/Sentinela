@@ -5,7 +5,7 @@ import hooks from 'eslint-plugin-react-hooks';
 const LITERAL_COLOR_CLASS_PATTERN =
   '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
 
-const STRICT_INCIDENTS_COLOR_PATTERN =
+const STRICT_MANAGEMENT_COLOR_PATTERN =
   '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose|sky|blue|indigo|purple|violet|cyan|pink|orange)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
 
 const LITERAL_COLOR_MESSAGE =
@@ -46,19 +46,32 @@ export default [
   },
   {
     files: [
+      'src/pages/ManagementDashboardPage.tsx',
+      'src/pages/AlertsPage.tsx',
       'src/pages/IncidentsPage.tsx',
+      'src/pages/MaintenancePage.tsx',
+      'src/pages/StatusPageAdmin.tsx',
+      'src/pages/NotificationsPage.tsx',
+      'src/pages/ReportsPage.tsx',
+      'src/pages/workspaces/useAlertsWorkspace.tsx',
       'src/pages/workspaces/useIncidentsWorkspace.tsx',
+      'src/pages/workspaces/useStatusPageAdminWorkspace.tsx',
+      'src/components/alerts/**/*.{ts,tsx}',
       'src/components/incidents/**/*.{ts,tsx}',
+      'src/components/maintenance/**/*.{ts,tsx}',
+      'src/components/status_page/**/*.{ts,tsx}',
+      'src/components/notifications/**/*.{ts,tsx}',
+      'src/components/reports/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
-          selector: `Literal[value=/${STRICT_INCIDENTS_COLOR_PATTERN}/]`,
+          selector: `Literal[value=/${STRICT_MANAGEMENT_COLOR_PATTERN}/]`,
           message: LITERAL_COLOR_MESSAGE,
         },
         {
-          selector: `TemplateElement[value.raw=/${STRICT_INCIDENTS_COLOR_PATTERN}/]`,
+          selector: `TemplateElement[value.raw=/${STRICT_MANAGEMENT_COLOR_PATTERN}/]`,
           message: LITERAL_COLOR_MESSAGE,
         },
       ],

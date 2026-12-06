@@ -31,11 +31,11 @@ export default function SelectionCheckbox({
         event.stopPropagation();
         onChange(event);
       }}
-      className={`sentinel-selection compact-btn grid h-6 w-6 shrink-0 place-items-center rounded bg-transparent p-0 cursor-pointer ${className}`}
+      className={`sentinel-selection compact-btn grid h-6 w-6 shrink-0 place-items-center rounded bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
     >
       <span
         aria-hidden="true"
-        className={`grid h-4 w-4 shrink-0 place-items-center rounded transition-colors ${checked ? "bg-accent-green text-accent-fg ring-1 ring-accent-green/40" : "border border-border-base/90 bg-bg-dark/80 text-transparent"}`}
+        className={`grid h-4 w-4 shrink-0 place-items-center rounded transition-colors ${checked ? "bg-accent text-accent-fg ring-1 ring-accent/40" : "border border-border-input bg-surface-2/80 text-transparent"}`}
       >
         <Check
           size={10}

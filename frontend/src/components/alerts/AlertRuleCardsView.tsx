@@ -1,7 +1,8 @@
-import type { AlertRule } from '../../types/alerts';
-import SeverityBadge from '../common/SeverityBadge';
-import AdminButton from '../common/AdminButton';
-import { Moon, Pencil, Trash2 } from 'lucide-react';
+import type { AlertRule } from "../../types/alerts";
+import SeverityBadge from "../common/SeverityBadge";
+import AdminButton from "../common/AdminButton";
+import { formatExactDate, formatUserDateTime } from "../common/module";
+import { Moon, Pencil, Trash2 } from "lucide-react";
 
 export interface AlertRuleCardsViewProps {
   rules: AlertRule[];
@@ -39,7 +40,7 @@ export default function AlertRuleCardsView({
                   {ruleSnoozed && (
                     <span
                       className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-warn/15 border border-warn/40 text-warn text-xs font-medium"
-                      title={`Silenciada hasta ${new Date(rule.snoozed_until!).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`}
+                      title={`Silenciada hasta ${formatExactDate(rule.snoozed_until!)}`}
                     >
                       <Moon size={10} />
                       Mute
@@ -75,7 +76,7 @@ export default function AlertRuleCardsView({
                 <div className="flex justify-between">
                   <span className="text-text-dim font-medium">Cooldown / Estado:</span>
                   <span className="font-semibold flex items-center gap-1.5">
-                    <span className="text-sky-400 font-mono">{rule.cooldown_minutes || 5}m</span>
+                    <span className="text-accent font-mono">{rule.cooldown_minutes || 5}m</span>
                     <span>•</span>
                     {rule.enabled ? (
                       <span className="text-accent-green">Activa</span>
@@ -88,8 +89,11 @@ export default function AlertRuleCardsView({
             </div>
 
             <div className="mt-4 pt-3 border-t border-border-base/40 flex items-center justify-between text-xs text-text-dim">
-              <span className="font-mono text-xs">
-                Creada: {new Date(rule.created_at).toLocaleDateString('es-ES')}
+              <span
+                className="font-mono text-xs"
+                title={formatExactDate(rule.created_at)}
+              >
+                Creada: {formatUserDateTime(rule.created_at)}
               </span>
               <div className="flex items-center gap-1">
                 {/* Rule Snooze Button */}

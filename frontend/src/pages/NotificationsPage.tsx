@@ -18,13 +18,16 @@ import ChannelDetailDrawer from "../components/notifications/ChannelDetailDrawer
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
+  DirectoryPagination,
   ModuleToolbar,
   RelativeTime,
+  SelectionCheckbox,
   StatusPill,
   TABLE_HEAD_CELL,
   TABLE_HEAD_ROW,
   type ToolbarStatusChip,
 } from "../components/common/module";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import {
   usePersistentDensity,
@@ -291,20 +294,31 @@ export default function NotificationsPage() {
   const hasPrev = inspectingIndex > 0;
   const hasNext = inspectingIndex >= 0 && inspectingIndex < filteredChannels.length - 1;
 
+  const activeChannelsCount = channels.filter((c) => c.enabled).length;
+  const pausedChannelsCount = channels.filter((c) => !c.enabled).length;
   const statusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todos ${channels.length}`,
+      count: channels.length,
+      tone: "neutral",
+    },
+    {
       key: "active",
-      label: "Activos",
-      count: channels.filter((c) => c.enabled).length,
+      label: `Activos ${activeChannelsCount}`,
+      count: activeChannelsCount,
       tone: "success",
     },
     {
       key: "inactive",
-      label: "Pausados",
-      count: channels.filter((c) => !c.enabled).length,
+      label: `Pausados ${pausedChannelsCount}`,
+      count: pausedChannelsCount,
       tone: "neutral",
     },
   ];
+
+  const channelsPagination = useClientPagination(filteredChannels, 25);
+  const logsPagination = useClientPagination(filteredLogs, 20);
 
   const isTypeSubfilter = !["all", "active", "inactive"].includes(filterType);
 
@@ -329,7 +343,7 @@ export default function NotificationsPage() {
               setEditingChannel(null);
               setShowForm(true);
             }}
-            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo canal</span>
@@ -412,56 +426,70 @@ export default function NotificationsPage() {
           }}
         />
       ) : viewMode === "table" ? (
-        <ChannelTableView
-          channels={filteredChannels}
-          selectedIds={selectedIds}
-          selectedChannelId={inspectingChannel?.id}
-          density={density}
-          onToggleSelect={handleToggleSelect}
-          onSelectAll={handleSelectAll}
-          onOpenEdit={(c) => {
-            setEditingChannel(c);
-            setShowForm(true);
-          }}
-          onOpenDelete={(c) => setDeleteChannel(c)}
-          onInspect={(c) => setInspectingChannel(c)}
-          onTestChannel={handleTestChannel}
-          onToggleEnable={handleToggleEnable}
-          testingChannelId={testingChannelId}
-        />
+        <>
+          <ChannelTableView
+            channels={channelsPagination.pageItems}
+            selectedIds={selectedIds}
+            selectedChannelId={inspectingChannel?.id}
+            density={density}
+            onToggleSelect={handleToggleSelect}
+            onSelectAll={handleSelectAll}
+            onOpenEdit={(c) => {
+              setEditingChannel(c);
+              setShowForm(true);
+            }}
+            onOpenDelete={(c) => setDeleteChannel(c)}
+            onInspect={(c) => setInspectingChannel(c)}
+            onTestChannel={handleTestChannel}
+            onToggleEnable={handleToggleEnable}
+            testingChannelId={testingChannelId}
+          />
+          <DirectoryPagination directory={channelsPagination.directory} />
+        </>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredChannels.map((channel) => {
-            const Icon = TYPE_ICONS[channel.channel_type] || WebhookIcon;
-            const isTesting = testingChannelId === channel.id;
-            return (
-              <div
-                key={channel.id}
-                onClick={() => setInspectingChannel(channel)}
-                className="bg-bg-card border border-border-base hover:border-border-accent rounded-2xl p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-accent-green/10 border border-accent-green/25 text-accent-green flex items-center justify-center shrink-0">
-                        <Icon size={17} />
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {channelsPagination.pageItems.map((channel) => {
+              const Icon = TYPE_ICONS[channel.channel_type] || WebhookIcon;
+              const isTesting = testingChannelId === channel.id;
+              const isSelected = selectedIds.includes(channel.id);
+              return (
+                <div
+                  key={channel.id}
+                  onClick={() => setInspectingChannel(channel)}
+                  className={`bg-surface border rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all shadow-sm ${
+                    isSelected
+                      ? "border-accent bg-accent/[0.04] ring-1 ring-accent/40"
+                      : "border-border hover:border-accent/50"
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SelectionCheckbox
+                          checked={isSelected}
+                          onChange={() => handleToggleSelect(channel.id)}
+                          label={`Seleccionar ${channel.name}`}
+                        />
+                        <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/25 text-accent flex items-center justify-center shrink-0">
+                          <Icon size={17} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-fg truncate">
+                            {channel.name}
+                          </h3>
+                          <span className="text-[11px] font-mono text-muted capitalize">
+                            {channel.channel_type}
+                          </span>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-text-main truncate">
-                          {channel.name}
-                        </h3>
-                        <span className="text-[11px] font-mono text-text-dim capitalize">
-                          {channel.channel_type}
-                        </span>
-                      </div>
+                      <StatusPill
+                        size="xs"
+                        label={channel.enabled ? "Activo" : "Pausado"}
+                        tone={channel.enabled ? "success" : "muted"}
+                        shape={channel.enabled ? "check" : "pause"}
+                      />
                     </div>
-                    <StatusPill
-                      size="xs"
-                      label={channel.enabled ? "Activo" : "Pausado"}
-                      tone={channel.enabled ? "success" : "muted"}
-                      shape={channel.enabled ? "check" : "pause"}
-                    />
-                  </div>
                   {channel.description && (
                     <p className="text-xs text-text-dim line-clamp-2">{channel.description}</p>
                   )}
@@ -529,7 +557,9 @@ export default function NotificationsPage() {
               </div>
             );
           })}
-        </div>
+          </div>
+          <DirectoryPagination directory={channelsPagination.directory} />
+        </>
       )}
 
       <NOCBulkActionBar
@@ -542,7 +572,7 @@ export default function NotificationsPage() {
               capability="notifications.update"
               type="button"
               onClick={() => void handleBulkAction("enable")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent-green/10 hover:bg-accent-green hover:text-accent-fg text-accent-green border border-accent-green/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-ok/10 hover:bg-ok hover:text-accent-fg text-ok border border-ok/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Power size={13} /> Activar
             </AdminButton>
@@ -550,7 +580,7 @@ export default function NotificationsPage() {
               capability="notifications.update"
               type="button"
               onClick={() => void handleBulkAction("disable")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark hover:bg-bg-card text-text-muted hover:text-text-main border border-border-base rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-surface hover:bg-surface-2 text-muted hover:text-fg border border-border rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Power size={13} /> Pausar
             </AdminButton>
@@ -558,7 +588,7 @@ export default function NotificationsPage() {
               capability="notifications.test"
               type="button"
               onClick={() => void handleBulkAction("test")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500 hover:text-accent-fg text-sky-400 border border-sky-500/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent/10 hover:bg-accent hover:text-accent-fg text-accent border border-accent/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Play size={13} /> Probar
             </AdminButton>
@@ -566,7 +596,7 @@ export default function NotificationsPage() {
               capability="notifications.delete"
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-down/10 hover:bg-down hover:text-fg text-down border border-down/30 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-down text-accent-fg hover:opacity-90 rounded-full text-xs font-semibold transition-all cursor-pointer"
             >
               <Trash2 size={13} /> Eliminar
             </AdminButton>
@@ -575,10 +605,10 @@ export default function NotificationsPage() {
       />
 
       {/* Recent Delivery Logs */}
-      <div className="w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl p-5 shadow-lg space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-base/60 pb-3.5">
+      <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/30 flex items-center justify-center text-accent">
               <FileCode2 size={16} />
             </div>
             <div>
@@ -639,8 +669,8 @@ export default function NotificationsPage() {
                   <th className={`${TABLE_HEAD_CELL} text-right`}>Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-base/30 text-xs">
-                {filteredLogs.slice(0, 20).map((log) => {
+              <tbody className="divide-y divide-border/50 text-xs">
+                {logsPagination.pageItems.map((log) => {
                   const isRetrying = retryingLogId === log.id;
                   return (
                     <tr key={log.id} className="hover:bg-bg-card-hover/40 transition-colors">
@@ -715,6 +745,7 @@ export default function NotificationsPage() {
                 })}
               </tbody>
             </table>
+            <DirectoryPagination directory={logsPagination.directory} />
           </div>
         ) : (
           <p className="text-text-dim text-xs py-8 text-center">

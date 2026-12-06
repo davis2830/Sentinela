@@ -22,7 +22,12 @@ import {
 } from "../hooks/usePersistentViewMode";
 import NOCPageHeader from "../components/common/noc/NOCPageHeader";
 import NOCBulkActionBar from "../components/common/noc/NOCBulkActionBar";
-import { ModuleToolbar, type ToolbarStatusChip } from "../components/common/module";
+import {
+  DirectoryPagination,
+  ModuleToolbar,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { MaintenanceCard } from "../components/maintenance/MaintenanceCard";
 import { MaintenanceTableView } from "../components/maintenance/MaintenanceTableView";
 import { MaintenanceWindowModal } from "../components/maintenance/MaintenanceWindowModal";
@@ -191,33 +196,46 @@ export default function MaintenancePage() {
   const hasPrev = drawerIndex > 0;
   const hasNext = drawerIndex >= 0 && drawerIndex < filteredWindows.length - 1;
 
+  const inProgressCount = windows.filter((w) => w.status === "in_progress").length;
+  const scheduledCount = windows.filter((w) => w.status === "scheduled").length;
+  const completedCount = windows.filter((w) => w.status === "completed").length;
+  const cancelledCount = windows.filter((w) => w.status === "cancelled").length;
+
   const statusChips: ToolbarStatusChip[] = [
     {
+      key: "all",
+      label: `Todos ${windows.length}`,
+      count: windows.length,
+      tone: "neutral",
+    },
+    {
       key: "in_progress",
-      label: "En curso",
-      count: windows.filter((w) => w.status === "in_progress").length,
+      label: `En curso ${inProgressCount}`,
+      count: inProgressCount,
       tone: "warning",
-      pulse: windows.some((w) => w.status === "in_progress"),
+      pulse: inProgressCount > 0,
     },
     {
       key: "scheduled",
-      label: "Programados",
-      count: windows.filter((w) => w.status === "scheduled").length,
+      label: `Programados ${scheduledCount}`,
+      count: scheduledCount,
       tone: "info",
     },
     {
       key: "completed",
-      label: "Completados",
-      count: windows.filter((w) => w.status === "completed").length,
+      label: `Completados ${completedCount}`,
+      count: completedCount,
       tone: "success",
     },
     {
       key: "cancelled",
-      label: "Cancelados",
-      count: windows.filter((w) => w.status === "cancelled").length,
+      label: `Cancelados ${cancelledCount}`,
+      count: cancelledCount,
       tone: "danger",
     },
   ];
+
+  const windowsPagination = useClientPagination(filteredWindows, 25);
 
   const handleToggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -301,7 +319,7 @@ export default function MaintenancePage() {
               setModalTarget(null);
               setIsModalOpen(true);
             }}
-            className="flex items-center gap-1.5 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+            className="flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:opacity-90 transition-all shadow-sm cursor-pointer"
           >
             <Plus size={15} />
             <span>Nuevo mantenimiento</span>
@@ -313,7 +331,7 @@ export default function MaintenancePage() {
         testId="maintenance-toolbar"
         search={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Buscar por título, descripción o targets..."
+        searchPlaceholder="Buscar por título, descripción o objetivos..."
         statusFilter={statusFilter}
         onStatusFilterChange={(val) =>
           setStatusFilter(
@@ -344,7 +362,7 @@ export default function MaintenancePage() {
               onClick={() =>
                 bulkMutation.mutate({ action: "start", ids: Array.from(selectedIds) })
               }
-              className="px-3 py-1.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-accent/15 hover:bg-accent/25 text-accent border border-accent/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Play size={12} /> Iniciar
             </AdminButton>
@@ -355,7 +373,7 @@ export default function MaintenancePage() {
               onClick={() =>
                 bulkMutation.mutate({ action: "complete", ids: Array.from(selectedIds) })
               }
-              className="px-3 py-1.5 rounded-full bg-accent-green text-accent-fg hover:bg-accent-green/90 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-accent text-accent-fg hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <CheckCircle2 size={12} /> Completar
             </AdminButton>
@@ -366,7 +384,7 @@ export default function MaintenancePage() {
               onClick={() =>
                 bulkMutation.mutate({ action: "cancel", ids: Array.from(selectedIds) })
               }
-              className="px-3 py-1.5 rounded-full bg-bg-card hover:bg-bg-card-hover border border-border-base text-text-muted hover:text-text-main text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-surface hover:bg-surface-2 border border-border-input text-muted hover:text-fg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <XCircle size={12} /> Cancelar
             </AdminButton>
@@ -375,7 +393,7 @@ export default function MaintenancePage() {
               type="button"
               disabled={bulkMutation.isPending}
               onClick={() => setConfirmBulkDelete(true)}
-              className="px-3 py-1.5 rounded-full bg-down/15 hover:bg-down/25 border border-down/30 text-down text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-down text-accent-fg hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Trash2 size={12} /> Eliminar
             </AdminButton>
@@ -425,38 +443,45 @@ export default function MaintenancePage() {
             }
           }}
         />
-      ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredWindows.map((item) => (
-            <MaintenanceCard
-              key={item.id}
-              window={item}
+      ) : (
+        <>
+          {viewMode === "grid" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {windowsPagination.pageItems.map((item) => (
+                <MaintenanceCard
+                  key={item.id}
+                  window={item}
+                  isSelected={selectedIds.has(item.id)}
+                  onToggleSelect={handleToggleSelect}
+                  onSelect={(w) => setDrawerTarget(w)}
+                  onStart={(id) => startMutation.mutate(id)}
+                  onComplete={(id) => completeMutation.mutate(id)}
+                  isStarting={startMutation.isPending}
+                  isCompleting={completeMutation.isPending}
+                />
+              ))}
+            </div>
+          ) : (
+            <MaintenanceTableView
+              windows={windowsPagination.pageItems}
+              selectedIds={selectedIds}
+              selectedWindowId={drawerTarget?.id}
+              density={density}
+              onToggleSelect={handleToggleSelect}
+              onSelectAll={handleSelectAll}
               onSelect={(w) => setDrawerTarget(w)}
               onStart={(id) => startMutation.mutate(id)}
               onComplete={(id) => completeMutation.mutate(id)}
-              isStarting={startMutation.isPending}
-              isCompleting={completeMutation.isPending}
+              onCancel={(id) => cancelMutation.mutate(id)}
+              onEdit={(w) => {
+                setModalTarget(w);
+                setIsModalOpen(true);
+              }}
+              onRequestDelete={(w) => setDeleteTarget(w)}
             />
-          ))}
-        </div>
-      ) : (
-        <MaintenanceTableView
-          windows={filteredWindows}
-          selectedIds={selectedIds}
-          selectedWindowId={drawerTarget?.id}
-          density={density}
-          onToggleSelect={handleToggleSelect}
-          onSelectAll={handleSelectAll}
-          onSelect={(w) => setDrawerTarget(w)}
-          onStart={(id) => startMutation.mutate(id)}
-          onComplete={(id) => completeMutation.mutate(id)}
-          onCancel={(id) => cancelMutation.mutate(id)}
-          onEdit={(w) => {
-            setModalTarget(w);
-            setIsModalOpen(true);
-          }}
-          onRequestDelete={(w) => setDeleteTarget(w)}
-        />
+          )}
+          <DirectoryPagination directory={windowsPagination.directory} />
+        </>
       )}
 
       <MaintenanceWindowModal
