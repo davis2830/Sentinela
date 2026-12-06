@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api";
 import { NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import {
   ReadFailure,
   DirectoryPagination,
@@ -149,7 +150,7 @@ export default function Senti9Page() {
     { pollMs: refresh.enabled ? 15000 : undefined },
   );
 
-  const probes = directory.data || [];
+  const probes = useMemo(() => directory.data || [], [directory.data]);
 
   // Deep link support (?id=<probeId>) from Panel principal
   const [searchParams] = useSearchParams();
@@ -377,12 +378,13 @@ export default function Senti9Page() {
       {/* 4. Main Directory: Table vs Status-Wall Cards vs Guided Empty State */}
       <section aria-label="Directorio de Guardianes Senti9" className="min-w-0">
         {directory.isLoading && !directory.data ? (
-          <div className="w-full max-w-[1400px] mx-auto flex flex-col items-center justify-center py-20 rounded-2xl border border-border-base bg-bg-card text-text-muted gap-3">
-            <Loader2 size={26} className="animate-spin text-accent-green" />
-            <p className="text-xs font-mono">
-              Consultando guardianes Senti9...
-            </p>
-          </div>
+          <ModuleListSkeleton
+            viewMode={viewMode === "table" ? "table" : "grid"}
+            density={density}
+            columns={4}
+            hasCheckbox={false}
+            label="Consultando guardianes Senti9..."
+          />
         ) : sortedProbes.length > 0 ? (
           viewMode === "table" ? (
             <Senti9TableView

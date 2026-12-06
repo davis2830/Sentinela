@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  Loader2,
   Pause,
   Play,
   Plug,
@@ -31,6 +30,7 @@ import {
 } from "../components/common/DirectoryState";
 import EmptyState from "../components/common/EmptyState";
 import { NOCBulkActionBar, NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import { useCompactViewport } from "../hooks/useCompactViewport";
 import { useConnectivityDirectory } from "../hooks/useConnectivityDirectory";
 import { useConnectivityRefresh } from "../hooks/useConnectivityRefresh";
@@ -466,9 +466,12 @@ export default function APIChecksPage() {
 
       {/* 4. MAIN CONTENT: DUAL VIEW (TABLE OR CARDS) */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode === "grid" || compact ? "grid" : "table"}
+          density={density}
+          columns={5}
+          label="Cargando API Checks..."
+        />
       ) : sortedTargets.length > 0 ? (
         viewMode === "grid" || compact ? (
           <APICheckCardGridView

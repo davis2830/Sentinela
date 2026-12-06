@@ -22,6 +22,10 @@ export {
 export { default as SelectionCheckbox } from "../SelectionCheckbox";
 export { DirectoryPagination } from "../DirectoryState";
 export {
+  default as ModuleListSkeleton,
+  type ModuleListSkeletonProps,
+} from "../connectivity/ModuleListSkeleton";
+export {
   default as RelativeTime,
   formatExactDate,
   formatUserDateTime,

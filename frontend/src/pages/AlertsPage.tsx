@@ -15,6 +15,7 @@ import AlertSnoozeModal from "../components/alerts/AlertSnoozeModal";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
   DirectoryPagination,
+  ModuleListSkeleton,
   ModuleToolbar,
   type ToolbarStatusChip,
 } from "../components/common/module";
@@ -23,7 +24,6 @@ import { usePersistentDensity } from "../hooks/usePersistentViewMode";
 import {
   Bell,
   Plus,
-  Loader2,
   Trash2,
   RefreshCw,
   Sliders,
@@ -470,9 +470,12 @@ export default function AlertsPage() {
 
       {activeTab === "alerts" ? (
         isLoadingAlerts ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin text-accent-green" size={32} />
-          </div>
+          <ModuleListSkeleton
+            viewMode={viewMode}
+            density={density}
+            columns={4}
+            label="Cargando alertas..."
+          />
         ) : filteredAlerts.length > 0 ? (
           <>
             {viewMode === "grid" ? (
@@ -566,9 +569,13 @@ export default function AlertsPage() {
           />
         )
       ) : isLoadingRules ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          columns={5}
+          hasCheckbox={false}
+          label="Cargando reglas de alerta..."
+        />
       ) : visibleRules.length > 0 ? (
         <>
           {viewMode === "grid" ? (

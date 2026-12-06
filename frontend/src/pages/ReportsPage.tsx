@@ -11,6 +11,7 @@ import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
   DirectoryPagination,
+  ModuleListSkeleton,
   ModuleToolbar,
   type ToolbarStatusChip,
 } from "../components/common/module";
@@ -24,7 +25,7 @@ import ReportTableView from "../components/reports/ReportTableView";
 import ReportCard from "../components/reports/ReportCard";
 import ReportDetailDrawer from "../components/reports/ReportDetailDrawer";
 import CreateReportModal from "../components/reports/CreateReportModal";
-import { FileText, Plus, Loader2, Trash2 } from "lucide-react";
+import { FileText, Plus, Trash2 } from "lucide-react";
 
 const REPORT_TYPES: { id: "all" | ReportType; label: string }[] = [
   { id: "all", label: "Todos" },
@@ -334,9 +335,12 @@ export default function ReportsPage() {
       />
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          columns={4}
+          label="Cargando reportes..."
+        />
       ) : filteredReports.length > 0 ? (
         <>
           {viewMode === "table" ? (

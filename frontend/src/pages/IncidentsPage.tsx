@@ -16,6 +16,7 @@ import { CONNECTIVITY_MODULES } from "../components/incidents/incidentFormatters
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
   DirectoryPagination,
+  ModuleListSkeleton,
   ModuleToolbar,
   type ToolbarStatusChip,
 } from "../components/common/module";
@@ -24,7 +25,6 @@ import { useClientPagination } from "../hooks/useClientPagination";
 import {
   AlertOctagon,
   CheckCircle2,
-  Loader2,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -434,9 +434,12 @@ export default function IncidentsPage() {
       />
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          columns={5}
+          label="Cargando incidentes..."
+        />
       ) : filteredIncidents.length > 0 ? (
         <>
           {viewMode === "grid" ? (

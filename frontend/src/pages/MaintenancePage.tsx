@@ -24,6 +24,7 @@ import NOCPageHeader from "../components/common/noc/NOCPageHeader";
 import NOCBulkActionBar from "../components/common/noc/NOCBulkActionBar";
 import {
   DirectoryPagination,
+  ModuleListSkeleton,
   ModuleToolbar,
   type ToolbarStatusChip,
 } from "../components/common/module";
@@ -402,18 +403,12 @@ export default function MaintenancePage() {
       />
 
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-56 bg-bg-card border border-border-base rounded-2xl animate-pulse p-6 space-y-4"
-            >
-              <div className="h-4 bg-bg-dark rounded-md w-1/3" />
-              <div className="h-6 bg-bg-dark rounded-md w-3/4" />
-              <div className="h-16 bg-bg-dark rounded-md w-full" />
-            </div>
-          ))}
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          columns={4}
+          label="Cargando ventanas de mantenimiento..."
+        />
       ) : filteredWindows.length === 0 ? (
         <EmptyState
           capability="maintenance.create"

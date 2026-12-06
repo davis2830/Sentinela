@@ -19,6 +19,7 @@ import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCPageHeader, NOCBulkActionBar } from "../components/common/noc";
 import {
   DirectoryPagination,
+  ModuleListSkeleton,
   ModuleToolbar,
   RelativeTime,
   SelectionCheckbox,
@@ -395,9 +396,12 @@ export default function NotificationsPage() {
       />
 
       {isLoadingChannels ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          columns={3}
+          label="Cargando canales de notificación..."
+        />
       ) : filteredChannels.length === 0 ? (
         <EmptyState
           capability="notifications.create"
@@ -652,9 +656,15 @@ export default function NotificationsPage() {
         </div>
 
         {isLoadingLogs ? (
-          <div className="flex items-center justify-center py-10">
-            <Loader2 className="animate-spin text-accent-green" size={24} />
-          </div>
+          <ModuleListSkeleton
+            viewMode="table"
+            density="compact"
+            count={4}
+            columns={5}
+            hasCheckbox={false}
+            embedded
+            label="Cargando historial de envíos..."
+          />
         ) : filteredLogs.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">

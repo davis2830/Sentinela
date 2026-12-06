@@ -11,6 +11,7 @@ import { useUrlFilter } from "../hooks/useUrlFilter";
 import AdminButton from "../components/common/AdminButton";
 import { useAuthStore } from "../store/authStore";
 import { NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import { useConnectivityRefresh } from "../hooks/useConnectivityRefresh";
 import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -34,7 +35,6 @@ import ModalSurface from "../components/common/ModalSurface";
 import { usePersistentViewMode } from "../hooks/usePersistentViewMode";
 import {
   Plus,
-  Loader2,
   Trash2,
   TrendingUp,
   CheckSquare,
@@ -590,9 +590,12 @@ export default function MonitoringPage() {
 
       {/* Main Content Area: Grid vs Table */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={36} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode === "grid" && !compact ? "grid" : "table"}
+          density={density}
+          columns={5}
+          label="Cargando monitores..."
+        />
       ) : sortedTargets && sortedTargets.length > 0 ? (
         viewMode === "grid" && !compact ? (
           <TargetCardGridView

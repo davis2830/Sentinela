@@ -17,6 +17,7 @@ import AdminButton from "../components/common/AdminButton";
 import EmptyState from "../components/common/EmptyState";
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCBulkActionBar, NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import DomainToolbar from "../components/domains/DomainToolbar";
 import DomainTableView from "../components/domains/DomainTableView";
 import DomainCardGridView from "../components/domains/DomainCardGridView";
@@ -314,9 +315,12 @@ export default function DomainsPage() {
 
       {/* 4. MAIN CONTENT: COMPACT 48px TABLE OR STATUS CARDS */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode === "table" && !compact ? "table" : "grid"}
+          density={density}
+          columns={4}
+          label="Cargando dominios..."
+        />
       ) : sortedDomains.length > 0 ? (
         viewMode === "table" && !compact ? (
           <DomainTableView

@@ -1,5 +1,4 @@
 import {
-  Loader2,
   Lock,
   Plus,
   RefreshCw,
@@ -12,6 +11,7 @@ import {
   ReadFailure,
 } from "../components/common/DirectoryState";
 import { NOCBulkActionBar, NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import AdminButton from "../components/common/AdminButton";
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import EmptyState from "../components/common/EmptyState";
@@ -215,12 +215,12 @@ export default function SSLCertificatesPage() {
       {/* 5. Main Directory: Compact Table vs Compact Status-Wall Cards */}
       <section aria-label="Directorio de Certificados SSL" className="min-w-0">
         {isLoading && certificates.length === 0 ? (
-          <div className="w-full max-w-[1400px] mx-auto flex flex-col items-center justify-center py-20 rounded-2xl border border-border-base bg-bg-card text-text-muted gap-3">
-            <Loader2 className="animate-spin text-accent-green" size={26} />
-            <p className="text-xs font-mono">
-              Consultando certificados SSL/TLS...
-            </p>
-          </div>
+          <ModuleListSkeleton
+            viewMode={viewMode === "grid" || compact ? "grid" : "table"}
+            density={density}
+            columns={4}
+            label="Consultando certificados SSL/TLS..."
+          />
         ) : sortedCertificates.length > 0 ? (
           viewMode === "grid" || compact ? (
             <SSLCertificateCardGridView

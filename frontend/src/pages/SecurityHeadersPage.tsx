@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  Loader2,
   Pause,
   Play,
   Plus,
@@ -17,6 +16,7 @@ import {
 } from "../components/common/DirectoryState";
 import EmptyState from "../components/common/EmptyState";
 import { NOCBulkActionBar, NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import SecurityHeaderCardGridView from "../components/security_headers/SecurityHeaderCardGridView";
 import SecurityHeaderDetailDrawer from "../components/security_headers/SecurityHeaderDetailDrawer";
 import SecurityHeaderForm from "../components/security_headers/SecurityHeaderForm";
@@ -256,10 +256,12 @@ export default function SecurityHeadersPage() {
 
       {/* 4. Main Directory: Table vs Compact Cards */}
       {isLoading ? (
-        <div className="w-full max-w-[1400px] mx-auto flex flex-col items-center justify-center py-20 rounded-2xl border border-border-base bg-bg-card text-text-muted gap-3">
-          <Loader2 className="animate-spin text-accent-green" size={26} />
-          <p className="text-xs font-mono">Consultando cabeceras de seguridad...</p>
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode === "grid" || compact ? "grid" : "table"}
+          density={density}
+          columns={4}
+          label="Consultando cabeceras de seguridad..."
+        />
       ) : sortedTargets.length > 0 ? (
         viewMode === "grid" || compact ? (
           <SecurityHeaderCardGridView

@@ -1,6 +1,5 @@
 import {
   Globe,
-  Loader2,
   Plus,
   RefreshCw,
   Trash2,
@@ -16,6 +15,7 @@ import AdminButton from "../components/common/AdminButton";
 import EmptyState from "../components/common/EmptyState";
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import { NOCBulkActionBar, NOCPageHeader } from "../components/common/noc";
+import { ModuleListSkeleton } from "../components/common/module";
 import DNSToolbar from "../components/dns/DNSToolbar";
 import DNSTableView from "../components/dns/DNSTableView";
 import DNSCardGridView from "../components/dns/DNSCardGridView";
@@ -221,9 +221,12 @@ export default function DNSRecordsPage() {
 
       {/* 4. MAIN CONTENT: TABLE OR COMPACT CARD GRID */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
-        </div>
+        <ModuleListSkeleton
+          viewMode={viewMode === "table" && !compact ? "table" : "grid"}
+          density={density}
+          columns={4}
+          label="Cargando registros DNS..."
+        />
       ) : sortedRecords.length > 0 ? (
         viewMode === "table" && !compact ? (
           <DNSTableView
