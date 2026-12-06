@@ -147,22 +147,24 @@ class QuotaService:
 
     @staticmethod
     def get_pending_plan_request(organization):
-        """Return the most recent plan change request for this organization if still different from current tier."""
+        """Return the active plan request for this organization unless cancelled or already active."""
         try:
             AuditLog = apps.get_model("audit", "AuditLog")
             latest = (
                 AuditLog.objects.filter(
                     organization_id=organization.id,
-                    action="PLAN_CHANGE_REQUESTED",
+                    action__in=("PLAN_CHANGE_REQUESTED", "PLAN_CHANGE_CANCELLED"),
                 )
-                .order_by("-timestamp")
+                .order_by("-timestamp", "-id")
                 .first()
             )
-            if not latest:
+            if not latest or latest.action == "PLAN_CHANGE_CANCELLED":
                 return None
             meta = latest.metadata or {}
             requested_tier = meta.get("requested_tier")
-            if not requested_tier or requested_tier == organization.plan_tier:
+            if not requested_tier:
+                return None
+            if requested_tier == organization.plan_tier and not organization.is_in_trial:
                 return None
             return {
                 "requested_tier": requested_tier,

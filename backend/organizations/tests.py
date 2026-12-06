@@ -172,6 +172,7 @@ class PlanCatalogAndRequestsTests(TestCase):
         self.assertTrue(sub_by_tier["business"]["rca_postmortem"])
         self.assertEqual(sub_by_tier["pro"]["max_monitoring_targets"], 20)
         self.assertEqual(sub_by_tier["pro"]["max_team_members"], 3)
+        self.assertEqual(sub_by_tier["pro"]["max_status_pages"], 2)
         self.assertEqual(sub_by_tier["business"]["metrics_retention_days"], 60)
 
         cat_resp = self.client.get("/api/v1/organizations/current/plans/")
@@ -220,6 +221,34 @@ class PlanCatalogAndRequestsTests(TestCase):
         self.assertIsNotNone(pending)
         self.assertEqual(pending["requested_tier"], "business")
         self.assertEqual(pending["requested_by"], self.admin.email)
+
+        # Duplicate request for same tier is prevented with 409
+        dup = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "business"},
+            format="json",
+        )
+        self.assertEqual(dup.status_code, 409)
+
+        # Cancelling clears pending_plan_request without mutating audit history
+        cancel = self.client.delete("/api/v1/organizations/current/plan-request/")
+        self.assertEqual(cancel.status_code, 200)
+        self.assertTrue(cancel.data["data"]["cancelled"])
+        sub_after_cancel = self.client.get("/api/v1/organizations/current/subscription/")
+        self.assertIsNone(sub_after_cancel.data["data"]["pending_plan_request"])
+
+        # During trial, activating the current tier (Pro) is allowed
+        self.org.subscription_status = "trialing"
+        self.org.trial_ends_at = timezone.now() + timedelta(days=3)
+        self.org.save(update_fields=["subscription_status", "trial_ends_at"])
+        trial_act = self.client.post(
+            "/api/v1/organizations/current/plan-request/",
+            {"plan_tier": "pro", "note": "Activar antes del vencimiento"},
+            format="json",
+        )
+        self.assertEqual(trial_act.status_code, 200)
+        sub_trial = self.client.get("/api/v1/organizations/current/subscription/")
+        self.assertEqual(sub_trial.data["data"]["pending_plan_request"]["requested_tier"], "pro")
 
         # Custom request also accepted
         custom = self.client.post(

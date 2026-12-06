@@ -39,7 +39,7 @@ PLAN_LIMITS = {
         "min_check_interval_seconds": 60,
         "metrics_retention_days": 30,
         "max_team_members": 3,
-        "max_status_pages": 1,
+        "max_status_pages": 2,
         "custom_domain_status_page": True,
         "sla_reports": True,
         "maintenance_windows": False,

@@ -1005,9 +1005,10 @@ class OrganizationChangePlanView(APIView):
 
 
 class OrganizationPlanRequestView(APIView):
-    """Register a plan upgrade or custom capacity request for admin activation.
+    """Register or cancel a plan change/activation request for admin review.
 
     POST /api/v1/organizations/current/plan-request/
+    DELETE /api/v1/organizations/current/plan-request/
     """
 
     permission_classes = (IsAuthenticated,)
@@ -1034,10 +1035,17 @@ class OrganizationPlanRequestView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        if requested_tier == org.plan_tier:
+        if requested_tier == org.plan_tier and not org.is_in_trial:
             return error_response(
                 "Tu organización ya se encuentra en este plan.",
                 status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing = QuotaService.get_pending_plan_request(org)
+        if existing and existing.get("requested_tier") == requested_tier:
+            return error_response(
+                "Ya existe una solicitud pendiente para este plan.",
+                status_code=status.HTTP_409_CONFLICT,
             )
 
         note = str(request.data.get("note") or "").strip()[:500]
@@ -1047,6 +1055,7 @@ class OrganizationPlanRequestView(APIView):
             "custom": "Capacidad a medida",
         }
         tier_label = tier_labels[requested_tier]
+        is_trial_activation = requested_tier == org.plan_tier and org.is_in_trial
 
         from common.client_ip import get_client_ip
 
@@ -1063,16 +1072,23 @@ class OrganizationPlanRequestView(APIView):
             user_email=request.user.email,
             ip_address=ip,
             description=(
-                f"Solicitud de cambio de plan a {tier_label} registrada por {request.user.email}"
+                (
+                    f"Solicitud de activación del plan {tier_label} (en prueba)"
+                    if is_trial_activation
+                    else f"Solicitud de cambio de plan a {tier_label}"
+                )
+                + f" registrada por {request.user.email}"
                 + (f": {note}" if note else ".")
             ),
             metadata={
                 "current_tier": org.plan_tier,
                 "requested_tier": requested_tier,
+                "is_trial_activation": is_trial_activation,
                 "note": note,
             },
         )
 
+        contact_email = org.billing_email or request.user.email
         return success_response(
             {
                 "requested_tier": requested_tier,
@@ -1080,10 +1096,58 @@ class OrganizationPlanRequestView(APIView):
                 "requested_by": request.user.email,
                 "note": note,
                 "message": (
-                    f"Solicitud para {tier_label} enviada. "
-                    "Un administrador activará el cambio y te avisaremos por correo."
+                    f"Solicitud para {'activar' if is_trial_activation else 'cambiar a'} {tier_label} enviada. "
+                    f"Te avisaremos a {contact_email} cuando un administrador la active."
                 ),
             },
+            status_code=status.HTTP_200_OK,
+        )
+
+    @transaction.atomic
+    def delete(self, request):
+        if not (request.user.is_staff or request.user.is_superuser):
+            return error_response(
+                "Solo los administradores de la organización pueden cancelar solicitudes de plan.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        org = getattr(request.user, "organization", None)
+        if not org:
+            return error_response(
+                "El usuario no tiene una organización asignada.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        existing = QuotaService.get_pending_plan_request(org)
+        if not existing:
+            return success_response(
+                {"cancelled": False, "message": "No hay ninguna solicitud pendiente."},
+                status_code=status.HTTP_200_OK,
+            )
+
+        from common.client_ip import get_client_ip
+
+        ip = get_client_ip(request)
+        if ip and "," in ip:
+            ip = ip.split(",")[0].strip()
+
+        AuditService.log(
+            action="PLAN_CHANGE_CANCELLED",
+            module="BILLING",
+            organization_id=org.id,
+            user_id=request.user.id,
+            user_email=request.user.email,
+            ip_address=ip,
+            description=(
+                f"Solicitud de plan ({existing['requested_tier']}) cancelada por {request.user.email}."
+            ),
+            metadata={
+                "cancelled_tier": existing["requested_tier"],
+            },
+        )
+
+        return success_response(
+            {"cancelled": True, "message": "Solicitud de plan cancelada."},
             status_code=status.HTTP_200_OK,
         )
 
