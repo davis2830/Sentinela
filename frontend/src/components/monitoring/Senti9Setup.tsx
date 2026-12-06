@@ -373,7 +373,7 @@ export default function Senti9Setup({
                   maxLength={150}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej: Oficina Central · Oracle VM"
+                  placeholder="Ej. Oficina Central · Servidor LAN"
                   className="w-full min-h-10 px-3.5 rounded-xl bg-bg-dark border border-border-base text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green text-sm"
                 />
               </label>

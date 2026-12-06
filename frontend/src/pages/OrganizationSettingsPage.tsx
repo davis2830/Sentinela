@@ -242,7 +242,7 @@ export default function OrganizationSettingsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  placeholder="Ej. Banco Industrial S.A."
+                  placeholder="Ej. Mi Empresa S.A."
                   className="w-full bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main focus:outline-none focus:border-accent-green"
                 />
               </div>
@@ -291,7 +291,7 @@ export default function OrganizationSettingsPage() {
                   type="text"
                   value={taxId}
                   onChange={(e) => setTaxId(e.target.value)}
-                  placeholder="Ej. RFC: BCO980201-XYZ"
+                  placeholder="Ej. ID-900123456"
                   className="w-full bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main focus:outline-none focus:border-accent-green"
                 />
               </div>
@@ -518,7 +518,7 @@ export default function OrganizationSettingsPage() {
                   value={allowedIpRanges}
                   onChange={(e) => setAllowedIpRanges(e.target.value)}
                   rows={2}
-                  placeholder="Ej. 190.148.20.0/24, 200.50.10.15 (dejar en blanco para permitir acceso global)"
+                  placeholder="Ej. 203.0.113.0/24, 198.51.100.10 (dejar en blanco para permitir acceso global)"
                   className="w-full bg-bg-dark border border-border-base rounded-xl px-4 py-2.5 text-sm text-text-main font-mono focus:outline-none focus:border-accent-green"
                 />
                 <p className="text-xs text-text-dim mt-1.5">

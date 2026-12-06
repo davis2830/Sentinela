@@ -155,7 +155,7 @@ export default function CreateStatusPageModal({
                 <input
                   type="text"
                   required
-                  placeholder="ej. Banco Industrial, Coopeuch o Portal Clientes"
+                  placeholder="ej. Mi Empresa o Portal de Clientes"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   className="w-full bg-transparent text-xs text-text-main placeholder:text-text-dim focus:outline-none"
@@ -172,7 +172,7 @@ export default function CreateStatusPageModal({
                 <input
                   type="text"
                   required
-                  placeholder="banco-industrial"
+                  placeholder="mi-empresa"
                   value={slug}
                   onChange={(e) => {
                     setSlug(e.target.value);

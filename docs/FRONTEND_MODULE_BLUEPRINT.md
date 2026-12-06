@@ -337,9 +337,10 @@ Al crear un nuevo módulo (página + carpeta en `src/components/<modulo>/`), **a
 - Toda acción de escritura (crear, editar, activar/desactivar, eliminar, acciones masivas) debe protegerse con `<AdminButton capability="..." />` o `useCapability(...)`.
 - Las verificaciones de plan/cuotas nunca deben hardcodear mensajes desactualizados de planes en el frontend; respetar la bandera booleana y metadata devuelta por el backend (`subData.limits.*`).
 
-### 13.4 Cero emojis
+### 13.4 Cero emojis y placeholders genéricos
 
 - **Cero emojis** en código fuente, textos visibles de UI, etiquetas, tooltips, mensajes de toast, documentación y mensajes de commit. Usar exclusivamente iconos vectoriales de `lucide-react` con `size` consistente (`14`–`16` en controles, `18`–`22` en encabezados).
+- **Cero empresas, marcas, dominios o IPs reales en placeholders y plantillas:** usar únicamente nombres ficticios o estándares de documentación (`Mi Empresa S.A.`, `mi-empresa`, `ejemplo.com`, `soporte@empresa.com`, rangos IP RFC-5737 `203.0.113.0/24` / `198.51.100.10`). Nunca incluir nombres de bancos, cooperativas, clientes reales ni dominios de terceros.
 
 ---
 

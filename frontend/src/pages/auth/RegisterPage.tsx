@@ -169,7 +169,7 @@ export default function RegisterPage() {
               />
               <input id="auth-organizationName" aria-label="Nombre de la Organización" autoComplete="organization"
                 type="text"
-                placeholder="Ej. Acme Cloud Services / Banco Central"
+                placeholder="Ej. Mi Empresa S.A."
                 value={organizationName}
                 onChange={(e) => setOrganizationName(e.target.value)}
                 className="w-full bg-bg-dark border border-border-base focus:border-accent-green/60 rounded-xl px-3.5 py-2.5 pl-10 text-sm text-text-main placeholder:text-text-dim/60 focus:outline-none focus:ring-2 focus:ring-accent-green/20 transition-all font-sans"

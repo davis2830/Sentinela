@@ -427,7 +427,7 @@ export function InstallationInstructions({
               <strong>Instrucciones de laboratorio local</strong>
               <p>
                 El destino es {profile.server_url}. Para clientes fuera de este equipo, incluida una
-                VM de Oracle, configura SENTI9_CONTROL_URL con la dirección HTTPS de Sentinel accesible
+                máquina virtual en la nube, configura SENTI9_CONTROL_URL con la dirección HTTPS de Sentinel accesible
                 desde la VM y vuelve a abrir la instalación.
               </p>
             </div>

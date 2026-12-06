@@ -277,7 +277,7 @@ export function useTargetFormWorkspace({
     } else if (template === "web") {
       setName("Portal Web Corporativo");
       setTargetType("https");
-      setEndpoint("https://micoope.com.gt");
+      setEndpoint("https://ejemplo.com");
       setInterval(60);
       setExpectedStatus(200);
       setTags(["web", "publico"]);

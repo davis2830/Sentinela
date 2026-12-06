@@ -462,7 +462,7 @@ export default function DomainAddModal({
             data-autofocus
             type="text"
             required
-            placeholder="empresa.com o empresa.com.gt"
+            placeholder="ejemplo.com o miempresa.com"
             value={domainInput}
             onChange={(e) => {
               const p = parseHostAndPort(e.target.value);
@@ -479,7 +479,7 @@ export default function DomainAddModal({
           />
           {domainInput.trim() && !hostValid && (
             <p className="text-[11px] text-down">
-              Ingresa un dominio válido (ej. empresa.com o empresa.com.gt).
+              Ingresa un dominio válido (ej. ejemplo.com o miempresa.com).
             </p>
           )}
         </div>
@@ -500,7 +500,7 @@ export default function DomainAddModal({
             id="domain-batch-input"
             data-autofocus
             rows={5}
-            placeholder={"gctorque.com\ngctechops.com\nempresa.com.gt"}
+            placeholder={"ejemplo.com\nmiempresa.com\nportal.ejemplo.org"}
             value={batchText}
             onChange={(e) => setBatchText(e.target.value)}
             className="w-full bg-bg-dark border border-border-base rounded-xl p-3 text-xs font-mono text-text-main placeholder:text-text-dim/45 focus:outline-none focus:border-accent-green"

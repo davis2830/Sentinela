@@ -353,7 +353,7 @@ export default function QuickStartWizardModal({
                     />
                     <input
                       type="text"
-                      placeholder="https://miempresa.com o api.servicio.cl"
+                      placeholder="https://miempresa.com o api.ejemplo.com"
                       aria-label="URL o dominio corporativo"
                       value={url}
                       onChange={(e) => {

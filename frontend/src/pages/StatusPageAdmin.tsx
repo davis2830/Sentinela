@@ -285,7 +285,7 @@ export default function StatusPageAdmin() {
                 <input
                   type="text"
                   required
-                  placeholder="ej. Micoope en Línea"
+                  placeholder="ej. Mi Empresa en Línea"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   className="w-full bg-bg-dark border border-border-base rounded-xl px-3.5 py-2.5 text-xs text-text-main placeholder:text-text-dim focus:outline-none focus:border-accent-green"
@@ -301,7 +301,7 @@ export default function StatusPageAdmin() {
                   <input
                     type="text"
                     required
-                    placeholder="micoope"
+                    placeholder="mi-empresa"
                     value={slug}
                     onChange={(e) => setSlug(e.target.value)}
                     className="w-full bg-transparent text-xs font-mono text-accent-green focus:outline-none"
