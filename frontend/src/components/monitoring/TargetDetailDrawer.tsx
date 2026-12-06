@@ -6,6 +6,8 @@ import {
   X,
   ChevronUp,
   ChevronDown,
+  Maximize2,
+  Minimize2,
   ExternalLink,
   RefreshCw,
   MoreHorizontal,
@@ -29,6 +31,7 @@ import {
 } from "lucide-react";
 import { useConnectivityRefresh } from "../../hooks/useConnectivityRefresh";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useDrawerOutsideClose } from "../../hooks/useDrawerOutsideClose";
 import { useAuthStore } from "../../store/authStore";
 import { api } from "../../services/api";
 import { formatMetric } from "../../utils/endpointPresentation";
@@ -88,14 +91,17 @@ export default function TargetDetailDrawer({
   onExport,
   isScanning,
 }: Props) {
-  const dialogRef = useDialogFocus(true);
+  const dialogRef = useDialogFocus(true, target.id, { focusContainer: true });
   const location = useLocation();
   const organizationId = useAuthStore((s) => s.user?.organization?.id);
   const refresh = useConnectivityRefresh();
+  const [expanded, setExpanded] = useState(true);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [copiedBody, setCopiedBody] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useDrawerOutsideClose(dialogRef, onClose);
 
   // Targets navigation
   const currentIndex = useMemo(
@@ -327,17 +333,16 @@ export default function TargetDetailDrawer({
   };
 
   const content = (
-    <div
-      className="fixed inset-0 bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-150"
-      onClick={onClose}
-    >
-      <div
+    <div className="pointer-events-none fixed inset-0 z-40 flex justify-end">
+      <aside
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-label={target.name}
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-[540px] h-full bg-bg-card border-l border-border-base flex flex-col overflow-y-auto shadow-2xl"
+        className={`pointer-events-auto relative flex h-full w-full flex-col overflow-y-auto border-l border-border-accent/70 bg-bg-card shadow-[-12px_0_40px_rgba(0,0,0,0.55)] animate-in slide-in-from-right duration-200 transition-[max-width] focus:outline-none ${
+          expanded ? "max-w-[700px]" : "max-w-[540px]"
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Sticky Header: Name, state badge, URL & navigation */}
@@ -380,6 +385,18 @@ export default function TargetDetailDrawer({
                 aria-label="Target siguiente"
               >
                 <ChevronDown size={18} />
+              </button>
+              <button
+                type="button"
+                className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-bg-card-hover hover:text-text-main transition-colors cursor-pointer"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setExpanded((prev) => !prev);
+                }}
+                title={expanded ? "Contraer panel" : "Expandir panel"}
+                aria-label={expanded ? "Contraer panel" : "Expandir panel"}
+              >
+                {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </button>
               {full && (
                 <Link
@@ -899,7 +916,7 @@ export default function TargetDetailDrawer({
               : "cloud"}
           </footer>
         </div>
-      </div>
+      </aside>
     </div>
   );
 

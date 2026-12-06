@@ -13,6 +13,8 @@ import {
   ExternalLink,
   History,
   Link2,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Network,
   Pencil,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { useCapability } from "../../hooks/useCapability";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useDrawerOutsideClose } from "../../hooks/useDrawerOutsideClose";
 import type {
   DNSChangeHistory,
   DNSLinkedTarget,
@@ -94,7 +97,10 @@ export default function DNSDetailDrawer({
   const meta = DNS_STATE_META[state];
   const stateLabel = getDNSStateLabel(record, state);
 
+  const [expanded, setExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useDrawerOutsideClose(drawerRef, onClose);
   const [copiedValues, setCopiedValues] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(
     state === "rotating" || state === "propagating",
@@ -214,11 +220,14 @@ export default function DNSDetailDrawer({
     <div className="pointer-events-none fixed inset-0 z-40 flex justify-end">
       <aside
         ref={drawerRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="false"
         aria-label={`Detalle de ${record.record_type} ${record.domain}`}
         onClick={(e) => e.stopPropagation()}
-        className="pointer-events-auto relative flex h-full w-full max-w-[540px] flex-col border-l border-border-accent/70 bg-bg-card shadow-[-12px_0_40px_rgba(0,0,0,0.55)] animate-in slide-in-from-right duration-200"
+        className={`pointer-events-auto relative flex h-full w-full flex-col border-l border-border-accent/70 bg-bg-card shadow-[-12px_0_40px_rgba(0,0,0,0.55)] animate-in slide-in-from-right duration-200 transition-[max-width] focus:outline-none ${
+          expanded ? "max-w-[700px]" : "max-w-[540px]"
+        }`}
       >
         {/* 1. STICKY HEADER */}
         <header className="shrink-0 border-b border-border-base/80 bg-bg-dark/90 px-5 pt-4 pb-3.5 space-y-2.5">
@@ -264,6 +273,18 @@ export default function DNSDetailDrawer({
                 className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer !min-h-0 !min-w-0"
               >
                 <ChevronDown size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setExpanded((prev) => !prev);
+                }}
+                title={expanded ? "Contraer panel" : "Expandir panel"}
+                aria-label={expanded ? "Contraer panel" : "Expandir panel"}
+                className="hidden sm:grid h-7 w-7 place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 cursor-pointer !min-h-0 !min-w-0"
+              >
+                {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               </button>
               <a
                 href={`https://${record.domain}`}

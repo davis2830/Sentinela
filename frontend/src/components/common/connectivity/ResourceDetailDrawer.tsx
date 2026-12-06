@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from "lucide-react";
 import { useDialogFocus } from "../../../hooks/useDialogFocus";
+import { useDrawerOutsideClose } from "../../../hooks/useDrawerOutsideClose";
 import StatusPill, {
   StatusShapeIcon,
   type StatusIconShape,
@@ -70,7 +71,9 @@ export default function ResourceDetailDrawer({
   onClose,
 }: ResourceDetailDrawerProps) {
   const drawerRef = useDialogFocus(true, focusKey, { focusContainer: true });
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+
+  useDrawerOutsideClose(drawerRef, onClose);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

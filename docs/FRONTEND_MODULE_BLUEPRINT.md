@@ -280,6 +280,7 @@ const { pageItems, directory } = useClientPagination(filteredItems, 25);
 
 Todo panel lateral de inspección/edición rápida debe usar `ResourceDetailDrawer`:
 
+- **Panel no modal expandido por defecto:** sin fondo borroso ni bloqueo (`z-40`, `pointer-events-none` en el contenedor) para que el listado siga nítido y clicable; abre en `max-w-[700px]` por defecto con botón de contraer/expandir (`700px <-> 540px`). Al hacer clic fuera se cierra automáticamente (`useDrawerOutsideClose`), salvo si se hace clic en otra fila/tarjeta del listado (que cambia directamente al elemento seleccionado) o en un modal superior (`z-50`).
 - **Cabecera compacta fija:** icono + título + `<StatusPill />` + subtítulo técnico en una sola franja limpia.
 - **Pestañas estrictamente subrayadas (tanto en drawers como en páginas):**
   - Contenedor: `flex items-center gap-1 border-b border-border overflow-x-auto`

@@ -17,6 +17,8 @@ import {
   Info,
   Link2,
   Lock,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Pencil,
   RefreshCw,
@@ -26,6 +28,7 @@ import {
 } from "lucide-react";
 import { useCapability } from "../../hooks/useCapability";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
+import { useDrawerOutsideClose } from "../../hooks/useDrawerOutsideClose";
 import type { SSLCertificate, SSLLinkedTarget } from "../../types/ssl";
 import {
   healthPalette,
@@ -87,9 +90,12 @@ export default function SSLDetailDrawer({
   const canDelete = useCapability("ssl_monitor.delete");
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [copiedFp, setCopiedFp] = useState(false);
   const [sanSearch, setSanSearch] = useState("");
   const [showAllSans, setShowAllSans] = useState(initialSection === "sans");
+
+  useDrawerOutsideClose(drawerRef, onClose);
 
   // Prev/Next navigation across sorted certificates
   const currentIdx = certificates.findIndex((c) => c.id === cert.id);
@@ -221,17 +227,17 @@ export default function SSLDetailDrawer({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-[rgb(0_0_0/var(--overlay-alpha))] backdrop-blur-xs animate-in fade-in duration-150"
-      onClick={onClose}
-    >
-      <div
+    <div className="pointer-events-none fixed inset-0 z-40 flex justify-end">
+      <aside
         ref={drawerRef}
+        tabIndex={-1}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-label={`Detalle de certificado ${cert.domain}`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[540px] h-full bg-bg-card border-l border-border-base shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className={`pointer-events-auto relative flex h-full w-full flex-col overflow-hidden border-l border-border-accent/70 bg-bg-card shadow-[-12px_0_40px_rgba(0,0,0,0.55)] animate-in slide-in-from-right duration-200 transition-[max-width] focus:outline-none ${
+          expanded ? "max-w-[700px]" : "max-w-[540px]"
+        }`}
       >
         {/* 1. Sticky Compact Header */}
         <header className="sticky top-0 z-20 bg-bg-dark/95 backdrop-blur-md border-b border-border-base p-4 space-y-2">
@@ -290,6 +296,18 @@ export default function SSLDetailDrawer({
                 className="p-1.5 rounded-lg hover:bg-bg-card-hover hover:text-text-main transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer !min-h-0 !min-w-0"
               >
                 <ChevronDown size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setExpanded((prev) => !prev);
+                }}
+                title={expanded ? "Contraer panel" : "Expandir panel"}
+                aria-label={expanded ? "Contraer panel" : "Expandir panel"}
+                className="hidden sm:grid h-7 w-7 place-items-center rounded-lg hover:bg-bg-card-hover hover:text-text-main transition-colors cursor-pointer !min-h-0 !min-w-0"
+              >
+                {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               </button>
               <a
                 href={`https://${cert.domain}${cert.port && cert.port !== 443 ? `:${cert.port}` : ""}`}
@@ -945,7 +963,7 @@ export default function SSLDetailDrawer({
               )}
           </footer>
         </div>
-      </div>
+      </aside>
     </div>,
     document.body,
   );
