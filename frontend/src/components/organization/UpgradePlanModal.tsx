@@ -16,6 +16,7 @@ import { api } from "../../services/api";
 import { apiFailure } from "../../services/errors";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { RelativeTime } from "../common/module";
+import { SentinelMark } from "../layout/SentinelBrand";
 import type {
   PendingPlanRequest,
   PlanLimitInfo,
@@ -472,9 +473,12 @@ export default function UpgradePlanModal({
         <header className="shrink-0 px-5 pt-4 pb-3 border-b border-border space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
-              <h2 id="plans-modal-title" className="text-lg font-semibold text-fg">
-                Planes
-              </h2>
+              <div className="inline-flex items-center gap-2">
+                <SentinelMark className="h-6 w-auto shrink-0 text-accent" />
+                <h2 id="plans-modal-title" className="text-lg font-semibold text-fg">
+                  Planes
+                </h2>
+              </div>
               {plans.length === 3 && (
                 <div
                   role="tablist"
