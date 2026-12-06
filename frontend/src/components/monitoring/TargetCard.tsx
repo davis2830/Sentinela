@@ -110,7 +110,7 @@ export default function TargetCard({
     .replace(/^https?:\/\//i, "")
     .replace(/\/$/, "");
 
-  // Latency & Threshold Margin (<50% emerald, 50-100% amber, >100% rose)
+  // Latency & Threshold Margin (<50% ok, >=50% or slow warn; down only on failure)
   const measured = Boolean(
     target.last_checked_at && Number.isFinite(Date.parse(target.last_checked_at)),
   );

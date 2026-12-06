@@ -116,14 +116,17 @@ export function TargetDiagnostic({
   const check = latestTargetCheck(target);
   const message = check?.diagnostic || (target.last_status === 'slow' ? 'Respuesta lenta registrada' : 'Comprobación fallida');
 
+  const isSlowOnly = target.last_status === 'slow';
+  const toneClass = isSlowOnly ? 'text-warn' : 'text-down';
+
   if (compact) {
     const shortText = formatShortDiagnostic(message, target.expected_status);
     return (
       <span
         title={message}
-        className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-down truncate max-w-[280px]"
+        className={`inline-flex items-center gap-1 text-[11px] font-mono font-medium ${toneClass} truncate max-w-[280px]`}
       >
-        <AlertTriangle size={11} className="shrink-0 text-down" />
+        <AlertTriangle size={11} className={`shrink-0 ${toneClass}`} />
         <span>{shortText}</span>
       </span>
     );
@@ -132,9 +135,9 @@ export function TargetDiagnostic({
   return (
     <p
       title={message}
-      className="text-xs mt-0.5 text-accent-red font-mono truncate max-w-[320px] flex items-center gap-1.5"
+      className={`text-xs mt-0.5 ${toneClass} font-mono truncate max-w-[320px] flex items-center gap-1.5`}
     >
-      <AlertTriangle size={12} className="shrink-0 text-down" />
+      <AlertTriangle size={12} className={`shrink-0 ${toneClass}`} />
       <span>{message}</span>
     </p>
   );

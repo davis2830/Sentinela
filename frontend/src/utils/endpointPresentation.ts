@@ -6,13 +6,12 @@ export const measuredAt = (resource: Record<string, unknown>) => {
   return typeof stamp === 'string' && Number.isFinite(Date.parse(stamp)) ? stamp : null;
 };
 export const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-/** Evaluates latency against its configured threshold (<50% green, 50-100% amber, >100% red). */
+/** Evaluates latency against its configured threshold (<50% green, >=50% or slow amber; red only on down/error). */
 export const latencyTone = (value: unknown, threshold?: unknown, status?: string | null): UITone => {
   if (!finite(value) || value < 0) return 'muted';
   if (status === 'down' || status === 'error') return 'danger';
   const limit = finite(threshold) && threshold > 0 ? threshold : 2000;
-  if (value > limit) return 'danger';
-  if (value >= limit * 0.5 || status === 'slow') return 'warning';
+  if (status === 'slow' || value >= limit * 0.5) return 'warning';
   if (status === 'up' || finite(threshold)) return 'success';
   return 'muted';
 };
