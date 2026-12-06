@@ -59,18 +59,18 @@ const INCREMENTAL_EXTRAS: Record<string, { heading: string; items: string[] }> =
   pro: {
     heading: "Todo lo de Starter, más:",
     items: [
-      "Postmortem / RCA",
       "Reportes SLA",
       "Dominio personalizado",
+      "Chequeos cada 1 min",
       "1 Guardián en red privada",
     ],
   },
   business: {
     heading: "Todo lo de Pro, más:",
     items: [
+      "Postmortem / RCA",
       "Mantenimientos programados",
-      "Chequeos cada 30 s",
-      "Historial de 90 días",
+      "Chequeos cada 30 s · 60 días",
       "3 Guardianes en red privada",
     ],
   },
@@ -816,7 +816,7 @@ export default function UpgradePlanModal({
                       {[
                         { label: "Dominio personalizado", key: "custom_domain_status_page" as const, minTier: "pro" as const, minLabel: "Pro" },
                         { label: "Reportes SLA", key: "sla_reports" as const, minTier: "pro" as const, minLabel: "Pro" },
-                        { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "pro" as const, minLabel: "Pro" },
+                        { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "business" as const, minLabel: "Business" },
                         { label: "Mantenimientos programados", key: "maintenance_windows" as const, minTier: "business" as const, minLabel: "Business" },
                       ].map((row) => (
                         <tr key={row.key}>

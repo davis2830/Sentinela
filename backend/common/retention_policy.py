@@ -6,6 +6,7 @@ METRIC_RANGE_DAYS = {
     "24h": 1,
     "7d": 7,
     "30d": 30,
+    "60d": 60,
     "90d": 90,
 }
 
@@ -25,7 +26,7 @@ class PlanRetentionExceeded(Exception):
 
 def allowed_metric_ranges(
     org,
-    supported_ranges=("1h", "6h", "24h", "7d", "30d", "90d"),
+    supported_ranges=("1h", "6h", "24h", "7d", "30d", "60d", "90d"),
 ) -> tuple[list[str], int]:
     """Return allowed metric ranges and retention_days for an organization plan."""
     retention_days = max(1, int(org.get_plan_limits()["metrics_retention_days"]))

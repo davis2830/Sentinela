@@ -101,7 +101,7 @@ export interface APICheckResult {
   created_at: string;
 }
 
-export type APICheckMetricRange = "1h" | "6h" | "24h" | "7d" | "30d" | "90d";
+export type APICheckMetricRange = "1h" | "6h" | "24h" | "7d" | "30d" | "60d" | "90d";
 
 export interface APICheckMetricPoint {
   ts: string;

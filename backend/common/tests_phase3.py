@@ -379,13 +379,14 @@ class Phase3PerformanceAndSecurityTests(TestCase):
         self.assertEqual(self.client.get(f"/api/v1/api-checks/{api_t.pk}/metrics/?range=7d").status_code, 200)
         self.assertEqual(self.client.get(f"/api/v1/api-checks/{api_t.pk}/metrics/?range=30d").status_code, 403)
 
-        # Business (90d) allows 90d
+        # Business (60d) allows 60d, rejects 90d
         self.org.plan_tier = OrganizationPlanTier.BUSINESS
         self.org.save(update_fields=["plan_tier"])
-        r90_biz = self.client.get(f"/api/v1/api-checks/{api_t.pk}/metrics/?range=90d")
-        self.assertEqual(r90_biz.status_code, 200)
-        self.assertEqual(r90_biz.data["data"]["total_checks"], 280)
-        self.assertEqual(r90_biz.data["data"]["allowed_ranges"], ["1h", "6h", "24h", "7d", "30d", "90d"])
+        r60_biz = self.client.get(f"/api/v1/api-checks/{api_t.pk}/metrics/?range=60d")
+        self.assertEqual(r60_biz.status_code, 200)
+        self.assertEqual(r60_biz.data["data"]["total_checks"], 280)
+        self.assertEqual(r60_biz.data["data"]["allowed_ranges"], ["1h", "6h", "24h", "7d", "30d", "60d"])
+        self.assertEqual(self.client.get(f"/api/v1/api-checks/{api_t.pk}/metrics/?range=90d").status_code, 403)
 
         # Custom role with api_checks.read can query APICheckMetricsView
         reader = User.objects.create_user(
@@ -426,13 +427,14 @@ class Phase3PerformanceAndSecurityTests(TestCase):
         self.assertTrue(d24["incidents"][0]["ongoing"])
         self.assertEqual(d24["allowed_periods"], ["24h", "7d", "30d"])
 
-        # PRO rejects 90d; BUSINESS allows 90d
-        self.assertEqual(self.client.get(f"/api/v1/monitoring/{mt.pk}/timeseries/?period=90d").status_code, 403)
+        # PRO rejects 60d; BUSINESS allows 60d (and rejects 90d)
+        self.assertEqual(self.client.get(f"/api/v1/monitoring/{mt.pk}/timeseries/?period=60d").status_code, 403)
         self.org.plan_tier = OrganizationPlanTier.BUSINESS
         self.org.save(update_fields=["plan_tier"])
-        r90 = self.client.get(f"/api/v1/monitoring/{mt.pk}/timeseries/?period=90d")
-        self.assertEqual(r90.status_code, 200)
-        self.assertEqual(r90.data["data"]["allowed_periods"], ["24h", "7d", "30d", "90d"])
+        r60 = self.client.get(f"/api/v1/monitoring/{mt.pk}/timeseries/?period=60d")
+        self.assertEqual(r60.status_code, 200)
+        self.assertEqual(r60.data["data"]["allowed_periods"], ["24h", "7d", "30d", "60d"])
+        self.assertEqual(self.client.get(f"/api/v1/monitoring/{mt.pk}/timeseries/?period=90d").status_code, 403)
 
     def test_tcp_dns_runner_hardening(self):
         tcp_t = MonitoringTarget.objects.create(

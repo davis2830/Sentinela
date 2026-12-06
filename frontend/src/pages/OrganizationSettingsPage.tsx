@@ -885,11 +885,11 @@ export default function OrganizationSettingsPage() {
                   <AlertCircle size={18} className="text-accent-yellow shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <h4 className="text-xs font-bold text-text-main">Análisis Causa Raíz (RCA)</h4>
+                  <h4 className="text-xs font-bold text-text-main">Postmortem / RCA</h4>
                   <p className="text-xs text-text-muted mt-0.5">
                     {subData?.limits.rca_postmortem
-                      ? 'Gestión estructurada de incidentes y post-mortem.'
-                      : 'Disponible a partir del plan Pro.'}
+                      ? 'Gestión estructurada de incidentes y postmortem.'
+                      : 'Disponible a partir del plan Business.'}
                   </p>
                 </div>
               </div>

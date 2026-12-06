@@ -362,10 +362,11 @@ class MonitoringService:
             "24h": (24, 600, "%H:%M UTC"),
             "7d": (24 * 7, 3600, "%d %b %H:%M UTC"),
             "30d": (24 * 30, 3600 * 4, "%d %b %H:%M UTC"),
+            "60d": (24 * 60, 3600 * 12, "%d %b UTC"),
             "90d": (24 * 90, 3600 * 12, "%d %b UTC"),
         }
         if period not in period_specs:
-            raise ValueError("Período inválido. Valores permitidos: 24h, 7d, 30d, 90d.")
+            raise ValueError("Período inválido. Valores permitidos: 24h, 7d, 30d, 60d, 90d.")
 
         allowed_periods, retention_days = allowed_metric_ranges(
             target.organization,

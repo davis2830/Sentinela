@@ -145,7 +145,7 @@ export interface DailyAvailabilityItem {
   avg_latency: number | null;
 }
 
-export type TimeseriesPeriod = "24h" | "7d" | "30d" | "90d";
+export type TimeseriesPeriod = "24h" | "7d" | "30d" | "60d" | "90d";
 
 export interface DowntimeIncident {
   id: string;

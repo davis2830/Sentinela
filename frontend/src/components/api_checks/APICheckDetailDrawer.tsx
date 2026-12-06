@@ -80,7 +80,7 @@ const RANGE_OPTIONS: { key: RangeKey; label: string; minDays: number }[] = [
   { key: "24h", label: "24 h", minDays: 1 },
   { key: "7d", label: "7 d", minDays: 7 },
   { key: "30d", label: "30 d", minDays: 30 },
-  { key: "90d", label: "90 d", minDays: 90 },
+  { key: "60d", label: "60 d", minDays: 60 },
 ];
 
 function formatCooldownMMSS(seconds: number): string {
@@ -298,6 +298,7 @@ function LatencyThresholdChart({
       "24h": 24,
       "7d": 168,
       "30d": 720,
+      "60d": 1440,
       "90d": 2160,
     };
 

@@ -337,7 +337,7 @@ class APICheckService:
 
         target = APICheckTarget.objects.select_related("organization").get(id=target_id, organization_id=organization_id)
         qs = target.results.all()
-        range_hours_map = {"1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720, "90d": 2160}
+        range_hours_map = {"1h": 1, "6h": 6, "24h": 24, "7d": 168, "30d": 720, "60d": 1440, "90d": 2160}
         _, retention_days = allowed_metric_ranges(target.organization)
         range_hours = range_hours_map.get(str(range_key or "").lower())
         max_hours = retention_days * 24
@@ -362,11 +362,12 @@ class APICheckService:
             "24h": (24, 1800),
             "7d": (168, 14400),
             "30d": (720, 43200),
+            "60d": (1440, 86400),
             "90d": (2160, 86400),
         }
         key = str(range_key or "24h").strip().lower()
         if key not in range_specs:
-            raise ValueError("Rango inválido. Valores permitidos: 1h, 6h, 24h, 7d, 30d, 90d.")
+            raise ValueError("Rango inválido. Valores permitidos: 1h, 6h, 24h, 7d, 30d, 60d, 90d.")
 
         target = APICheckTarget.objects.select_related("organization").get(id=target_id, organization_id=organization_id)
         allowed_ranges, retention_days = allowed_metric_ranges(

@@ -275,9 +275,9 @@ class MonitoringTimeseriesView(APIView):
         org_id = request.user.organization_id
         raw_period = request.query_params.get("period")
         period = (raw_period if raw_period is not None else "24h").strip().lower() or "24h"
-        if period not in ("24h", "7d", "30d", "90d"):
+        if period not in ("24h", "7d", "30d", "60d", "90d"):
             return error_response(
-                "Período inválido. Valores permitidos: 24h, 7d, 30d, 90d.",
+                "Período inválido. Valores permitidos: 24h, 7d, 30d, 60d, 90d.",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
         try:

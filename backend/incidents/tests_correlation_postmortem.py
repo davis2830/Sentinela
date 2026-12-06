@@ -162,16 +162,19 @@ class IncidentCorrelationAndPostmortemTests(TestCase):
             format="json",
         )
         self.assertEqual(patch_resp.status_code, 200, patch_resp.data)
-        # Free plan enforces rca_postmortem feature gate (403); Pro plan unlocks draft (200)
+        # Free and Pro plans enforce rca_postmortem feature gate (403); Business unlocks draft (200)
         self.org.plan_tier = OrganizationPlanTier.FREE
         self.org.save(update_fields=["plan_tier"])
         blocked_resp = self.client.get(f"/api/v1/incidents/{incident.id}/postmortem-draft/")
         self.assertEqual(blocked_resp.status_code, 403)
         self.assertEqual(blocked_resp.data["errors"]["feature"], "rca_postmortem")
-        self.assertIn("Pro o Business", blocked_resp.data["message"])
+        self.assertIn("Business", blocked_resp.data["message"])
 
         self.org.plan_tier = OrganizationPlanTier.PRO
         self.org.save(update_fields=["plan_tier"])
+        pro_blocked = self.client.get(f"/api/v1/incidents/{incident.id}/postmortem-draft/")
+        self.assertEqual(pro_blocked.status_code, 403)
+        self.assertIn("Business", pro_blocked.data["message"])
 
         # Verify dynamic upgrade message on Pro for Business-only features never suggests Pro
         from organizations.services import FeatureNotAllowedException, QuotaService
@@ -180,6 +183,9 @@ class IncidentCorrelationAndPostmortemTests(TestCase):
             QuotaService.check_feature_access(self.org, "maintenance_windows")
         self.assertIn("Business", str(ctx.exception))
         self.assertNotIn("a Pro", str(ctx.exception))
+
+        self.org.plan_tier = OrganizationPlanTier.BUSINESS
+        self.org.save(update_fields=["plan_tier"])
 
         draft_resp = self.client.get(f"/api/v1/incidents/{incident.id}/postmortem-draft/")
         self.assertEqual(draft_resp.status_code, 200, draft_resp.data)
