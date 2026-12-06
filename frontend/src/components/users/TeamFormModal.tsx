@@ -1,5 +1,5 @@
 import { useMemberDirectory } from '../../hooks/useMemberDirectory';
-import DirectoryPagination from './DirectoryPagination';
+import { DirectoryPagination } from '../common/module';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { Team, TeamMember } from '../../types/users';
@@ -255,7 +255,15 @@ export default function TeamFormModal({
             </div>
 
             <label className="block text-sm">Buscar integrante<input type="search" className="min-h-11 w-full bg-bg-dark border border-border-base rounded-xl px-3" value={memberSearch} onChange={e => { setMemberSearch(e.target.value); setMemberPage(1); }} /></label>
-            <DirectoryPagination meta={directory.data?.meta} onPage={setMemberPage} />
+            <DirectoryPagination
+              directory={{
+                page: memberPage,
+                setPage: setMemberPage,
+                meta: directory.data?.meta,
+                isFetching: directory.isFetching,
+                isError: directory.isError,
+              }}
+            />
             {directory.isError && <button type="button" onClick={() => void directory.refetch()}>Reintentar búsqueda</button>}
             {assignableMembers.length === 0 ? (
               <p className="text-xs text-text-dim italic p-3 rounded-xl bg-bg-dark border border-border-base">

@@ -1,9 +1,18 @@
 import { useOrganizationSettingsWorkspace } from './workspaces/useOrganizationSettingsWorkspace';
-import DirectoryPagination from '../components/users/DirectoryPagination';
 import { createPortal } from 'react-dom';
 import NOCPageHeader from '../components/common/noc/NOCPageHeader';
-import NOCKpiGrid from '../components/common/noc/NOCKpiGrid';
-import NOCKpiCard from '../components/common/noc/NOCKpiCard';
+import {
+  DirectoryPagination,
+  ModuleListSkeleton,
+  StatusPill,
+  TABLE_ACTION_BTN,
+  TABLE_CELL,
+  TABLE_HEAD_CELL,
+  TABLE_HEAD_ROW,
+  formatExactDate,
+  formatUserDateTime,
+  getTableRowClass,
+} from '../components/common/module';
 import UpgradePlanModal from '../components/organization/UpgradePlanModal';
 import {
   Building,
@@ -32,48 +41,51 @@ import {
 
 
 export default function OrganizationSettingsPage() {
- const {currentUser, activeTab, setActiveTab, showUpgradeModal, setShowUpgradeModal, showInviteModal, setShowInviteModal, name, setName, slug, timezoneVal, setTimezoneVal, billingEmail, setBillingEmail, taxId, setTaxId, contactPhone, setContactPhone, website, setWebsite, slaTarget, setSlaTarget, flappingThreshold, setFlappingThreshold, defaultInterval, setDefaultInterval, metricsRetention, setMetricsRetention, auditRetention, setAuditRetention, incidentsRetention, setIncidentsRetention, sessionTimeout, setSessionTimeout, require2fa, setRequire2fa, allowedIpRanges, setAllowedIpRanges, inviteEmail, setInviteEmail, inviteFirstName, setInviteFirstName, inviteLastName, setInviteLastName, inviteRole, setInviteRole, saveMsg, orgData, subData, setMemberPage, memberSearch, setMemberSearch, memberDirectory, isLoadingMembers, members, isLoadingInvoices, updateOrgMutation, inviteMutation, revokeMutation, handleSaveSettings, handleDownloadBackup, usage, totalUsed, totalLimit, overallPct} = useOrganizationSettingsWorkspace();
+  const {currentUser, activeTab, setActiveTab, showUpgradeModal, setShowUpgradeModal, showInviteModal, setShowInviteModal, name, setName, slug, timezoneVal, setTimezoneVal, billingEmail, setBillingEmail, taxId, setTaxId, contactPhone, setContactPhone, website, setWebsite, slaTarget, setSlaTarget, flappingThreshold, setFlappingThreshold, defaultInterval, setDefaultInterval, metricsRetention, setMetricsRetention, auditRetention, setAuditRetention, incidentsRetention, setIncidentsRetention, sessionTimeout, setSessionTimeout, require2fa, setRequire2fa, allowedIpRanges, setAllowedIpRanges, inviteEmail, setInviteEmail, inviteFirstName, setInviteFirstName, inviteLastName, setInviteLastName, inviteRole, setInviteRole, saveMsg, orgData, subData, memberPage, setMemberPage, memberSearch, setMemberSearch, memberDirectory, isLoadingMembers, isFetchingMembers, isErrorMembers, members, isLoadingInvoices, updateOrgMutation, inviteMutation, revokeMutation, handleSaveSettings, handleDownloadBackup, usage, totalUsed, totalLimit, overallPct} = useOrganizationSettingsWorkspace();
 
 
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 pb-12">
+    <div className="compact-workspace space-y-5 font-sans animate-in fade-in duration-300 pb-12">
       {/* 1. Header with NOC Standard */}
       <NOCPageHeader
-        title="Organización & Facturación"
-        description="Centro de administración corporativo: identidad de empresa, límites de plan, políticas de observabilidad y equipo"
-        badgeText="CONFIGURACIÓN & PLANES"
-        icon={<Building size={24} />}
+        queryKeys={["current-organization", "org-subscription"]}
+        title="Organización y planes"
+        description="Identidad corporativa, límites de plan, políticas de observabilidad y directorio de equipo."
+        icon={<Building size={22} />}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
+              type="button"
               onClick={handleDownloadBackup}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-text-main bg-surface-2 border border-border-base hover:bg-fg/10 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:border-accent transition-colors cursor-pointer"
               title="Descargar copia de respaldo en formato JSON"
             >
-              <Download size={15} />
-              <span className="hidden sm:inline">Exportar Backup</span>
+              <Download size={14} />
+              <span className="hidden sm:inline">Exportar backup</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setShowUpgradeModal(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-accent-green bg-accent-green/10 border border-accent-green/30 hover:bg-accent-green/20 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3.5 py-2 text-xs font-semibold text-accent hover:bg-accent/20 transition-colors cursor-pointer"
             >
-              <Sparkles size={15} />
-              <span>Cambiar Plan</span>
+              <Sparkles size={14} />
+              <span>Cambiar plan</span>
             </button>
 
             <button
+              type="button"
               onClick={handleSaveSettings}
               disabled={updateOrgMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-accent-green text-accent-fg hover:bg-accent-green-glow transition-all shadow-lg shadow-accent-green/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {updateOrgMutation.isPending ? (
-                <Loader2 size={15} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin" />
               ) : (
-                <Save size={15} />
+                <Save size={14} />
               )}
-              <span>Guardar Cambios</span>
+              <span>Guardar cambios</span>
             </button>
           </div>
         }
@@ -82,109 +94,132 @@ export default function OrganizationSettingsPage() {
       {/* Save Notification */}
       {saveMsg && (
         <div
-          className={`p-4 rounded-2xl flex items-center gap-3 text-sm animate-in slide-in-from-top duration-200 border ${
+          className={`w-full max-w-[1400px] mx-auto p-3.5 rounded-2xl flex items-center gap-2.5 text-xs animate-in slide-in-from-top duration-200 border ${
             saveMsg.type === 'success'
-              ? 'bg-accent-green/10 border-accent-green/30 text-accent-green'
-              : 'bg-accent-red/10 border-accent-red/30 text-accent-red'
+              ? 'bg-ok/10 border-ok/30 text-ok'
+              : 'bg-down/10 border-down/30 text-down'
           }`}
         >
-          {saveMsg.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+          {saveMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
           <span className="font-medium">{saveMsg.text}</span>
         </div>
       )}
 
-      {/* 2. Top KPI Cards */}
-      <NOCKpiGrid columns={4}>
-        <NOCKpiCard
-          title="Plan Activo & Suscripción"
-          value={subData?.plan_name || 'Consultando plan…'}
-          subtitle={
-            subData?.is_in_trial
-              ? `${subData.trial_days_remaining} días restantes de prueba`
-              : subData?.monitoring_allowed === false ? 'Operación bloqueada' : subData?.plan_tier === 'free' ? 'Free activo · sin facturación' : 'Plan contratado'
-          }
-          icon={<Sparkles size={18} className="text-accent-yellow" />}
-          badge={{
-            text: subData?.plan_tier?.toUpperCase() || '—',
-            variant: subData?.is_in_trial ? 'warning' : 'success',
-          }}
-        />
+      {/* 2. Compact KPI Strip (~64px) */}
+      <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Plan activo</div>
+          <div className="mt-0.5 flex items-baseline gap-2 min-w-0">
+            <span className="text-base font-semibold text-fg truncate">
+              {subData?.plan_name || 'Consultando...'}
+            </span>
+            <span className="text-xs text-muted shrink-0">
+              {subData?.is_in_trial
+                ? `${subData.trial_days_remaining}d prueba`
+                : subData?.monitoring_allowed === false
+                ? 'Bloqueado'
+                : subData?.plan_tier?.toUpperCase() || ''}
+            </span>
+          </div>
+        </div>
 
-        <NOCKpiCard
-          title="Consumo Global de Cuotas"
-          value={`${totalUsed} / ${totalLimit >= 9999 ? '∞' : totalLimit}`}
-          subtitle={`${overallPct}% de capacidad asignada en uso`}
-          icon={<Zap size={18} className="text-accent-green" />}
-          badge={{
-            text: `${overallPct}%`,
-            variant: overallPct > 80 ? 'danger' : overallPct > 50 ? 'warning' : 'success',
-          }}
-        />
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Consumo de cuotas</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">
+              {totalUsed} / {totalLimit >= 9999 ? '∞' : totalLimit}
+            </span>
+            <span
+              className={`text-xs font-medium tabular-nums ${
+                overallPct > 80 ? 'text-down' : overallPct > 50 ? 'text-warn' : 'text-ok'
+              }`}
+            >
+              {overallPct}%
+            </span>
+          </div>
+        </div>
 
-        <NOCKpiCard
-          title="Meta SLA Corporativo"
-          value={`${orgData?.sla_target_percentage ?? '99.90'}%`}
-          subtitle={`Retención: ${orgData?.metrics_retention_days ?? 90} días en PostgreSQL`}
-          icon={<Shield size={18} className="text-accent-blue" />}
-          badge={{
-            text: 'SRE GOAL',
-            variant: 'info',
-          }}
-        />
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Meta SLA corporativo</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">
+              {orgData?.sla_target_percentage ?? '99.90'}%
+            </span>
+            <span className="text-xs text-muted">
+              {orgData?.metrics_retention_days ?? 90} días retención
+            </span>
+          </div>
+        </div>
 
-        <NOCKpiCard
-          title="Seguridad & Acceso"
-          value={orgData?.require_2fa ? '2FA Obligatorio' : '2FA Opcional'}
-          subtitle={`Timeout: ${orgData?.session_timeout_minutes ?? 120} min inactividad`}
-          icon={<Lock size={18} className="text-accent-purple" />}
-          badge={{
-            text: 'POLICIES',
-            variant: orgData?.require_2fa ? 'success' : 'neutral',
-          }}
-        />
-      </NOCKpiGrid>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Seguridad y acceso</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span
+              className={`text-base font-semibold ${
+                orgData?.require_2fa ? 'text-ok' : 'text-fg'
+              }`}
+            >
+              {orgData?.require_2fa ? '2FA obligatorio' : '2FA opcional'}
+            </span>
+            <span className="text-xs text-muted tabular-nums">
+              {orgData?.session_timeout_minutes ?? 120} min
+            </span>
+          </div>
+        </div>
+      </div>
 
-      {/* 3. Navigation Tabs */}
-      <div className="flex border-b border-border-base gap-2">
+      {/* 3. Pure Underline Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Secciones de organización"
+        className="w-full max-w-[1400px] mx-auto flex items-center gap-1 border-b border-border overflow-x-auto"
+      >
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'company'}
           onClick={() => setActiveTab('company')}
-          className={`flex items-center gap-2 pb-3 px-4 text-sm font-semibold border-b-2 transition-all ${
+          className={`inline-flex items-center gap-2 py-2.5 px-3.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'company'
-              ? 'border-accent-green text-text-main'
-              : 'border-transparent text-text-muted hover:text-text-main'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
-          <Building size={16} />
-          <span>Empresa & Cumplimiento</span>
+          <Building size={14} />
+          <span>Empresa y cumplimiento</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'billing'}
           onClick={() => setActiveTab('billing')}
-          className={`flex items-center gap-2 pb-3 px-4 text-sm font-semibold border-b-2 transition-all ${
+          className={`inline-flex items-center gap-2 py-2.5 px-3.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'billing'
-              ? 'border-accent-green text-text-main'
-              : 'border-transparent text-text-muted hover:text-text-main'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
-          <Sparkles size={16} />
-          <span>Plan & Límites en Vivo</span>
+          <Sparkles size={14} />
+          <span>Plan y límites</span>
           {subData?.is_in_trial && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-yellow/10 text-accent-yellow border border-accent-yellow/30">
-              TRIAL
-            </span>
+            <StatusPill tone="warning" shape="clock" label="Trial" size="xs" />
           )}
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'team'}
           onClick={() => setActiveTab('team')}
-          className={`flex items-center gap-2 pb-3 px-4 text-sm font-semibold border-b-2 transition-all ${
+          className={`inline-flex items-center gap-2 py-2.5 px-3.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'team'
-              ? 'border-accent-green text-text-main'
-              : 'border-transparent text-text-muted hover:text-text-main'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
-          <Users size={16} />
-          <span>Equipo & Accesos ({members?.length || 0})</span>
+          <Users size={14} />
+          <span>Equipo y accesos ({members?.length || 0})</span>
         </button>
       </div>
 
@@ -854,7 +889,7 @@ export default function OrganizationSettingsPage() {
                   <p className="text-xs text-text-muted mt-0.5">
                     {subData?.limits.rca_postmortem
                       ? 'Gestión estructurada de incidentes y post-mortem.'
-                      : 'Disponible a partir del plan Business.'}
+                      : 'Disponible a partir del plan Pro.'}
                   </p>
                 </div>
               </div>
@@ -876,9 +911,15 @@ export default function OrganizationSettingsPage() {
             </div>
 
             {isLoadingInvoices ? (
-              <div className="flex items-center justify-center p-8">
-                <Loader2 size={20} className="animate-spin text-accent-green" />
-              </div>
+              <ModuleListSkeleton
+                embedded
+                viewMode="table"
+                density="compact"
+                count={3}
+                columns={2}
+                hasCheckbox={false}
+                label="Cargando historial de facturación..."
+              />
             ) : (
               <div className="p-8 text-center text-xs text-text-dim border border-dashed border-border-base rounded-xl">
                 Facturación no disponible. No hay comprobantes ni pagos confirmados.
@@ -924,6 +965,7 @@ export default function OrganizationSettingsPage() {
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 if (usage?.team_members?.is_exceeded) {
                   setShowUpgradeModal(true);
@@ -931,81 +973,119 @@ export default function OrganizationSettingsPage() {
                   setShowInviteModal(true);
                 }
               }}
-              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-xl text-xs hover:bg-accent-green-glow transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs hover:bg-accent/90 transition-colors cursor-pointer"
             >
-              <UserPlus size={15} />
-              <span>Invitar Miembro</span>
+              <UserPlus size={14} />
+              <span>Invitar miembro</span>
             </button>
           </div>
 
+          <div className="flex items-center gap-3">
+            <input
+              type="search"
+              aria-label="Buscar integrante"
+              placeholder="Buscar integrante por nombre o correo..."
+              className="w-full sm:max-w-sm bg-surface border border-border-input rounded-full px-4 py-2 text-xs text-fg placeholder:text-muted focus-visible:outline-none focus-visible:border-accent"
+              value={memberSearch}
+              onChange={(e) => {
+                setMemberSearch(e.target.value);
+                setMemberPage(1);
+              }}
+            />
+          </div>
+
           {/* Members Table */}
-          <div className="bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-sm">
+          <div className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
             {isLoadingMembers ? (
-              <div className="flex items-center justify-center p-12">
-                <Loader2 size={24} className="animate-spin text-accent-green" />
-              </div>
+              <ModuleListSkeleton
+                embedded
+                viewMode="table"
+                density="compact"
+                count={5}
+                columns={3}
+                hasCheckbox={false}
+                label="Cargando miembros de la organización..."
+              />
             ) : members?.length === 0 ? (
-              <div className="p-12 text-center text-text-muted text-sm">
+              <div className="p-12 text-center text-muted text-xs">
                 No hay otros miembros registrados en esta organización.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-bg-dark/50 border-b border-border-base text-text-dim uppercase tracking-wider font-semibold">
-                    <tr>
-                      <th className="py-3.5 px-4">Usuario</th>
-                      <th className="py-3.5 px-4">Rol RBAC</th>
-                      <th className="py-3.5 px-4">Estado</th>
-                      <th className="py-3.5 px-4">Fecha de Alta</th>
-                      <th className="py-3.5 px-4 text-right">Acciones</th>
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className={`${TABLE_HEAD_ROW} border-b border-border text-muted font-medium`}>
+                      <th className={`${TABLE_HEAD_CELL} w-full`}>Usuario</th>
+                      <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Rol RBAC</th>
+                      <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Estado</th>
+                      <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Fecha de alta</th>
+                      <th className={`${TABLE_HEAD_CELL} text-right whitespace-nowrap`}>Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border-base/60">
+                  <tbody className="divide-y divide-border/50">
                     {members?.map((m) => (
-                      <tr key={m.id} className="hover:bg-bg-card-hover/50 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-text-main">
-                            {m.first_name || m.last_name ? `${m.first_name} ${m.last_name}` : m.email}
+                      <tr
+                        key={m.id}
+                        className={`${getTableRowClass('compact')} [&_td]:py-0 hover:bg-surface-2/60 transition-colors group`}
+                      >
+                        <td className={`${TABLE_CELL} w-full max-w-0`}>
+                          <div className="py-1 min-w-0">
+                            <div className="font-medium text-sm text-fg truncate">
+                              {m.first_name || m.last_name
+                                ? `${m.first_name} ${m.last_name}`.trim()
+                                : m.email}
+                            </div>
+                            <div className="text-xs text-muted font-mono truncate">{m.email}</div>
                           </div>
-                          <div className="text-xs text-text-dim font-mono">{m.email}</div>
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className={`${TABLE_CELL} whitespace-nowrap`}>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
                               m.role === 'admin'
-                                ? 'bg-accent-purple/10 text-accent-purple border-accent-purple/30'
-                                : 'bg-surface-2 text-text-muted border-border'
+                                ? 'bg-accent/10 text-accent border-accent/30'
+                                : 'bg-surface-2 text-muted border-border-input'
                             }`}
                           >
                             {m.role === 'admin' ? 'Administrador' : 'Operador'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                              m.status_code === 'active'
-                                ? 'bg-accent-green/10 text-accent-green border-accent-green/30'
-                                : 'bg-accent-yellow/10 text-accent-yellow border-accent-yellow/30'
-                            }`}
-                          >
-                            {m.status_label || (m.status_code === 'active' ? 'Activo' : 'Pendiente')}
-                          </span>
+                        <td className={`${TABLE_CELL} whitespace-nowrap`}>
+                          <StatusPill
+                            tone={m.status_code === 'active' ? 'success' : 'warning'}
+                            shape={m.status_code === 'active' ? 'check' : 'clock'}
+                            label={
+                              m.status_label || (m.status_code === 'active' ? 'Activo' : 'Pendiente')
+                            }
+                            size="xs"
+                          />
                         </td>
-                        <td className="py-3.5 px-4 text-text-dim">
-                          {new Date(m.date_joined || "").toLocaleDateString()}
+                        <td className={`${TABLE_CELL} whitespace-nowrap text-xs text-muted tabular-nums`}>
+                          {m.date_joined ? (
+                            <span title={formatExactDate(m.date_joined)}>
+                              {formatUserDateTime(m.date_joined)}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
-                        <td className="py-3.5 px-4 text-right">
+                        <td className={`${TABLE_CELL} text-right whitespace-nowrap`}>
                           {currentUser?.id !== m.id && (
                             <button
+                              type="button"
                               onClick={() => {
-                                if (confirm(`¿Estás seguro de revocar y eliminar el acceso para ${m.email}?`)) {
+                                if (
+                                  confirm(
+                                    `¿Estás seguro de revocar y eliminar el acceso para ${m.email}?`
+                                  )
+                                ) {
                                   revokeMutation.mutate(m.id);
                                 }
                               }}
-                              className="p-1.5 text-text-dim hover:text-accent-red rounded-lg hover:bg-accent-red/10 transition-colors"
+                              className={`${TABLE_ACTION_BTN} ml-auto text-muted hover:text-down hover:bg-down/10`}
                               title="Revocar acceso"
+                              aria-label={`Revocar acceso a ${m.email}`}
                             >
-                              <Trash2 size={15} />
+                              <Trash2 size={14} />
                             </button>
                           )}
                         </td>
@@ -1016,10 +1096,18 @@ export default function OrganizationSettingsPage() {
               </div>
             )}
           </div>
+
+          <DirectoryPagination
+            directory={{
+              page: memberPage,
+              setPage: setMemberPage,
+              meta: memberDirectory?.meta,
+              isFetching: isFetchingMembers,
+              isError: isErrorMembers,
+            }}
+          />
         </div>
       )}
-
-      {activeTab === 'team' && <div><label className="block text-sm">Buscar integrante<input type="search" className="min-h-11 w-full bg-bg-dark border border-border-base rounded-xl px-3" value={memberSearch} onChange={e => {setMemberSearch(e.target.value);setMemberPage(1);}} /></label><DirectoryPagination meta={memberDirectory?.meta} onPage={setMemberPage} /></div>}
       {/* Upgrade Plan Modal */}
       <UpgradePlanModal
         isOpen={showUpgradeModal}
@@ -1103,21 +1191,21 @@ export default function OrganizationSettingsPage() {
                 </select>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-border-base">
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setShowInviteModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-main rounded-xl border border-border-base hover:bg-surface-2"
+                  className="px-4 py-2 text-xs font-medium text-fg rounded-full border border-border-input bg-surface hover:border-accent transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={inviteMutation.isPending}
-                  className="flex items-center gap-2 px-5 py-2 text-xs font-semibold bg-accent-green text-accent-fg rounded-xl hover:bg-accent-green-glow transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-accent text-accent-fg rounded-full hover:bg-accent/90 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {inviteMutation.isPending && <Loader2 size={14} className="animate-spin" />}
-                  <span>Enviar Invitación</span>
+                  <span>Enviar invitación</span>
                 </button>
               </div>
             </form>

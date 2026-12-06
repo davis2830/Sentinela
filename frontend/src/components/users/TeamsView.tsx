@@ -1,19 +1,20 @@
-import AdminButton from '../common/AdminButton';
-import type { Team } from '../../types/users';
+import AdminButton from "../common/AdminButton";
+import { TABLE_ACTION_BTN } from "../common/module";
+import type { Team } from "../../types/users";
 import {
-  Layers,
-  Plus,
-  Users,
+  Activity,
+  AlertTriangle,
+  Crown,
   Edit2,
+  Eye,
+  Layers,
+  Loader2,
+  Plus,
+  Sparkles,
   Trash2,
   UserPlus,
-  Crown,
-  AlertTriangle,
-  Activity,
-  Sparkles,
-  Loader2,
-  Eye,
-} from 'lucide-react';
+  Users,
+} from "lucide-react";
 
 interface TeamsViewProps {
   teams: Team[];
@@ -38,16 +39,16 @@ export default function TeamsView({
 }: TeamsViewProps) {
   if (!teams || teams.length === 0) {
     return (
-      <div className="bg-bg-card border border-border-base rounded-2xl p-12 text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-accent-purple/10 border border-accent-purple/20 text-accent-purple flex items-center justify-center mx-auto">
-          <Layers size={32} />
+      <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl p-12 text-center space-y-5">
+        <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mx-auto">
+          <Layers size={28} />
         </div>
         <div>
-          <h3 className="text-base font-bold text-text-main">
+          <h3 className="text-base font-semibold text-fg">
             No hay equipos de trabajo configurados
           </h3>
-          <p className="text-xs text-text-dim max-w-md mx-auto mt-1 leading-relaxed">
-            Organiza a tus operadores en cuadrillas especializadas (ej. SRE & Infraestructura, Soporte Nivel 1, SecOps) para delegar la propiedad de servicios e incidentes.
+          <p className="text-xs text-muted max-w-md mx-auto mt-1 leading-relaxed">
+            Organiza a tus operadores en cuadrillas especializadas (ej. SRE e Infraestructura, Soporte Nivel 1, SecOps) para delegar la propiedad de servicios e incidentes.
           </p>
         </div>
 
@@ -57,20 +58,20 @@ export default function TeamsView({
               type="button"
               onClick={onSeedDefaults}
               disabled={isSeeding}
-              className="inline-flex items-center gap-2 bg-bg-card hover:bg-bg-card-hover border border-accent-purple/40 text-accent-purple font-semibold px-5 py-2 rounded-full text-xs transition-all shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-4 py-2 text-xs font-medium text-fg hover:border-accent transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSeeding ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              Aprovisionar Cuadrillas Sugeridas (4 Squads)
+              Aprovisionar cuadrillas sugeridas
             </AdminButton>
           )}
 
           <AdminButton
             type="button"
             onClick={onCreateTeam}
-            className="inline-flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-5 py-2 rounded-full text-xs hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors cursor-pointer"
           >
-            <Plus size={15} />
-            Crear Primer Equipo Manualmente
+            <Plus size={14} />
+            Crear primer equipo
           </AdminButton>
         </div>
       </div>
@@ -78,11 +79,10 @@ export default function TeamsView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Top summary bar */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-text-dim">
-          Mostrando <strong>{teams.length}</strong> cuadrillas operativas en la organización
+    <div className="w-full max-w-[1400px] mx-auto space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <span className="text-xs text-muted">
+          Mostrando <strong className="text-fg tabular-nums">{teams.length}</strong> cuadrillas operativas en la organización
         </span>
         <div className="flex items-center gap-2">
           {onSeedDefaults && (
@@ -90,7 +90,7 @@ export default function TeamsView({
               type="button"
               onClick={onSeedDefaults}
               disabled={isSeeding}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-bg-card hover:bg-bg-card-hover border border-border-base hover:border-accent-purple/50 text-text-muted hover:text-accent-purple text-xs font-semibold rounded-full transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3.5 py-1.5 text-xs font-medium text-fg hover:border-accent transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSeeding ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
               Sugeridas
@@ -99,15 +99,14 @@ export default function TeamsView({
           <AdminButton
             type="button"
             onClick={onCreateTeam}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent-green text-accent-fg text-xs font-bold rounded-full hover:bg-accent-green/90 transition-all shadow-sm shadow-accent-green/20"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors cursor-pointer"
           >
             <Plus size={14} />
-            Nuevo Equipo
+            Nuevo equipo
           </AdminButton>
         </div>
       </div>
 
-      {/* Grid of Teams */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {teams.map((t) => {
           const members = t.members || [];
@@ -119,30 +118,31 @@ export default function TeamsView({
           return (
             <div
               key={t.id}
-              className="bg-bg-card border border-border-base hover:border-border-accent rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between group hover:shadow-md"
+              className="bg-surface border border-border hover:border-border-input rounded-2xl p-5 shadow-sm transition-colors flex flex-col justify-between group"
             >
               <div>
-                {/* Team Header */}
                 <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <div
+                  <button
+                    type="button"
                     onClick={() => onSelectTeam(t)}
-                    className="flex items-center gap-2.5 cursor-pointer min-w-0"
+                    className="flex items-center gap-2.5 cursor-pointer min-w-0 text-left focus-visible:outline-none focus-visible:underline"
                   >
-                    <div
-                      className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm ring-2 ring-bg-dark"
-                      style={{ backgroundColor: t.color || '#10B981' }}
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0"
+                      style={{ backgroundColor: t.color || "var(--color-accent)" }}
                     />
-                    <h3 className="font-bold text-text-main text-sm group-hover:text-accent-green transition-colors truncate">
+                    <h3 className="font-semibold text-fg text-sm group-hover:text-accent transition-colors truncate">
                       {t.name}
                     </h3>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <AdminButton
                       type="button"
                       onClick={() => onEditTeam(t)}
                       title="Editar equipo"
-                      className="p-1.5 text-text-dim hover:text-sky-400 hover:bg-bg-main rounded-lg transition-colors"
+                      aria-label={`Editar equipo ${t.name}`}
+                      className={`${TABLE_ACTION_BTN} text-muted hover:text-fg hover:bg-surface-2`}
                     >
                       <Edit2 size={13} />
                     </AdminButton>
@@ -150,75 +150,72 @@ export default function TeamsView({
                       type="button"
                       onClick={() => onDeleteTeam(t)}
                       title="Eliminar equipo"
-                      className="p-1.5 text-text-dim hover:text-accent-red hover:bg-bg-main rounded-lg transition-colors"
+                      aria-label={`Eliminar equipo ${t.name}`}
+                      className={`${TABLE_ACTION_BTN} text-muted hover:text-down hover:bg-surface-2`}
                     >
                       <Trash2 size={13} />
                     </AdminButton>
                   </div>
                 </div>
 
-                {/* Team Description */}
-                <p className="text-xs text-text-dim line-clamp-2 min-h-[32px] mb-3 leading-relaxed">
-                  {t.description || 'Sin descripción especificada para esta cuadrilla operativa.'}
+                <p className="text-xs text-muted line-clamp-2 min-h-[32px] mb-3 leading-relaxed">
+                  {t.description || "Sin descripción especificada para esta cuadrilla operativa."}
                 </p>
 
-                {/* Team Lead Strip */}
-                <div className="p-2.5 rounded-xl bg-bg-dark border border-border-base/70 flex items-center justify-between mb-3 text-xs">
-                  <span className="text-xs text-text-dim flex items-center gap-1.5">
-                    <Crown size={12} className={t.lead ? 'text-accent-yellow' : 'text-text-dim'} />
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-border flex items-center justify-between mb-3 text-xs">
+                  <span className="text-muted flex items-center gap-1.5">
+                    <Crown size={12} className={t.lead ? "text-warn" : "text-muted"} />
                     Líder:
                   </span>
-                  <span className="font-semibold text-text-main truncate max-w-[180px]">
+                  <span className="font-medium text-fg truncate max-w-[180px]">
                     {t.lead
-                      ? `${t.lead.first_name || ''} ${t.lead.last_name || ''}`.trim() || t.lead.email
-                      : 'Sin asignar'}
+                      ? `${t.lead.first_name || ""} ${t.lead.last_name || ""}`.trim() || t.lead.email
+                      : "Sin asignar"}
                   </span>
                 </div>
 
-                {/* Quick Telemetry Chips (Incidentes & Servicios) */}
                 <div className="grid grid-cols-2 gap-2 mb-4">
                   <div
                     className={`p-2 rounded-xl border flex items-center justify-between ${
                       activeIncidents > 0
-                        ? 'bg-accent-red/5 border-accent-red/20'
-                        : 'bg-bg-dark border-border-base'
+                        ? "bg-down/5 border-down/30"
+                        : "bg-surface-2 border-border"
                     }`}
                   >
-                    <span className="text-xs text-text-dim flex items-center gap-1">
+                    <span className="text-xs text-muted flex items-center gap-1">
                       <AlertTriangle
                         size={11}
-                        className={activeIncidents > 0 ? 'text-accent-red' : 'text-text-dim'}
+                        className={activeIncidents > 0 ? "text-down" : "text-muted"}
                       />
                       Incidentes
                     </span>
                     <span
-                      className={`text-xs font-mono font-bold ${
-                        activeIncidents > 0 ? 'text-accent-red' : 'text-accent-green'
+                      className={`text-xs font-mono font-semibold tabular-nums ${
+                        activeIncidents > 0 ? "text-down" : "text-ok"
                       }`}
                     >
                       {activeIncidents}
                     </span>
                   </div>
 
-                  <div className="p-2 rounded-xl bg-bg-dark border border-border-base flex items-center justify-between">
-                    <span className="text-xs text-text-dim flex items-center gap-1">
-                      <Activity size={11} className="text-accent-blue" />
+                  <div className="p-2 rounded-xl bg-surface-2 border border-border flex items-center justify-between">
+                    <span className="text-xs text-muted flex items-center gap-1">
+                      <Activity size={11} className="text-accent" />
                       Servicios
                     </span>
-                    <span className="text-xs font-mono font-bold text-accent-blue">
+                    <span className="text-xs font-mono font-semibold text-fg tabular-nums">
                       {assignedTargets}
                     </span>
                   </div>
                 </div>
 
-                {/* Members Avatars Strip */}
                 <div className="space-y-1.5 mb-2">
-                  <div className="flex items-center justify-between text-xs text-text-dim">
+                  <div className="flex items-center justify-between text-xs text-muted">
                     <span className="flex items-center gap-1">
                       <Users size={12} />
                       Integrantes
                     </span>
-                    <span className="font-mono font-semibold text-text-main">
+                    <span className="font-mono font-semibold text-fg tabular-nums">
                       {t.member_count ?? members.length}
                     </span>
                   </div>
@@ -226,29 +223,27 @@ export default function TeamsView({
                   <div className="flex items-center -space-x-2 overflow-hidden py-1">
                     {visibleMembers.length > 0 ? (
                       visibleMembers.map((m) => {
-                        const initials = (
-                          (m.first_name ? m.first_name[0] : '') +
-                          (m.last_name ? m.last_name[0] : '')
-                        ).toUpperCase() || m.email.slice(0, 2).toUpperCase();
+                        const initials =
+                          ((m.first_name ? m.first_name[0] : "") +
+                            (m.last_name ? m.last_name[0] : "")).toUpperCase() ||
+                          m.email.slice(0, 2).toUpperCase();
 
                         return (
                           <div
                             key={m.id}
-                            title={`${m.first_name || ''} ${m.last_name || ''} (${m.email})`}
-                            className="w-7 h-7 rounded-full bg-bg-main border-2 border-bg-card flex items-center justify-center font-bold text-xs text-text-main shadow-xs"
+                            title={`${m.first_name || ""} ${m.last_name || ""} (${m.email})`}
+                            className="w-7 h-7 rounded-full bg-surface-2 border-2 border-surface flex items-center justify-center font-semibold text-xs text-fg"
                           >
                             {initials}
                           </div>
                         );
                       })
                     ) : (
-                      <span className="text-xs text-text-dim italic">
-                        Cero miembros asignados
-                      </span>
+                      <span className="text-xs text-muted">Sin miembros asignados</span>
                     )}
 
                     {remainingCount > 0 && (
-                      <div className="w-7 h-7 rounded-full bg-bg-main border-2 border-bg-card flex items-center justify-center font-mono font-bold text-xs text-accent-green shadow-xs">
+                      <div className="w-7 h-7 rounded-full bg-surface-2 border-2 border-surface flex items-center justify-center font-mono font-semibold text-xs text-accent">
                         +{remainingCount}
                       </div>
                     )}
@@ -256,21 +251,21 @@ export default function TeamsView({
                 </div>
               </div>
 
-              {/* Card Footer: Action buttons */}
-              <div className="pt-3 border-t border-border-base/50 flex items-center gap-2">
+              <div className="pt-3 border-t border-border/60 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onSelectTeam(t)}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-bg-main hover:bg-bg-card-hover border border-border-base hover:border-accent-green/40 text-text-main rounded-xl text-xs font-semibold transition-colors"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 bg-surface-2 hover:bg-surface border border-border-input hover:border-accent text-fg rounded-full text-xs font-medium transition-colors cursor-pointer"
                 >
-                  <Eye size={13} className="text-accent-green" />
+                  <Eye size={13} className="text-accent" />
                   Inspeccionar
                 </button>
                 <AdminButton
                   type="button"
                   onClick={() => onManageMembers(t)}
                   title="Añadir o remover miembros"
-                  className="p-2 bg-bg-main hover:bg-bg-card-hover border border-border-base text-text-dim hover:text-text-main rounded-xl transition-colors shrink-0"
+                  aria-label={`Gestionar miembros de ${t.name}`}
+                  className="p-2 bg-surface-2 hover:bg-surface border border-border-input text-muted hover:text-fg rounded-full transition-colors shrink-0 cursor-pointer"
                 >
                   <UserPlus size={13} />
                 </AdminButton>

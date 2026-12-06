@@ -5,7 +5,7 @@ import hooks from 'eslint-plugin-react-hooks';
 const LITERAL_COLOR_CLASS_PATTERN =
   '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
 
-const STRICT_MANAGEMENT_COLOR_PATTERN =
+const STRICT_PORTAL_COLOR_PATTERN =
   '(?:^|\\s)(?:(?:hover|focus|focus-visible|active|group-hover|selection):)?(?:(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|divide|placeholder)-(?:slate|gray|zinc|teal|emerald|green|amber|yellow|red|rose|sky|blue|indigo|purple|violet|cyan|pink|orange)-\\d+|text-white\\b|text-black\\b|bg-black\\b)';
 
 const LITERAL_COLOR_MESSAGE =
@@ -62,16 +62,25 @@ export default [
       'src/components/status_page/**/*.{ts,tsx}',
       'src/components/notifications/**/*.{ts,tsx}',
       'src/components/reports/**/*.{ts,tsx}',
+      'src/pages/OrganizationSettingsPage.tsx',
+      'src/pages/AuditLogsPage.tsx',
+      'src/pages/UsersPage.tsx',
+      'src/pages/ProfilePage.tsx',
+      'src/pages/workspaces/useOrganizationSettingsWorkspace.tsx',
+      'src/pages/workspaces/useProfileWorkspace.tsx',
+      'src/components/organization/**/*.{ts,tsx}',
+      'src/components/users/**/*.{ts,tsx}',
+      'src/components/profile/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-syntax': [
         'error',
         {
-          selector: `Literal[value=/${STRICT_MANAGEMENT_COLOR_PATTERN}/]`,
+          selector: `Literal[value=/${STRICT_PORTAL_COLOR_PATTERN}/]`,
           message: LITERAL_COLOR_MESSAGE,
         },
         {
-          selector: `TemplateElement[value.raw=/${STRICT_MANAGEMENT_COLOR_PATTERN}/]`,
+          selector: `TemplateElement[value.raw=/${STRICT_PORTAL_COLOR_PATTERN}/]`,
           message: LITERAL_COLOR_MESSAGE,
         },
       ],

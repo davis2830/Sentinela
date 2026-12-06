@@ -80,11 +80,15 @@ export function useOrganizationSettingsWorkspace() {
 
   const [memberPage, setMemberPage] = useState(1);
   const [memberSearch, setMemberSearch] = useState("");
-  const { data: memberDirectory, isLoading: isLoadingMembers } =
-    useMemberDirectory(
-      { page: memberPage, search: memberSearch },
-      activeTab === "team",
-    );
+  const {
+    data: memberDirectory,
+    isLoading: isLoadingMembers,
+    isFetching: isFetchingMembers,
+    isError: isErrorMembers,
+  } = useMemberDirectory(
+    { page: memberPage, search: memberSearch },
+    activeTab === "team",
+  );
   const members = memberDirectory?.data || [];
 
   // 4. Fetch invoices / billing history
@@ -154,6 +158,7 @@ export function useOrganizationSettingsWorkspace() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["org-members"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
       queryClient.invalidateQueries({ queryKey: ["org-subscription"] });
       setShowInviteModal(false);
       setInviteEmail("");
@@ -173,6 +178,7 @@ export function useOrganizationSettingsWorkspace() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["org-members"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
       queryClient.invalidateQueries({ queryKey: ["org-subscription"] });
     },
   });
@@ -285,11 +291,14 @@ export function useOrganizationSettingsWorkspace() {
     saveMsg,
     orgData,
     subData,
+    memberPage,
     setMemberPage,
     memberSearch,
     setMemberSearch,
     memberDirectory,
     isLoadingMembers,
+    isFetchingMembers,
+    isErrorMembers,
     members,
     isLoadingInvoices,
     updateOrgMutation,

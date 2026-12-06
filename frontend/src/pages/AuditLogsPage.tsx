@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useAuthStore } from '../store/authStore';
-import { api } from '../services/api';
-import StatusBadge from '../components/common/StatusBadge';
-import EmptyState from '../components/common/EmptyState';
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../services/api";
+import { useAuthStore } from "../store/authStore";
+import { useClientPagination } from "../hooks/useClientPagination";
+import { usePersistentDensity, usePersistentViewMode } from "../hooks/usePersistentViewMode";
+import EmptyState from "../components/common/EmptyState";
+import NOCPageHeader from "../components/common/noc/NOCPageHeader";
 import {
-  NOCPageHeader,
-  NOCKpiGrid,
-  NOCKpiCard,
-  NOCToolbar,
-  NOCDrawer,
-} from '../components/common/noc';
-import {
-  ShieldAlert,
-  Clock,
-  User,
-  Server,
-  Loader2,
-  CheckCircle2,
-  FileCode2,
-  Activity,
-} from 'lucide-react';
+  DirectoryPagination,
+  ModuleListSkeleton,
+  ModuleToolbar,
+  RelativeTime,
+  ResourceDetailDrawer,
+  StatusPill,
+  TABLE_CELL,
+  TABLE_HEAD_CELL,
+  TABLE_HEAD_ROW,
+  formatExactDate,
+  formatUserDateTime,
+  getTableRowClass,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import { FileCode2, ShieldAlert } from "lucide-react";
 
 interface AuditLogItem {
   id: string;
@@ -34,333 +35,432 @@ interface AuditLogItem {
   metadata: Record<string, unknown>;
 }
 
-export default function AuditLogsPage() {
-  const organizationId = useAuthStore(s => s.user?.organization?.id);
-  const [moduleFilter, setModuleFilter] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+const MODULE_OPTIONS = [
+  { id: "", label: "Todos los módulos" },
+  { id: "monitoring", label: "Monitoreo" },
+  { id: "status_page", label: "Página de estado" },
+  { id: "alerts", label: "Alertas" },
+  { id: "incidents", label: "Incidentes" },
+  { id: "notifications", label: "Notificaciones" },
+  { id: "accounts", label: "Cuentas y seguridad" },
+];
 
+export default function AuditLogsPage() {
+  const organizationId = useAuthStore((s) => s.user?.organization?.id);
+  const [moduleFilter, setModuleFilter] = useState("");
+  const [resultFilter, setResultFilter] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const [density, setDensity] = usePersistentDensity("audit_logs", "compact");
+  const [viewMode, setViewMode] = usePersistentViewMode("audit_logs", "table");
 
   const { data: auditLogs, isLoading } = useQuery<AuditLogItem[]>({
-    queryKey: ['audit-logs', organizationId, moduleFilter],
+    queryKey: ["audit-logs", organizationId, moduleFilter],
     queryFn: async () => {
-      const param = moduleFilter ? `?module=${moduleFilter}` : '';
+      const param = moduleFilter ? `?module=${moduleFilter}` : "";
       const response = await api.get(`audit-logs/${param}`);
       return (response.data?.data || []) as AuditLogItem[];
     },
   });
 
-  const allLogs = auditLogs || [];
+  const allLogs = useMemo(() => auditLogs || [], [auditLogs]);
   const totalCount = allLogs.length;
-  const successCount = allLogs.filter((l) => l.result === 'success').length;
-  const failureCount = allLogs.filter((l) => l.result !== 'success').length;
-  const uniqueUsers = new Set(allLogs.map((l) => l.user_email).filter(Boolean)).size;
-  const uniqueModules = new Set(allLogs.map((l) => l.module).filter(Boolean)).size;
+  const successCount = useMemo(
+    () => allLogs.filter((l) => l.result === "success").length,
+    [allLogs]
+  );
+  const failureCount = totalCount - successCount;
+  const uniqueUsers = useMemo(
+    () => new Set(allLogs.map((l) => l.user_email).filter(Boolean)).size,
+    [allLogs]
+  );
+  const uniqueModules = useMemo(
+    () => new Set(allLogs.map((l) => l.module).filter(Boolean)).size,
+    [allLogs]
+  );
+  const successRate =
+    totalCount > 0 ? Math.round((successCount / totalCount) * 1000) / 10 : 100.0;
 
-  const successRate = totalCount > 0 ? Math.round((successCount / totalCount) * 1000) / 10 : 100.0;
+  const filteredLogs = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return allLogs.filter((log) => {
+      if (resultFilter === "success" && log.result !== "success") return false;
+      if (resultFilter === "failure" && log.result === "success") return false;
+      if (!term) return true;
+      return (
+        (log.user_email && log.user_email.toLowerCase().includes(term)) ||
+        (log.action && log.action.toLowerCase().includes(term)) ||
+        (log.description && log.description.toLowerCase().includes(term)) ||
+        (log.ip_address && log.ip_address.toLowerCase().includes(term)) ||
+        (log.module && log.module.toLowerCase().includes(term))
+      );
+    });
+  }, [allLogs, resultFilter, searchTerm]);
 
-  // Filtered logs by search term
-  const filteredLogs = allLogs.filter((log) => {
-    if (!searchTerm.trim()) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      (log.user_email && log.user_email.toLowerCase().includes(term)) ||
-      (log.action && log.action.toLowerCase().includes(term)) ||
-      (log.description && log.description.toLowerCase().includes(term)) ||
-      (log.ip_address && log.ip_address.toLowerCase().includes(term)) ||
-      (log.module && log.module.toLowerCase().includes(term))
-    );
-  });
+  const { pageItems, directory } = useClientPagination(filteredLogs, 25);
+
+  const statusChips: ToolbarStatusChip[] = [
+    { key: "all", label: "Todos", count: totalCount, tone: "neutral" },
+    { key: "success", label: "Éxito", count: successCount, tone: "success" },
+    {
+      key: "failure",
+      label: "Fallos",
+      count: failureCount,
+      tone: "danger",
+      pulse: failureCount > 0,
+    },
+  ];
+
+  const activeFiltersCount = moduleFilter ? 1 : 0;
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setModuleFilter("");
+    setResultFilter("all");
+  };
+
+  const selectedIndex = selectedLog
+    ? pageItems.findIndex((l) => l.id === selectedLog.id)
+    : -1;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 font-sans">
-      {/* 1. TOP HEADER (Standard NOC Header) */}
-      <NOCPageHeader queryKeys={["audit-logs"]}
+    <div className="compact-workspace space-y-5 font-sans pb-12 animate-in fade-in duration-300">
+      <NOCPageHeader
+        queryKeys={["audit-logs"]}
         title="Registros de auditoría"
-        badgeText="AUDITORÍA DE SEGURIDAD"
-        description="Registro de auditoría para trazabilidad de eventos, cambios de configuración y accesos al sistema."
-        icon={<ShieldAlert size={26} />}
-
+        description="Trazabilidad de eventos, cambios de configuración y accesos al sistema."
+        icon={<ShieldAlert size={22} />}
       />
 
-      {/* 2. NOC COMMAND CENTER: KPI STRIP */}
-      <NOCKpiGrid columns={4}>
-        {/* KPI 1: Total Eventos */}
-        <NOCKpiCard
-          title="Eventos Registrados"
-          icon={<Activity size={16} className="text-accent-green" />}
-          badge={{
-            text: 'Registro de eventos',
-            variant: 'info',
-          }}
-          value={totalCount}
-          valueSuffix="eventos"
-          subtitle="Eventos registrados por la aplicación"
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Alcance del registro</span>
-              <span className="text-accent-green font-medium">Trazabilidad</span>
-            </div>
-          }
-        />
-
-        {/* KPI 2: Tasa de Éxito */}
-        <NOCKpiCard
-          title="Operaciones Exitosas"
-          icon={<CheckCircle2 size={16} className="text-ok" />}
-          badge={{
-            text: successRate >= 95.0 ? 'Normal' : 'Atención',
-            variant: successRate >= 95.0 ? 'success' : 'warning',
-          }}
-          value={`${successRate}%`}
-          valueColor="text-ok"
-          valueSuffix="éxito"
-          progress={{ value: successRate }}
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Fallos / Errores</span>
-              <span className={failureCount > 0 ? 'text-warn font-semibold' : 'text-text-main'}>
-                {failureCount} eventos
-              </span>
-            </div>
-          }
-        />
-
-        {/* KPI 3: Actores Únicos */}
-        <NOCKpiCard
-          title="Actores Únicos"
-          icon={<User size={16} className="text-sky-400" />}
-          badge={{
-            text: `${uniqueUsers} Usuarios`,
-            variant: 'info',
-          }}
-          value={uniqueUsers}
-          valueColor="text-sky-400"
-          valueSuffix="usuarios"
-          subtitle="Cuentas activas y procesos del sistema"
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Modo de Autenticación</span>
-              <span className="text-sky-400 font-medium">JWT / Sesión</span>
-            </div>
-          }
-        />
-
-        {/* KPI 4: Módulos Auditados */}
-        <NOCKpiCard
-          title="Módulos Auditados"
-          icon={<Server size={16} className="text-warn" />}
-          badge={{
-            text: `${uniqueModules} Módulos`,
-            variant: 'neutral',
-          }}
-          value={uniqueModules}
-          valueColor="text-warn"
-          valueSuffix="módulos"
-          subtitle="Monitoreo, Alertas, Incidentes, etc."
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Retención de Auditoría</span>
-              <span className="text-accent-green font-medium">90 Días</span>
-            </div>
-          }
-        />
-      </NOCKpiGrid>
-
-      {/* 3. TOOLBAR: Omnibar Search + Module Category Chips */}
-      <NOCToolbar
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar por usuario, acción, IP o descripción de auditoría..."
-        categoryLabel="Módulo:"
-        categories={[
-          { id: '', label: 'Todos' },
-          { id: 'monitoring', label: 'Monitoreo' },
-          { id: 'status_page', label: 'Status Page' },
-          { id: 'alerts', label: 'Alertas' },
-          { id: 'incidents', label: 'Incidentes' },
-          { id: 'notifications', label: 'Notificaciones' },
-          { id: 'accounts', label: 'Cuentas & Seguridad' },
-        ]}
-        selectedCategory={moduleFilter}
-        onCategoryChange={setModuleFilter}
-      />
-
-      {/* 4. AUDIT LOGS TABLE */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="animate-spin text-accent-green" size={32} />
+      {/* Compact KPI Strip (~64px) */}
+      <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Eventos registrados</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">{totalCount}</span>
+            <span className="text-xs text-muted">en consulta</span>
+          </div>
         </div>
-      ) : filteredLogs && filteredLogs.length > 0 ? (
-        <div className="bg-bg-card border border-border-base/70 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Operaciones exitosas</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-ok tabular-nums">
+              {totalCount > 0 && totalCount < 10
+                ? `${successCount} de ${totalCount}`
+                : `${successRate}%`}
+            </span>
+            <span className={`text-xs ${failureCount > 0 ? "text-down" : "text-muted"}`}>
+              {failureCount} fallos
+            </span>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Actores únicos</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">{uniqueUsers}</span>
+            <span className="text-xs text-muted">cuentas y sistema</span>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Módulos auditados</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">{uniqueModules}</span>
+            <span className="text-xs text-muted">retención 90 días</span>
+          </div>
+        </div>
+      </div>
+
+      <ModuleToolbar
+        testId="audit-logs-toolbar"
+        search={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Buscar por usuario, acción, IP o descripción..."
+        searchAriaLabel="Buscar registros de auditoría"
+        statusFilter={resultFilter}
+        onStatusFilterChange={setResultFilter}
+        statusChips={statusChips}
+        activeFiltersCount={activeFiltersCount}
+        onResetFilters={handleResetFilters}
+        density={density}
+        onDensityChange={setDensity}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filterContent={
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-muted">Módulo</span>
+            <select
+              value={moduleFilter}
+              onChange={(e) => setModuleFilter(e.target.value)}
+              className="w-full rounded-xl bg-surface-2 border border-border-input px-3 py-1.5 text-xs text-fg focus-visible:outline-none focus-visible:border-accent"
+            >
+              {MODULE_OPTIONS.map((opt) => (
+                <option key={opt.id || "all"} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+      />
+
+      {isLoading ? (
+        <ModuleListSkeleton
+          viewMode={viewMode}
+          density={density}
+          count={8}
+          columns={4}
+          hasCheckbox={false}
+          label="Cargando registros de auditoría..."
+        />
+      ) : pageItems.length === 0 ? (
+        <EmptyState
+          icon={ShieldAlert}
+          title={
+            searchTerm || moduleFilter || resultFilter !== "all"
+              ? "No se encontraron registros con los filtros aplicados"
+              : "No hay eventos de auditoría registrados"
+          }
+          description={
+            searchTerm || moduleFilter || resultFilter !== "all"
+              ? "Prueba cambiando el término de búsqueda o restablece los filtros."
+              : "Los registros de auditoría aparecerán conforme los usuarios interactúen con el sistema."
+          }
+          actionLabel={
+            searchTerm || moduleFilter || resultFilter !== "all" ? "Limpiar filtros" : undefined
+          }
+          onAction={handleResetFilters}
+        />
+      ) : viewMode === "table" ? (
+        <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border-base text-text-dim text-xs bg-bg-card">
-                  <th className="py-3 px-4">Fecha y Hora</th>
-                  <th className="py-3 px-4">Usuario / Actor</th>
-                  <th className="py-3 px-4">Módulo</th>
-                  <th className="py-3 px-4">Acción / Evento</th>
-                  <th className="py-3 px-3">Resultado</th>
-                  <th className="py-3 px-4 text-right">Dirección IP</th>
+                <tr className={`${TABLE_HEAD_ROW} border-b border-border text-muted font-medium`}>
+                  <th className={`${TABLE_HEAD_CELL} w-full`}>Acción / Evento</th>
+                  <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Actor</th>
+                  <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Módulo</th>
+                  <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Resultado</th>
+                  <th className={`${TABLE_HEAD_CELL} whitespace-nowrap`}>Fecha</th>
+                  <th className={`${TABLE_HEAD_CELL} text-right whitespace-nowrap`}>IP origen</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-base/40 font-sans">
-                {filteredLogs.map((log) => (
-                  <tr
-                    key={log.id}
-                    onClick={() => setSelectedLog(log)}
-                    className="hover:bg-bg-card-hover/80 transition-colors cursor-pointer group"
-                  >
-                    <td className="py-3 px-4 text-text-muted flex items-center gap-1.5 font-mono text-xs whitespace-nowrap">
-                      <Clock size={12} className="text-text-dim" />
-                      {new Date(log.timestamp).toLocaleString('es-ES')}
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-text-main group-hover:text-accent-green transition-colors text-sm">
-                      {log.user_email || 'Sistema (Automático)'}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="capitalize px-2.5 py-0.5 bg-bg-dark border border-border-base/60 rounded-full font-medium text-xs text-text-muted">
-                        {log.module}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-text-main font-medium">
-                      {log.description || log.action}
-                    </td>
-                    <td className="py-3 px-3">
-                      <StatusBadge
-                        status={log.result === 'success' ? 'pass' : 'fail'}
-                        label={log.result === 'success' ? 'Éxito' : 'Fallo'}
-                      />
-                    </td>
-                    <td className="py-3 px-4 text-text-dim font-mono text-xs text-right whitespace-nowrap">
-                      {log.ip_address || '127.0.0.1'}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-border/50 font-sans">
+                {pageItems.map((log) => {
+                  const isSuccess = log.result === "success";
+                  return (
+                    <tr
+                      key={log.id}
+                      tabIndex={0}
+                      onClick={() => setSelectedLog(log)}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setSelectedLog(log);
+                        }
+                      }}
+                      className={`${getTableRowClass(density)} [&_td]:py-0 border-l-2 ${
+                        isSuccess ? "border-l-ok" : "border-l-down"
+                      } group cursor-pointer transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:bg-surface-2/80`}
+                    >
+                      <td className={`${TABLE_CELL} w-full max-w-0`}>
+                        <div className="py-1 min-w-0">
+                          <div className="text-sm font-medium text-fg group-hover:text-accent transition-colors truncate">
+                            {log.description || log.action}
+                          </div>
+                          {density === "comfortable" && log.description && (
+                            <div className="text-xs font-mono text-muted truncate">
+                              {log.action}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className={`${TABLE_CELL} whitespace-nowrap text-xs font-medium text-fg`}>
+                        {log.user_email || "Sistema"}
+                      </td>
+                      <td className={`${TABLE_CELL} whitespace-nowrap`}>
+                        <span className="capitalize px-2 py-0.5 bg-surface-2 border border-border rounded-full font-medium text-xs text-muted">
+                          {log.module}
+                        </span>
+                      </td>
+                      <td className={`${TABLE_CELL} whitespace-nowrap`}>
+                        <StatusPill
+                          tone={isSuccess ? "success" : "danger"}
+                          shape={isSuccess ? "check" : "error"}
+                          label={isSuccess ? "Éxito" : "Fallo"}
+                          size="xs"
+                        />
+                      </td>
+                      <td className={`${TABLE_CELL} whitespace-nowrap text-xs text-muted tabular-nums`}>
+                        <RelativeTime value={log.timestamp} />
+                      </td>
+                      <td className={`${TABLE_CELL} whitespace-nowrap text-right font-mono text-xs text-muted`}>
+                        {log.ip_address || "127.0.0.1"}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       ) : (
-        <EmptyState
-          icon={ShieldAlert}
-          title={
-            searchTerm || moduleFilter
-              ? 'No se encontraron logs con los filtros aplicados'
-              : 'No hay eventos de auditoría registrados'
-          }
-          description={
-            searchTerm || moduleFilter
-              ? 'Prueba a cambiar el término de búsqueda o seleccionar otro módulo.'
-              : 'Los registros de auditoría comenzarán a aparecer conforme los usuarios interactúen con el sistema.'
-          }
-          actionLabel={searchTerm || moduleFilter ? 'Limpiar Filtros' : undefined}
-          onAction={() => {
-            setSearchTerm('');
-            setModuleFilter('');
-          }}
-        />
+        <div className="w-full max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {pageItems.map((log) => {
+            const isSuccess = log.result === "success";
+            return (
+              <div
+                key={log.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedLog(log)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    setSelectedLog(log);
+                  }
+                }}
+                className="group bg-surface border border-border hover:border-border-input rounded-2xl p-4 shadow-sm transition-colors cursor-pointer flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusPill
+                      tone={isSuccess ? "success" : "danger"}
+                      shape={isSuccess ? "check" : "error"}
+                      label={isSuccess ? "Éxito" : "Fallo"}
+                      size="xs"
+                    />
+                    <span className="capitalize px-2 py-0.5 bg-surface-2 border border-border rounded-full text-xs text-muted">
+                      {log.module}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-semibold text-fg group-hover:text-accent transition-colors line-clamp-2">
+                    {log.description || log.action}
+                  </h3>
+                  <p className="text-xs font-mono text-muted truncate">
+                    {log.user_email || "Sistema"}
+                  </p>
+                </div>
+
+                <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted">
+                  <RelativeTime value={log.timestamp} />
+                  <span className="font-mono">{log.ip_address || "127.0.0.1"}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      {/* 5. SLIDE-OVER DETAIL DRAWER (Zero Context Loss with NOCDrawer) */}
-      <NOCDrawer
-        isOpen={!!selectedLog}
-        onClose={() => setSelectedLog(null)}
-        title={selectedLog?.description || selectedLog?.action || 'Detalle de Auditoría'}
-        subtitle={
-          selectedLog && (
-            <div className="flex items-center gap-2 font-mono text-xs">
-              <span className="text-accent-green">{selectedLog.user_email || 'Sistema'}</span>
-              <span>•</span>
-              <span className="text-text-dim">{selectedLog.ip_address}</span>
+      <div className="w-full max-w-[1400px] mx-auto">
+        <DirectoryPagination directory={directory} />
+      </div>
+
+      {selectedLog && (
+        <ResourceDetailDrawer
+          focusKey={selectedLog.id}
+          ariaLabel={`Detalle de evento ${selectedLog.action}`}
+          title={selectedLog.description || selectedLog.action || "Detalle de auditoría"}
+          status={{
+            label: selectedLog.result === "success" ? "Éxito" : "Fallo",
+            tone: selectedLog.result === "success" ? "success" : "danger",
+            shape: selectedLog.result === "success" ? "check" : "error",
+          }}
+          hasPrev={selectedIndex > 0}
+          hasNext={selectedIndex >= 0 && selectedIndex < pageItems.length - 1}
+          onPrev={() => {
+            if (selectedIndex > 0) setSelectedLog(pageItems[selectedIndex - 1]);
+          }}
+          onNext={() => {
+            if (selectedIndex >= 0 && selectedIndex < pageItems.length - 1) {
+              setSelectedLog(pageItems[selectedIndex + 1]);
+            }
+          }}
+          prevLabel="Evento anterior"
+          nextLabel="Siguiente evento"
+          onClose={() => setSelectedLog(null)}
+          headerExtra={
+            <div className="flex items-center gap-2 font-mono text-xs text-muted">
+              <span className="text-accent">{selectedLog.user_email || "Sistema"}</span>
+              <span>·</span>
+              <span>{selectedLog.ip_address || "127.0.0.1"}</span>
             </div>
-          )
-        }
-        statusBadge={
-          selectedLog && (
-            <StatusBadge
-              status={selectedLog.result === 'success' ? 'pass' : 'fail'}
-              label={selectedLog.result === 'success' ? 'Éxito' : 'Fallo'}
-            />
-          )
-        }
-        quickKpis={
-          selectedLog && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-sans">
-              <div className="bg-bg-dark/80 border border-border-base/70 rounded-xl p-2.5">
-                <div className="text-xs text-text-dim">Módulo</div>
-                <div className="text-sm font-bold text-text-main mt-0.5 capitalize truncate">
+          }
+        >
+          <div className="space-y-4 font-sans">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-surface-2/60 border border-border rounded-xl p-3">
+                <div className="text-xs text-muted">Módulo</div>
+                <div className="text-xs font-semibold text-fg mt-0.5 capitalize truncate">
                   {selectedLog.module}
                 </div>
               </div>
-              <div className="bg-bg-dark/80 border border-border-base/70 rounded-xl p-2.5">
-                <div className="text-xs text-text-dim">Acción</div>
-                <div className="text-sm font-bold text-accent-green mt-0.5 truncate">
+              <div className="bg-surface-2/60 border border-border rounded-xl p-3">
+                <div className="text-xs text-muted">Acción</div>
+                <div className="text-xs font-semibold font-mono text-accent mt-0.5 truncate">
                   {selectedLog.action}
                 </div>
               </div>
-              <div className="bg-bg-dark/80 border border-border-base/70 rounded-xl p-2.5">
-                <div className="text-xs text-text-dim">IP Origen</div>
-                <div className="text-xs font-bold font-mono text-text-main mt-0.5 truncate">
-                  {selectedLog.ip_address || '127.0.0.1'}
+              <div className="bg-surface-2/60 border border-border rounded-xl p-3">
+                <div className="text-xs text-muted">IP origen</div>
+                <div className="text-xs font-semibold font-mono text-fg mt-0.5 truncate">
+                  {selectedLog.ip_address || "127.0.0.1"}
                 </div>
               </div>
-              <div className="bg-bg-dark/80 border border-border-base/70 rounded-xl p-2.5">
-                <div className="text-xs text-text-dim">Fecha</div>
-                <div className="text-xs font-semibold font-mono text-text-muted mt-0.5 truncate">
-                  {new Date(selectedLog.timestamp).toLocaleDateString('es-ES')}
+              <div className="bg-surface-2/60 border border-border rounded-xl p-3">
+                <div className="text-xs text-muted">Fecha y hora</div>
+                <div
+                  className="text-xs font-medium text-fg mt-0.5 truncate"
+                  title={formatExactDate(selectedLog.timestamp)}
+                >
+                  {formatUserDateTime(selectedLog.timestamp)}
                 </div>
-              </div>
-            </div>
-          )
-        }
-        maxWidthClass="max-w-2xl"
-      >
-        {selectedLog && (
-          <div className="space-y-4 font-sans">
-            <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4 space-y-3 text-xs font-mono">
-              <div className="flex justify-between border-b border-border-base/40 pb-2">
-                <span className="text-text-dim font-sans font-medium">ID de Registro:</span>
-                <span className="text-text-muted">{selectedLog.id}</span>
-              </div>
-              <div className="flex justify-between border-b border-border-base/40 pb-2">
-                <span className="text-text-dim font-sans font-medium">Timestamp Completo:</span>
-                <span className="text-text-main">
-                  {new Date(selectedLog.timestamp).toLocaleString('es-ES')}
-                </span>
-              </div>
-              <div className="flex justify-between border-b border-border-base/40 pb-2">
-                <span className="text-text-dim font-sans font-medium">Actor / Email:</span>
-                <span className="font-bold text-accent-green">
-                  {selectedLog.user_email || 'Sistema (Automático)'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-text-dim font-sans font-medium">Dirección IP:</span>
-                <span className="text-text-main">{selectedLog.ip_address || '127.0.0.1'}</span>
               </div>
             </div>
 
-            {/* JSON Metadata */}
-            <div className="bg-bg-dark/80 border border-border-base rounded-2xl p-4 space-y-2">
-              <h4 className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
-                <FileCode2 size={14} className="text-accent-green" />
-                Carga Útil & Metadatos del Evento (JSON Metadata)
+            <div className="bg-surface-2/50 border border-border rounded-2xl p-4 space-y-2.5 text-xs">
+              <div className="flex justify-between gap-3 border-b border-border/50 pb-2">
+                <span className="text-muted font-medium">ID de registro</span>
+                <span className="font-mono text-fg truncate">{selectedLog.id}</span>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-border/50 pb-2">
+                <span className="text-muted font-medium">Timestamp exacto</span>
+                <span
+                  className="font-mono text-fg text-right"
+                  title={formatExactDate(selectedLog.timestamp)}
+                >
+                  {formatExactDate(selectedLog.timestamp)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-border/50 pb-2">
+                <span className="text-muted font-medium">Actor / Email</span>
+                <span className="font-semibold text-accent">
+                  {selectedLog.user_email || "Sistema (Automático)"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-muted font-medium">Dirección IP</span>
+                <span className="font-mono text-fg">{selectedLog.ip_address || "127.0.0.1"}</span>
+              </div>
+            </div>
+
+            <div className="bg-surface-2/50 border border-border rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-semibold text-fg flex items-center gap-1.5">
+                <FileCode2 size={14} className="text-accent" />
+                Metadatos del evento (JSON)
               </h4>
               {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 ? (
-                <pre className="p-3.5 bg-bg-card border border-border-base rounded-xl text-xs font-mono text-text-muted overflow-x-auto leading-relaxed max-h-[350px]">
+                <pre className="p-3.5 bg-surface border border-border rounded-xl text-xs font-mono text-muted overflow-x-auto leading-relaxed max-h-[350px]">
                   {JSON.stringify(selectedLog.metadata, null, 2)}
                 </pre>
               ) : (
-                <p className="text-xs text-text-dim font-sans">
+                <p className="text-xs text-muted">
                   No hay metadatos adicionales asociados a este evento.
                 </p>
               )}
             </div>
           </div>
-        )}
-      </NOCDrawer>
+        </ResourceDetailDrawer>
+      )}
     </div>
   );
 }

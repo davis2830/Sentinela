@@ -1,20 +1,24 @@
-import { useAuthStore } from '../../store/authStore';
-import AdminButton from '../common/AdminButton';
-import type { TeamMember } from '../../types/users';
+import { useAuthStore } from "../../store/authStore";
 import {
-  CheckSquare,
-  Square,
-  Eye,
+  RelativeTime,
+  RowActionMenu,
+  SelectionCheckbox,
+  StatusPill,
+  TABLE_ACTION_BTN,
+  type RowActionMenuItem,
+} from "../common/module";
+import AdminButton from "../common/AdminButton";
+import type { TeamMember } from "../../types/users";
+import {
   Edit2,
-  Trash2,
+  Eye,
+  Power,
   Send,
   Shield,
   ShieldCheck,
+  Trash2,
   UserCheck,
-  AlertTriangle,
-  Clock,
-  Power,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface UserCardProps {
   member: TeamMember;
@@ -29,6 +33,37 @@ interface UserCardProps {
   isResending?: boolean;
 }
 
+function getInitials(m: TeamMember) {
+  const f = m.first_name ? m.first_name[0].toUpperCase() : "";
+  const l = m.last_name ? m.last_name[0].toUpperCase() : "";
+  return f || l ? `${f}${l}` : m.email.slice(0, 2).toUpperCase();
+}
+
+function getRoleMeta(role: string) {
+  switch (role) {
+    case "admin":
+      return {
+        label: "Administrador",
+        classes: "bg-accent/10 text-accent border-accent/30",
+        icon: <Shield size={12} className="shrink-0" />,
+      };
+    case "operator":
+    case "member":
+      return {
+        label: "Operador",
+        classes: "bg-ok/10 text-ok border-ok/30",
+        icon: <ShieldCheck size={12} className="shrink-0" />,
+      };
+    case "viewer":
+    default:
+      return {
+        label: "Visualizador",
+        classes: "bg-surface-2 text-muted border-border-input",
+        icon: <UserCheck size={12} className="shrink-0" />,
+      };
+  }
+}
+
 export default function UserCard({
   member,
   isSelected,
@@ -41,248 +76,181 @@ export default function UserCard({
   currentUserId,
   isResending,
 }: UserCardProps) {
+  const currentUser = useAuthStore((s) => s.user);
+  const canManage = Boolean(currentUser?.is_staff || currentUser?.is_superuser);
   const isSelf = currentUserId === member.id;
-  const isPending = member.status_code === 'pending';
+  const isPending = member.status_code === "pending";
+  const roleMeta = getRoleMeta(member.role);
+  const fullName =
+    member.first_name || member.last_name
+      ? `${member.first_name} ${member.last_name}`.trim()
+      : member.email;
 
-  const getInitials = (m: TeamMember) => {
-    const f = m.first_name ? m.first_name[0].toUpperCase() : '';
-    const l = m.last_name ? m.last_name[0].toUpperCase() : '';
-    return f || l ? `${f}${l}` : m.email.slice(0, 2).toUpperCase();
-  };
+  const menuItems: RowActionMenuItem[] = [
+    {
+      id: "view",
+      label: "Ver detalle",
+      icon: <Eye size={14} />,
+      onClick: () => onSelectMember(member),
+    },
+  ];
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return {
-          label: 'Administrador',
-          color: 'text-accent-purple',
-          bg: 'bg-accent-purple/10',
-          border: 'border-accent-purple/30',
-          icon: <Shield size={12} className="text-accent-purple" />,
-        };
-      case 'member':
-        return {
-          label: 'Ingeniero Operaciones',
-          color: 'text-accent-green',
-          bg: 'bg-accent-green/10',
-          border: 'border-accent-green/30',
-          icon: <ShieldCheck size={12} className="text-accent-green" />,
-        };
-      case 'viewer':
-      default:
-        return {
-          label: 'Visualizador',
-          color: 'text-sky-400',
-          bg: 'bg-sky-500/10',
-          border: 'border-sky-500/30',
-          icon: <UserCheck size={12} className="text-sky-400" />,
-        };
+  if (canManage) {
+    if (isPending) {
+      menuItems.push({
+        id: "resend",
+        label: isResending ? "Reenviando invitación..." : "Reenviar invitación",
+        icon: <Send size={14} />,
+        disabled: isResending,
+        onClick: () => onResendInvite(member),
+      });
+    } else {
+      menuItems.push({
+        id: "edit",
+        label: "Editar usuario y rol",
+        icon: <Edit2 size={14} />,
+        onClick: () => onEdit(member),
+      });
+      if (!isSelf) {
+        menuItems.push({
+          id: "toggle-active",
+          label: member.is_active ? "Suspender cuenta" : "Habilitar cuenta",
+          icon: <Power size={14} />,
+          onClick: () => onToggleActive(member),
+        });
+      }
     }
-  };
-
-  const roleMeta = getRoleBadge(member.role);
-
-  const formatRelativeTime = (dateStr?: string | null) => {
-    if (!dateStr) return 'Nunca';
-    const now = new Date();
-    const date = new Date(dateStr);
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / (1000 * 60));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffMins < 5) return 'En línea';
-    if (diffMins < 60) return `Hace ${diffMins} min`;
-    if (diffHours < 24) return `Hace ${diffHours} h`;
-    if (diffDays === 1) return 'Ayer';
-    if (diffDays < 30) return `Hace ${diffDays} d`;
-    return date.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
-  };
+    if (!isSelf) {
+      menuItems.push({
+        id: "delete",
+        label: isPending ? "Revocar invitación" : "Eliminar usuario",
+        icon: <Trash2 size={14} />,
+        danger: true,
+        dividerBefore: true,
+        onClick: () => onDelete(member),
+      });
+    }
+  }
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onSelectMember(member)}
-      className={`group relative bg-bg-card border rounded-2xl p-5 hover:border-border-accent transition-all cursor-pointer shadow-sm flex flex-col justify-between ${
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelectMember(member);
+        }
+      }}
+      className={`group relative bg-surface border rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer shadow-sm flex flex-col justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         isSelected
-          ? 'border-accent-green ring-1 ring-accent-green/40 bg-accent-green/[0.02]'
-          : 'border-border-base'
+          ? "border-accent bg-accent/[0.04] ring-1 ring-accent/40"
+          : "border-border hover:border-border-input"
       }`}
     >
-      <div>
-        {/* Top bar: Checkbox & Role */}
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <button
-            type="button"
-            disabled={isSelf}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleSelect(member);
-            }}
-            className={`text-text-dim hover:text-accent-green transition-colors ${
-              isSelf ? 'opacity-30 cursor-not-allowed' : ''
-            }`}
-          >
-            {isSelected ? (
-              <CheckSquare size={17} className="text-accent-green" />
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <SelectionCheckbox
+              checked={isSelected}
+              label={`Seleccionar a ${fullName}`}
+              className={isSelf ? "opacity-30 pointer-events-none" : ""}
+              onChange={() => {
+                if (!isSelf) onToggleSelect(member);
+              }}
+            />
+            {isPending ? (
+              <StatusPill tone="warning" shape="clock" label="Pendiente" size="xs" />
+            ) : member.is_active ? (
+              <StatusPill tone="success" shape="check" label="Activo" size="xs" />
             ) : (
-              <Square size={17} />
+              <StatusPill tone="danger" shape="revoked" label="Inactivo" size="xs" />
             )}
-          </button>
+          </div>
 
           <span
-            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${roleMeta.bg} ${roleMeta.color} ${roleMeta.border}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${roleMeta.classes}`}
           >
             {roleMeta.icon}
             {roleMeta.label}
           </span>
         </div>
 
-        {/* User Avatar + Full Name */}
-        <div className="flex items-center gap-3.5 mb-3">
+        <div className="flex items-center gap-3">
           <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 border ${
+            className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold text-sm shrink-0 border ${
               isPending
-                ? 'bg-accent-yellow/10 text-accent-yellow border-accent-yellow/30'
-                : member.role === 'admin'
-                ? 'bg-accent-purple/10 text-accent-purple border-accent-purple/30'
-                : 'bg-accent-green/10 text-accent-green border-accent-green/30'
+                ? "bg-warn/10 text-warn border-warn/30"
+                : member.role === "admin"
+                ? "bg-accent/10 text-accent border-accent/30"
+                : "bg-surface-2 text-fg border-border"
             }`}
           >
             {getInitials(member)}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h3 className="font-semibold text-text-main text-sm group-hover:text-accent-green transition-colors truncate">
-                {member.first_name || member.last_name
-                  ? `${member.first_name} ${member.last_name}`.trim()
-                  : 'Usuario'}
+              <h3 className="font-semibold text-fg text-sm group-hover:text-accent transition-colors truncate">
+                {fullName}
               </h3>
               {isSelf && (
-                <span className="text-xs px-1.5 py-0.2 rounded bg-bg-main text-text-dim font-mono border border-border-base shrink-0">
+                <span className="text-[11px] px-1.5 py-0.2 rounded bg-surface-2 text-muted font-mono border border-border shrink-0">
                   Tú
                 </span>
               )}
             </div>
-            <p className="text-xs font-mono text-text-muted truncate mt-0.5">
-              {member.email}
-            </p>
+            <p className="text-xs font-mono text-muted truncate mt-0.5">{member.email}</p>
           </div>
         </div>
 
-        {/* Assigned Teams */}
-        <div className="min-h-[26px] mb-3">
+        <div className="min-h-[24px]">
           {member.teams && member.teams.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {member.teams.map((t) => (
                 <span
                   key={t.id}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border"
-                  style={{
-                    backgroundColor: `${t.color}15`,
-                    color: t.color,
-                    borderColor: `${t.color}35`,
-                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-border bg-surface-2 text-fg"
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ backgroundColor: t.color }}
+                    style={{ backgroundColor: t.color || "var(--color-accent)" }}
                   />
                   {t.name}
                 </span>
               ))}
             </div>
           ) : (
-            <span className="text-xs text-text-dim italic">Sin equipo asignado</span>
+            <span className="text-xs text-muted">Sin equipo asignado</span>
           )}
-        </div>
-
-        {/* Login Metadata */}
-        <div className="flex items-center justify-between text-xs text-text-dim pt-2 border-t border-border-base/40">
-          <span>Último acceso:</span>
-          <span className="flex items-center gap-1 font-mono text-text-muted">
-            <Clock size={12} />
-            {formatRelativeTime(member.last_login)}
-          </span>
         </div>
       </div>
 
-      {/* Card Footer: Status Switch & Actions */}
-      <div className="pt-3 border-t border-border-base/50 flex items-center justify-between mt-3">
-        {isPending ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-accent-yellow/10 text-accent-yellow border border-accent-yellow/30">
-            <AlertTriangle size={11} />
-            Pendiente
-          </span>
-        ) : (
-          <>
-          {!useAuthStore.getState().user?.is_staff && !useAuthStore.getState().user?.is_superuser && <span>{member.is_active ? 'Activo' : 'Desactivado'}</span>}
-          <AdminButton
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleActive(member);
-            }}
-            disabled={isSelf}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-all ${
-              member.is_active
-                ? 'bg-accent-green/10 text-accent-green border-accent-green/30 hover:bg-accent-red/10 hover:text-accent-red'
-                : 'bg-accent-red/10 text-accent-red border-accent-red/30 hover:bg-accent-green/10 hover:text-accent-green'
-            } ${isSelf ? 'cursor-not-allowed opacity-60' : ''}`}
-          >
-            <Power size={10} />
-            {member.is_active ? 'Activo' : 'Desactivado'}
-          </AdminButton>
-          </>
-        )}
-
-        {/* Action icons */}
-        <div
-          className="flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={() => onSelectMember(member)}
-            title="Ver detalle"
-            className="p-1.5 text-text-dim hover:text-accent-green hover:bg-bg-main rounded-lg transition-colors"
-          >
-            <Eye size={15} />
-          </button>
-
-          {isPending && (
-            <AdminButton
-              type="button"
-              onClick={() => onResendInvite(member)}
-              disabled={isResending}
-              title="Reenviar invitación"
-              className="p-1.5 text-text-dim hover:text-warn hover:bg-bg-main rounded-lg transition-colors"
-            >
-              <Send size={15} className={isResending ? 'animate-spin' : ''} />
-            </AdminButton>
+      <div
+        className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-2"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="text-xs text-muted">
+          {member.last_login ? (
+            <RelativeTime value={member.last_login} />
+          ) : (
+            <span>Sin acceso</span>
           )}
+        </div>
 
-          {!isPending && (
+        <div className="flex items-center gap-1">
+          {!isPending && canManage && (
             <AdminButton
               type="button"
               onClick={() => onEdit(member)}
               title="Editar usuario"
-              className="p-1.5 text-text-dim hover:text-sky-400 hover:bg-bg-main rounded-lg transition-colors"
+              aria-label={`Editar ${fullName}`}
+              className={`${TABLE_ACTION_BTN} text-muted hover:text-fg hover:bg-surface-2`}
             >
-              <Edit2 size={15} />
+              <Edit2 size={14} />
             </AdminButton>
           )}
-
-          <AdminButton
-            type="button"
-            onClick={() => onDelete(member)}
-            disabled={isSelf}
-            title={isSelf ? 'No puedes eliminarte a ti mismo' : 'Eliminar usuario'}
-            className={`p-1.5 text-text-dim hover:text-accent-red hover:bg-bg-main rounded-lg transition-colors ${
-              isSelf ? 'opacity-30 cursor-not-allowed' : ''
-            }`}
-          >
-            <Trash2 size={15} />
-          </AdminButton>
+          <RowActionMenu resourceLabel={fullName} variant="card" items={menuItems} />
         </div>
       </div>
     </div>

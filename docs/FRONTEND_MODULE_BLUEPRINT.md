@@ -53,7 +53,7 @@ Primitivas complementarias obligatorias:
 | `AdminButton` / `useCapability` | `src/components/common/AdminButton.tsx`, `src/hooks/useCapability.ts` | Control de acceso RBAC en acciones de escritura. |
 | `useClientPagination` | `src/hooks/useClientPagination.ts` | Paginación local de 25 filas para módulos sin paginación backend. |
 | `useConnectivityDirectory` | `src/hooks/useConnectivityDirectory.ts` | Directorio paginado server-side (`meta` + `items`). |
-| `usePersistentDensity` / `usePersistentViewMode` | `src/hooks/usePersistentDensity.ts`, `src/hooks/usePersistentViewMode.ts` | Persistencia en `localStorage` de densidad (`compact` / `comfortable`) y vista (`table` / `grid`). |
+| `usePersistentDensity` / `usePersistentViewMode` | `src/hooks/usePersistentViewMode.ts` | Persistencia en `localStorage` de densidad (`compact` / `comfortable`) y vista (`table` / `grid`). |
 
 **Prohibido usar en módulos nuevos (legado en retiro):** `NOCToolbar`, `NOCDrawer`, `NOCKpiGrid` / `NOCKpiCard` altos (~130 px), `StatusBadge` y `components/users/DirectoryPagination`.
 
@@ -221,12 +221,12 @@ Toda tabla del portal debe respetar exactamente la misma geometría, tipografía
   - Columna final alineada a la derecha (`${TABLE_CELL} text-right whitespace-nowrap`).
   - Envoltorio con revelación progresiva en escritorio (siempre visible en móvil/táctil y al enfocar con teclado):
     `inline-flex items-center justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity`
-  - Máximo 1–2 acciones rápidas con `TABLE_ACTION_BTN` (`h-8 w-8`) + `<RowActionMenu items={...} />` para acciones secundarias y destructivas (`tone: 'danger'`).
+  - Máximo 1–2 acciones rápidas con `TABLE_ACTION_BTN` (`h-8 w-8`) + `<RowActionMenu resourceLabel={...} items={...} />` para acciones secundarias y destructivas (`danger: true`).
   - Todas las acciones que detonen clicks sobre botones dentro de la fila deben llamar `e.stopPropagation()`.
 
 ### 7.3 Estados visuales (`StatusPill`)
 
-- Usar `<StatusPill tone="ok | warn | down | info | nodata" label="..." size="xs" />` (nunca `StatusBadge` ni spans ad-hoc con colores literales).
+- Usar `<StatusPill tone="success | warning | danger | neutral | muted" shape="check | alert | error | clock | pause | revoked | unknown" label="..." size="xs" />` (nunca `StatusBadge` ni spans ad-hoc con colores literales).
 - `StatusPill` ya garantiza diferenciación por forma + color (`StatusShapeIcon`) para accesibilidad daltónica.
 
 ---
@@ -271,9 +271,9 @@ Todo listado debe paginarse con `DirectoryPagination` (exportado desde `componen
 - **Paginación en cliente (listas filtradas localmente):** usar el hook compartido `useClientPagination(filteredItems, 25)`:
 
 ```ts
-const { pageItems, meta, setPage } = useClientPagination(filteredItems, 25);
+const { pageItems, directory } = useClientPagination(filteredItems, 25);
 // Renderizar pageItems en tabla/tarjetas y al final:
-<DirectoryPagination meta={meta} onPage={setPage} />
+<DirectoryPagination directory={directory} />
 ```
 
 - `DirectoryPagination` se oculta automáticamente cuando `total <= page_size` (<= 25 elementos), manteniendo limpia la pantalla en organizaciones pequeñas.

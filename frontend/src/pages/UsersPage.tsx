@@ -1,207 +1,187 @@
-import { apiFailure } from '../services/errors';
-import { useMemberDirectory } from '../hooks/useMemberDirectory';
-import DirectoryPagination from '../components/users/DirectoryPagination';
-import RolesPermissions from '../components/users/RolesPermissions';
-import AdminButton from '../components/common/AdminButton';
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../services/api';
-import { useAuthStore } from '../store/authStore';
-import { usePersistentViewMode } from '../hooks/usePersistentViewMode';
-
-// NOC Toolkit Components
-import NOCPageHeader from '../components/common/noc/NOCPageHeader';
-import NOCKpiGrid from '../components/common/noc/NOCKpiGrid';
-import NOCKpiCard from '../components/common/noc/NOCKpiCard';
-import NOCToolbar, { NOCStatusPill, NOCCategoryChip } from '../components/common/noc/NOCToolbar';
-import NOCBulkActionBar from '../components/common/noc/NOCBulkActionBar';
-
-// Users & Teams Components
-import UserTableView from '../components/users/UserTableView';
-import UserCard from '../components/users/UserCard';
-import TeamsView from '../components/users/TeamsView';
-import UserDetailDrawer from '../components/users/UserDetailDrawer';
-import TeamDetailDrawer from '../components/users/TeamDetailDrawer';
-import UserFormModal from '../components/users/UserFormModal';
-import TeamFormModal from '../components/users/TeamFormModal';
-import ConfirmDelete from '../components/common/ConfirmDelete';
-
-// Types
-import type {
-  TeamMember,
-  Team,
-  InviteMemberPayload,
-  CreateDirectUserPayload,
-  UpdateUserPayload,
-  CreateTeamPayload,
-  UpdateTeamPayload,
-} from '../types/users';
-
-// Icons
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../services/api";
+import { apiFailure } from "../services/errors";
+import { useAuthStore } from "../store/authStore";
+import { useMemberDirectory } from "../hooks/useMemberDirectory";
+import { usePersistentDensity, usePersistentViewMode } from "../hooks/usePersistentViewMode";
+import AdminButton from "../components/common/AdminButton";
+import ConfirmDelete from "../components/common/ConfirmDelete";
+import EmptyState from "../components/common/EmptyState";
+import NOCPageHeader from "../components/common/noc/NOCPageHeader";
+import NOCBulkActionBar from "../components/common/noc/NOCBulkActionBar";
 import {
-  Users,
-  UserPlus,
-  Send,
+  DirectoryPagination,
+  ModuleListSkeleton,
+  ModuleToolbar,
+  type ToolbarStatusChip,
+} from "../components/common/module";
+import RolesPermissions from "../components/users/RolesPermissions";
+import TeamDetailDrawer from "../components/users/TeamDetailDrawer";
+import TeamFormModal from "../components/users/TeamFormModal";
+import TeamsView from "../components/users/TeamsView";
+import UserCard from "../components/users/UserCard";
+import UserDetailDrawer from "../components/users/UserDetailDrawer";
+import UserFormModal from "../components/users/UserFormModal";
+import UserTableView from "../components/users/UserTableView";
+import type {
+  CreateDirectUserPayload,
+  CreateTeamPayload,
+  InviteMemberPayload,
+  Team,
+  TeamMember,
+  UpdateTeamPayload,
+  UpdateUserPayload,
+} from "../types/users";
+import {
   Layers,
-  Download,
-  CheckCircle2,
-  Clock,
-  Trash2,
   Power,
-  Filter,
-  Loader2,
-} from 'lucide-react';
+  Send,
+  Shield,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuthStore();
+  const canManage = Boolean(currentUser?.is_staff || currentUser?.is_superuser);
 
-  // Tab: 'members' (Todos los Integrantes) | 'teams' (Equipos de Trabajo)
-  const [activeSection, setActiveSection] = useState<'members' | 'teams' | 'roles'>('members');
+  const [activeSection, setActiveSection] = useState<"members" | "teams" | "roles">("members");
+  const [viewMode, setViewMode] = usePersistentViewMode("users", "table");
+  const [density, setDensity] = usePersistentDensity("users", "compact");
 
-  // View mode with persistent localStorage ('grid' | 'table')
-  const [viewMode, setViewMode] = usePersistentViewMode('users', 'table');
-
-  // Filters
-  const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [teamFilter, setTeamFilter] = useState('all');
-
+  const [searchTerm, setSearchTerm] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [page, setPage] = useState(1);
-  useEffect(() => { setPage(1); setSelectedIds([]); }, [searchTerm, roleFilter, statusFilter, teamFilter]);
-  useEffect(() => { setSelectedIds([]); }, [page]);
 
-  // Selection for bulk actions
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds([]);
+  }, [searchTerm, roleFilter, statusFilter, teamFilter]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page]);
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  // Drawer state
   const [selectedMemberForDrawer, setSelectedMemberForDrawer] = useState<TeamMember | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-
-  // Team Drawer state
   const [selectedTeamForDrawer, setSelectedTeamForDrawer] = useState<Team | null>(null);
   const [isTeamDrawerOpen, setIsTeamDrawerOpen] = useState(false);
 
-  // Modals state
   const [userModal, setUserModal] = useState<{
     isOpen: boolean;
-    mode: 'invite' | 'direct' | 'edit';
+    mode: "invite" | "direct" | "edit";
     member: TeamMember | null;
-  }>({
-    isOpen: false,
-    mode: 'invite',
-    member: null,
-  });
+  }>({ isOpen: false, mode: "invite", member: null });
 
-  const [teamModal, setTeamModal] = useState<{
-    isOpen: boolean;
-    team: Team | null;
-  }>({
+  const [teamModal, setTeamModal] = useState<{ isOpen: boolean; team: Team | null }>({
     isOpen: false,
     team: null,
   });
 
   const [deleteConfirm, setDeleteConfirm] = useState<{
     isOpen: boolean;
-    type: 'member' | 'team';
+    type: "member" | "team";
     targetId: string;
     targetName: string;
     isInvitation?: boolean;
-  }>({
-    isOpen: false,
-    type: 'member',
-    targetId: '',
-    targetName: '',
-  });
+  }>({ isOpen: false, type: "member", targetId: "", targetName: "" });
 
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [isExportingCSV, setIsExportingCSV] = useState(false);
 
-  // System workspace: explicit reads, no periodic polling.
-
-  const { data: directory, isLoading: isLoadingMembers } = useMemberDirectory({ page, search: searchTerm, role: roleFilter, status: statusFilter, team: teamFilter });
+  const {
+    data: directory,
+    isLoading: isLoadingMembers,
+    isFetching: isFetchingMembers,
+    isError: isErrorMembers,
+  } = useMemberDirectory({
+    page,
+    search: searchTerm,
+    role: roleFilter,
+    status: statusFilter,
+    team: teamFilter,
+  });
   const members = directory?.data || [];
 
-  // Query: Teams & Squads List
-  const {
-    data: teams = [],
-  } = useQuery<Team[]>({
-    queryKey: ['teams-list', currentUser?.organization?.id],
+  const { data: teams = [], isLoading: isLoadingTeams } = useQuery<Team[]>({
+    queryKey: ["teams-list", currentUser?.organization?.id],
     queryFn: async () => {
-      const response = await api.get('users/teams/');
+      const response = await api.get("users/teams/");
       return (response.data?.data || []) as Team[];
     },
   });
 
-  // ================= MUTATIONS =================
-
-  // 1. Invite via SMTP Magic Link
   const inviteMutation = useMutation({
     mutationFn: async (payload: InviteMemberPayload) => {
-      await api.post('organizations/members/', payload);
+      await api.post("organizations/members/", payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      setUserModal({ isOpen: false, mode: 'invite', member: null });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      setUserModal({ isOpen: false, mode: "invite", member: null });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al enviar invitación.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al enviar invitación.");
     },
   });
 
-  // 2. Create Direct User
   const createDirectMutation = useMutation({
     mutationFn: async (payload: CreateDirectUserPayload) => {
-      await api.post('users/', payload);
+      await api.post("users/", payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      setUserModal({ isOpen: false, mode: 'direct', member: null });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      setUserModal({ isOpen: false, mode: "direct", member: null });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al crear usuario.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al crear usuario.");
     },
   });
 
-  // 3. Update User
   const updateMutation = useMutation({
     mutationFn: async ({ id, payload }: { id: string; payload: UpdateUserPayload }) => {
       await api.patch(`users/${id}/`, payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      setUserModal({ isOpen: false, mode: 'edit', member: null });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      setUserModal({ isOpen: false, mode: "edit", member: null });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al actualizar usuario.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al actualizar usuario.");
     },
   });
 
-  // 4. Delete Member or Revoke Invitation
   const deleteMemberMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`organizations/members/${id}/`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      setDeleteConfirm({ isOpen: false, type: 'member', targetId: '', targetName: '' });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      setDeleteConfirm({ isOpen: false, type: "member", targetId: "", targetName: "" });
       setSelectedIds((prev) => prev.filter((id) => id !== deleteConfirm.targetId));
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al eliminar usuario o revocar invitación.');
+      const err = apiFailure(_caughtError);
+      alert(
+        err.response?.data?.message ||
+          err.response?.data?.detail ||
+          "Error al eliminar usuario o revocar invitación."
+      );
     },
   });
 
-  // 5. Resend Invitation Magic Link
   const resendInviteMutation = useMutation({
     mutationFn: async (memberId: string) => {
       setResendingId(memberId);
@@ -210,78 +190,67 @@ export default function UsersPage() {
     },
     onSuccess: (data) => {
       setResendingId(null);
-      alert(data?.message || 'Invitación reenviada correctamente con nuevo enlace magic link.');
+      alert(data?.message || "Invitación reenviada correctamente con nuevo enlace.");
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
+      const err = apiFailure(_caughtError);
       setResendingId(null);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al reenviar invitación.');
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al reenviar invitación.");
     },
   });
 
-  // 6. Bulk Action
   const bulkActionMutation = useMutation({
     mutationFn: async ({
       action,
       ids,
     }: {
-      action: 'activate' | 'deactivate' | 'delete';
+      action: "activate" | "deactivate" | "delete";
       ids: string[];
     }) => {
-      const response = await api.post('organizations/members/bulk-action/', {
+      const response = await api.post("organizations/members/bulk-action/", {
         action,
         member_ids: ids,
       });
       return response.data;
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       setSelectedIds([]);
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      if (data?.message) {
-        // Notification could be shown here
-      }
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al ejecutar acción en lote.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al ejecutar acción en lote.");
     },
   });
 
-  // 7. Team Mutations
   const createTeamMutation = useMutation({
     mutationFn: async (payload: CreateTeamPayload) => {
-      await api.post('users/teams/', payload);
+      await api.post("users/teams/", payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
       setTeamModal({ isOpen: false, team: null });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al crear equipo.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al crear equipo.");
     },
   });
 
   const updateTeamMutation = useMutation({
-    mutationFn: async ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: UpdateTeamPayload;
-    }) => {
+    mutationFn: async ({ id, payload }: { id: string; payload: UpdateTeamPayload }) => {
       await api.patch(`users/teams/${id}/`, payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
       setTeamModal({ isOpen: false, team: null });
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al actualizar equipo.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al actualizar equipo.");
     },
   });
 
@@ -290,86 +259,78 @@ export default function UsersPage() {
       await api.delete(`users/teams/${teamId}/`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
-      setDeleteConfirm({ isOpen: false, type: 'team', targetId: '', targetName: '' });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
+      setDeleteConfirm({ isOpen: false, type: "team", targetId: "", targetName: "" });
       if (selectedTeamForDrawer?.id === deleteConfirm.targetId) {
         setIsTeamDrawerOpen(false);
         setSelectedTeamForDrawer(null);
       }
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al eliminar equipo.');
+      const err = apiFailure(_caughtError);
+      alert(err.response?.data?.message || err.response?.data?.detail || "Error al eliminar equipo.");
     },
   });
 
-  // 8. Seed Default Squads
   const seedTeamsMutation = useMutation({
     mutationFn: async () => {
-      const response = await api.post('users/teams/seed-defaults/');
+      const response = await api.post("users/teams/seed-defaults/");
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['teams-list'] });
-      queryClient.invalidateQueries({ queryKey: ['org-members-unified'] });
+      queryClient.invalidateQueries({ queryKey: ["teams-list"] });
+      queryClient.invalidateQueries({ queryKey: ["org-members-unified"] });
       if (data?.message) {
         alert(data.message);
       }
     },
     onError: (_caughtError: unknown) => {
- const err = apiFailure(_caughtError);
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error al aprovisionar cuadrillas sugeridas.');
+      const err = apiFailure(_caughtError);
+      alert(
+        err.response?.data?.message ||
+          err.response?.data?.detail ||
+          "Error al aprovisionar cuadrillas sugeridas."
+      );
     },
   });
 
-  // ================= CALCULATIONS & FILTERING =================
-
   const totalMembers = directory?.meta?.total ?? members.length;
-  const activeMembers = directory?.meta?.counts?.active ?? members.filter((m) => m.status_code === 'active').length;
-  const pendingMembers = directory?.meta?.counts?.pending ?? members.filter((m) => m.status_code === 'pending').length;
-  const revokedMembers = directory?.meta?.counts?.revoked ?? members.filter((m) => m.status_code === 'revoked').length;
+  const activeMembers =
+    directory?.meta?.counts?.active ?? members.filter((m) => m.status_code === "active").length;
+  const pendingMembers =
+    directory?.meta?.counts?.pending ?? members.filter((m) => m.status_code === "pending").length;
+  const revokedMembers =
+    directory?.meta?.counts?.revoked ?? members.filter((m) => m.status_code === "revoked").length;
   const totalTeams = teams.length;
+  const assignedTeamMembers = teams.reduce((acc, t) => acc + (t.member_count || 0), 0);
 
-  const activePercent = totalMembers > 0 ? Math.round((activeMembers / totalMembers) * 100) : 0;
-  const avgTeamMembers =
-    totalTeams > 0
-      ? Math.round((teams.reduce((acc, t) => acc + (t.member_count || 0), 0) / totalTeams) * 10) / 10
-      : 0;
-
-  // Filtered members
   const filteredMembers = members;
 
-  // Bulk selection toggles
   const handleToggleSelect = (m: TeamMember) => {
+    if (m.id === currentUser?.id) return;
     setSelectedIds((prev) =>
       prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id]
     );
   };
 
   const handleSelectAllToggle = () => {
-    if (selectedIds.length === filteredMembers.length && filteredMembers.length > 0) {
+    const selectable = filteredMembers.filter((m) => m.id !== currentUser?.id);
+    if (selectable.length > 0 && selectable.every((m) => selectedIds.includes(m.id))) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredMembers.map((m) => m.id));
+      setSelectedIds(selectable.map((m) => m.id));
     }
   };
 
-  const handleClearSelection = () => {
-    setSelectedIds([]);
-  };
-
-  // Bulk actions trigger
-  const handleBulkAction = (action: 'activate' | 'deactivate' | 'delete') => {
+  const handleBulkAction = (action: "activate" | "deactivate" | "delete") => {
     if (selectedIds.length === 0) return;
-
     const actionText =
-      action === 'activate'
-        ? 'activar'
-        : action === 'deactivate'
-        ? 'suspender / desactivar'
-        : 'eliminar o revocar';
-
+      action === "activate"
+        ? "activar"
+        : action === "deactivate"
+        ? "suspender / desactivar"
+        : "eliminar o revocar";
     if (
       confirm(
         `¿Estás seguro de que deseas ${actionText} los ${selectedIds.length} integrantes seleccionados?`
@@ -379,40 +340,39 @@ export default function UsersPage() {
     }
   };
 
-  // Export to CSV official handler
   const handleExportCSV = async () => {
+    if (isExportingCSV) return;
     setIsExportingCSV(true);
     try {
-      const response = await api.get('organizations/members/export-csv/', {
-        responseType: 'blob',
+      const response = await api.get("organizations/members/export-csv/", {
+        responseType: "blob",
       });
-      const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
       const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
       link.setAttribute(
-        'download',
+        "download",
         `sentinel_usuarios_equipos_${new Date().toISOString().slice(0, 10)}.csv`
       );
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (_caughtError: unknown) {
-      alert('Error al exportar inventario de usuarios y equipos a formato CSV.');
+    } catch {
+      alert("Error al exportar inventario de usuarios y equipos a formato CSV.");
     } finally {
       setIsExportingCSV(false);
     }
   };
 
-  // Toggle active status in 1-clic
   const handleToggleActive = (m: TeamMember) => {
     if (currentUser?.email === m.email) {
-      alert('No puedes desactivar tu propia cuenta actual.');
+      alert("No puedes desactivar tu propia cuenta actual.");
       return;
     }
     if (m.is_invitation) {
-      alert('Esta es una invitación pendiente. Puedes revocarla o reenviarla por correo.');
+      alert("Esta es una invitación pendiente. Puedes revocarla o reenviarla por correo.");
       return;
     }
     updateMutation.mutate({
@@ -421,359 +381,310 @@ export default function UsersPage() {
     });
   };
 
-  // Delete single member trigger
   const handleDeleteMember = (m: TeamMember) => {
     if (currentUser?.email === m.email) {
-      alert('No puedes eliminar tu propio usuario de la organización.');
+      alert("No puedes eliminar tu propio usuario de la organización.");
       return;
     }
     setDeleteConfirm({
       isOpen: true,
-      type: 'member',
+      type: "member",
       targetId: m.id,
       targetName: m.email,
       isInvitation: m.is_invitation,
     });
   };
 
-  // Delete single team trigger
   const handleDeleteTeam = (t: Team) => {
     setDeleteConfirm({
       isOpen: true,
-      type: 'team',
+      type: "team",
       targetId: t.id,
       targetName: t.name,
     });
   };
 
-  // Open drawer
   const handleSelectMemberForDrawer = (m: TeamMember) => {
     setSelectedMemberForDrawer(m);
     setIsDrawerOpen(true);
   };
 
-  // Drawer update wrapper
   const handleDrawerUpdateMember = async (memberId: string, payload: UpdateUserPayload) => {
     await updateMutation.mutateAsync({ id: memberId, payload });
-    // Update local drawer state if needed
     setSelectedMemberForDrawer((prev) => (prev ? { ...prev, ...payload } : null));
   };
 
-  // Team Drawer update wrapper
   const handleDrawerUpdateTeam = async (teamId: string, payload: UpdateTeamPayload) => {
     await updateTeamMutation.mutateAsync({ id: teamId, payload });
   };
 
-  // Toolbar setup
-  const roleCategories: NOCCategoryChip[] = [
-    { id: 'all', label: 'Todos los Roles' },
-    { id: 'admin', label: 'Administrador' },
-    { id: 'operator', label: 'Operador' },
-    { id: 'viewer', label: 'Visualizador' },
+  const statusChips: ToolbarStatusChip[] = [
+    { key: "all", label: "Todos", count: totalMembers, tone: "neutral" },
+    { key: "active", label: "Activos", count: activeMembers, tone: "success" },
+    { key: "pending", label: "Pendientes", count: pendingMembers, tone: "warning" },
+    { key: "revoked", label: "Inactivos", count: revokedMembers, tone: "danger" },
   ];
 
-  const statusPills: NOCStatusPill[] = [
-    { id: 'all', label: 'Todos', count: totalMembers, variant: 'neutral' },
-    { id: 'active', label: 'Activos', count: activeMembers, variant: 'success' },
-    { id: 'pending', label: 'Pendientes', count: pendingMembers, variant: 'warning' },
-    { id: 'revoked', label: 'Inactivos', count: revokedMembers, variant: 'danger' },
-  ];
+  const activeFiltersCount =
+    (roleFilter !== "all" ? 1 : 0) + (teamFilter !== "all" ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setRoleFilter("all");
+    setStatusFilter("all");
+    setTeamFilter("all");
+  };
+
+  const memberDrawerIndex = selectedMemberForDrawer
+    ? filteredMembers.findIndex((m) => m.id === selectedMemberForDrawer.id)
+    : -1;
+
+  const teamDrawerIndex = selectedTeamForDrawer
+    ? teams.findIndex((t) => t.id === selectedTeamForDrawer.id)
+    : -1;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* 1. NOC Header */}
-      <NOCPageHeader queryKeys={["org-members-unified","teams-list"]}
-        title="Usuarios y Equipos"
-        badgeText="SEGURIDAD & ACCESO"
-        description="Administración integral de operadores, cuadrillas de trabajo, invitaciones por correo y control de accesos RBAC"
-        icon={<Users size={28} />}
-
+    <div className="compact-workspace space-y-5 font-sans pb-12 animate-in fade-in duration-300">
+      <NOCPageHeader
+        queryKeys={["org-members-unified", "teams-list"]}
+        title="Usuarios y equipos"
+        description="Administración de operadores, cuadrillas de trabajo, invitaciones y permisos RBAC."
+        icon={<Users size={22} />}
         actions={
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              disabled={isExportingCSV}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-bg-card border border-border-base text-text-main hover:border-accent-green/50 hover:bg-bg-card-hover transition-all disabled:opacity-50"
-            >
-              {isExportingCSV ? (
-                <Loader2 size={13} className="animate-spin text-accent-green" />
-              ) : (
-                <Download size={13} className="text-accent-green" />
-              )}
-              Exportar CSV
-            </button>
-
+          <div className="flex items-center gap-2 flex-wrap">
             <AdminButton
               type="button"
               onClick={() => setTeamModal({ isOpen: true, team: null })}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-bg-card border border-border-base text-text-main hover:border-accent-purple/50 hover:bg-bg-card-hover transition-all"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:border-accent transition-colors cursor-pointer"
             >
-              <Layers size={13} className="text-accent-purple" />
-              Nuevo Equipo
+              <Layers size={14} />
+              <span>Nuevo equipo</span>
             </AdminButton>
 
             <AdminButton
               type="button"
-              onClick={() => setUserModal({ isOpen: true, mode: 'invite', member: null })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-accent-green text-accent-fg hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20"
+              onClick={() => setUserModal({ isOpen: true, mode: "direct", member: null })}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:border-accent transition-colors cursor-pointer"
             >
-              <Send size={13} />
-              Invitar por Correo (SMTP)
+              <UserPlus size={14} />
+              <span>Crear usuario</span>
             </AdminButton>
 
             <AdminButton
               type="button"
-              onClick={() => setUserModal({ isOpen: true, mode: 'direct', member: null })}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-bg-card border border-border-base text-text-main hover:border-accent-blue/50 hover:bg-bg-card-hover transition-all"
+              onClick={() => setUserModal({ isOpen: true, mode: "invite", member: null })}
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent/90 transition-colors cursor-pointer"
             >
-              <UserPlus size={13} className="text-accent-blue" />
-              Crear Usuario
+              <Send size={14} />
+              <span>Invitar por correo</span>
             </AdminButton>
           </div>
         }
       />
 
-      {/* 2. Top KPI Cards */}
-      <NOCKpiGrid columns={4}>
-        {/* KPI 1: Total Integrantes */}
-        <NOCKpiCard
-          title="Total Integrantes"
-          icon={<Users size={16} className="text-accent-blue" />}
-          badge={{
-            text: `${totalMembers} registros`,
-            variant: 'neutral',
-          }}
-          value={totalMembers}
-          valueColor="text-text-main"
-          valueSuffix="en organización"
-          subtitle="Directorio unificado de operadores"
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Usuarios activos</span>
-              <span className="font-mono text-text-main font-medium">
-                {activeMembers} habilitados
-              </span>
-            </div>
-          }
-        />
-
-        {/* KPI 2: Cuentas Activas */}
-        <NOCKpiCard
-          title="Cuentas Activas"
-          icon={<CheckCircle2 size={16} className="text-accent-green" />}
-          badge={{
-            text: `${activePercent}%`,
-            variant: activePercent >= 90 ? 'success' : 'warning',
-          }}
-          value={activeMembers}
-          valueColor="text-accent-green"
-          valueSuffix={`de ${totalMembers} en servicio`}
-          subtitle="Operadores con acceso vigente a la plataforma"
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Estado de acceso</span>
-              <span className="text-accent-green font-medium">
-                {revokedMembers > 0 ? `${revokedMembers} suspendidos` : '100% operativos'}
-              </span>
-            </div>
-          }
-        />
-
-        {/* KPI 3: Invitaciones Pendientes */}
-        <NOCKpiCard
-          title="Invitaciones Pendientes"
-          icon={
-            <Clock
-              size={16}
-              className={pendingMembers > 0 ? 'text-accent-yellow' : 'text-accent-green'}
-            />
-          }
-          badge={{
-            text: pendingMembers > 0 ? `${pendingMembers} por confirmar` : 'Al día',
-            variant: pendingMembers > 0 ? 'warning' : 'neutral',
-          }}
-          value={pendingMembers}
-          valueColor={pendingMembers > 0 ? 'text-accent-yellow' : 'text-text-main'}
-          valueSuffix="enlaces emitidos"
-          subtitle={
-            pendingMembers > 0
-              ? 'Esperando confirmación del enlace seguro'
-              : 'Sin invitaciones pendientes por validar'
-          }
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Magic link SMTP</span>
-              <span
-                className={
-                  pendingMembers > 0
-                    ? 'text-accent-yellow font-medium'
-                    : 'text-accent-green font-medium'
-                }
-              >
-                {pendingMembers > 0 ? 'Token temporal activo' : 'Completadas'}
-              </span>
-            </div>
-          }
-        />
-
-        {/* KPI 4: Equipos de Trabajo */}
-        <NOCKpiCard
-          title="Equipos de Trabajo"
-          icon={<Layers size={16} className="text-accent-purple" />}
-          badge={{
-            text: totalTeams > 0 ? `${totalTeams} cuadrillas` : 'Sin configurar',
-            variant: totalTeams > 0 ? 'info' : 'neutral',
-          }}
-          value={totalTeams}
-          valueColor="text-accent-purple"
-          valueSuffix="squads operativos"
-          subtitle={
-            totalTeams > 0
-              ? `${avgTeamMembers} integrantes promedio por equipo`
-              : 'Organiza operadores en cuadrillas especializadas'
-          }
-          footer={
-            <div className="flex justify-between text-xs text-text-dim">
-              <span>Personal asignado</span>
-              <span className="font-mono text-accent-purple font-medium">
-                {teams.reduce((acc, t) => acc + (t.member_count || 0), 0)} miembros
-              </span>
-            </div>
-          }
-        />
-      </NOCKpiGrid>
-
-      <AdminButton onClick={() => setActiveSection("roles")} className="min-h-11 px-4 border border-border-base rounded-xl">Roles y permisos</AdminButton>
-
-      {/* 3. Section Tabs (Todos los Integrantes vs Equipos de Trabajo) */}
-      <div className="flex items-center justify-between border-b border-border-base pb-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveSection('members')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeSection === 'members'
-                ? 'bg-bg-card border border-border-accent text-text-main shadow-xs'
-                : 'text-text-dim hover:text-text-main hover:bg-bg-card-hover'
-            }`}
-          >
-            <Users size={14} className={activeSection === 'members' ? 'text-accent-green' : ''} />
-            Todos los Integrantes
+      {/* Compact KPI Strip (~64px) */}
+      <div className="w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Integrantes</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">{totalMembers}</span>
+            <span className="text-xs text-muted">{activeMembers} activos</span>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Cuentas activas</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-ok tabular-nums">{activeMembers}</span>
+            <span className="text-xs text-muted">
+              {revokedMembers > 0 ? `${revokedMembers} inactivos` : "Sin suspendidos"}
+            </span>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Invitaciones pendientes</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
             <span
-              className={`px-2 py-0.5 rounded-full text-xs font-mono ${
-                activeSection === 'members'
-                  ? 'bg-accent-green/10 text-accent-green font-bold'
-                  : 'bg-bg-dark text-text-dim'
+              className={`text-lg font-semibold tabular-nums ${
+                pendingMembers > 0 ? "text-warn" : "text-fg"
               }`}
             >
-              {totalMembers}
+              {pendingMembers}
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('teams')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeSection === 'teams'
-                ? 'bg-bg-card border border-border-accent text-text-main shadow-xs'
-                : 'text-text-dim hover:text-text-main hover:bg-bg-card-hover'
-            }`}
-          >
-            <Layers size={14} className={activeSection === 'teams' ? 'text-accent-purple' : ''} />
-            Equipos de Trabajo
-            <span
-              className={`px-2 py-0.5 rounded-full text-xs font-mono ${
-                activeSection === 'teams'
-                  ? 'bg-accent-purple/10 text-accent-purple font-bold'
-                  : 'bg-bg-dark text-text-dim'
-              }`}
-            >
-              {totalTeams}
+            <span className="text-xs text-muted">
+              {pendingMembers > 0 ? "Por confirmar" : "Al día"}
             </span>
-          </button>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-xs text-muted font-medium">Equipos de trabajo</div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-lg font-semibold text-fg tabular-nums">{totalTeams}</span>
+            <span className="text-xs text-muted">{assignedTeamMembers} asignaciones</span>
+          </div>
         </div>
       </div>
 
-      {/* 4. CONTENT ACCORDING TO ACTIVE SECTION */}
-      {activeSection === 'roles' ? <RolesPermissions /> : activeSection === 'teams' ? (
-        <TeamsView
-          teams={teams}
-          onSelectTeam={(team) => {
-            setSelectedTeamForDrawer(team);
-            setIsTeamDrawerOpen(true);
-          }}
-          onCreateTeam={() => setTeamModal({ isOpen: true, team: null })}
-          onEditTeam={(team) => setTeamModal({ isOpen: true, team })}
-          onDeleteTeam={handleDeleteTeam}
-          onManageMembers={(team) => setTeamModal({ isOpen: true, team })}
-          onSeedDefaults={() => seedTeamsMutation.mutate()}
-          isSeeding={seedTeamsMutation.isPending}
-        />
+      {/* Pure Underline Section Tabs */}
+      <div
+        role="tablist"
+        aria-label="Secciones de usuarios y equipos"
+        className="w-full max-w-[1400px] mx-auto flex items-center gap-1 border-b border-border overflow-x-auto"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "members"}
+          onClick={() => setActiveSection("members")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeSection === "members"
+              ? "border-accent text-fg font-semibold"
+              : "border-transparent text-muted hover:text-fg font-medium"
+          }`}
+        >
+          <Users size={14} />
+          <span>Integrantes</span>
+          <span className="font-mono text-[11px] text-muted tabular-nums">({totalMembers})</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "teams"}
+          onClick={() => setActiveSection("teams")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeSection === "teams"
+              ? "border-accent text-fg font-semibold"
+              : "border-transparent text-muted hover:text-fg font-medium"
+          }`}
+        >
+          <Layers size={14} />
+          <span>Equipos de trabajo</span>
+          <span className="font-mono text-[11px] text-muted tabular-nums">({totalTeams})</span>
+        </button>
+
+        {canManage && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === "roles"}
+            onClick={() => setActiveSection("roles")}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
+              activeSection === "roles"
+                ? "border-accent text-fg font-semibold"
+                : "border-transparent text-muted hover:text-fg font-medium"
+            }`}
+          >
+            <Shield size={14} />
+            <span>Roles y permisos</span>
+          </button>
+        )}
+      </div>
+
+      {activeSection === "roles" ? (
+        <RolesPermissions />
+      ) : activeSection === "teams" ? (
+        isLoadingTeams ? (
+          <ModuleListSkeleton
+            viewMode="grid"
+            count={6}
+            hasCheckbox={false}
+            label="Cargando equipos de trabajo..."
+          />
+        ) : (
+          <TeamsView
+            teams={teams}
+            onSelectTeam={(team) => {
+              setSelectedTeamForDrawer(team);
+              setIsTeamDrawerOpen(true);
+            }}
+            onCreateTeam={() => setTeamModal({ isOpen: true, team: null })}
+            onEditTeam={(team) => setTeamModal({ isOpen: true, team })}
+            onDeleteTeam={handleDeleteTeam}
+            onManageMembers={(team) => setTeamModal({ isOpen: true, team })}
+            onSeedDefaults={() => seedTeamsMutation.mutate()}
+            isSeeding={seedTeamsMutation.isPending}
+          />
+        )
       ) : (
         <div className="space-y-4">
-          {/* NOC Toolbar with Search, Categories (Roles), Status Pills, View Mode Switcher and Team Filter */}
-          <NOCToolbar
-            searchTerm={searchTerm}
+          <ModuleToolbar
+            testId="users-toolbar"
+            search={searchTerm}
             onSearchChange={setSearchTerm}
-            searchPlaceholder="Buscar por nombre, correo electrónico o equipo..."
-            categories={roleCategories}
-            categoryLabel="Rol:"
-            selectedCategory={roleFilter}
-            onCategoryChange={setRoleFilter}
-            statusPills={statusPills}
-            selectedStatus={statusFilter}
-            onStatusChange={setStatusFilter}
+            searchPlaceholder="Buscar por nombre, correo o equipo..."
+            searchAriaLabel="Buscar integrantes"
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            statusChips={statusChips}
+            activeFiltersCount={activeFiltersCount}
+            onResetFilters={handleResetFilters}
+            density={density}
+            onDensityChange={setDensity}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
-            extraFilters={
-              teams.length > 0 ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-text-dim font-mono flex items-center gap-1">
-                    <Filter size={11} /> Equipo:
-                  </span>
+            onExportCSV={handleExportCSV}
+            canExport={!isExportingCSV && totalMembers > 0}
+            filterContent={
+              <div className="space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-muted">Rol</span>
                   <select
-                    value={teamFilter}
-                    onChange={(e) => setTeamFilter(e.target.value)}
-                    className="bg-bg-dark border border-border-base rounded-full px-3 py-1.5 text-xs text-text-main focus:outline-none focus:border-accent-green"
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    className="w-full rounded-xl bg-surface-2 border border-border-input px-3 py-1.5 text-xs text-fg focus-visible:outline-none focus-visible:border-accent"
                   >
-                    <option value="all">Todos los Equipos</option>
-                    {teams.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                      </option>
-                    ))}
+                    <option value="all">Todos los roles</option>
+                    <option value="admin">Administrador</option>
+                    <option value="operator">Operador</option>
+                    <option value="viewer">Visualizador</option>
                   </select>
-                </div>
-              ) : null
+                </label>
+
+                {teams.length > 0 && (
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-muted">Equipo</span>
+                    <select
+                      value={teamFilter}
+                      onChange={(e) => setTeamFilter(e.target.value)}
+                      className="w-full rounded-xl bg-surface-2 border border-border-input px-3 py-1.5 text-xs text-fg focus-visible:outline-none focus-visible:border-accent"
+                    >
+                      <option value="all">Todos los equipos</option>
+                      {teams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             }
           />
 
-          {/* Sticky Bulk Action Bar */}
           <NOCBulkActionBar
             selectedCount={selectedIds.length}
-            onClearSelection={handleClearSelection}
+            onClearSelection={() => setSelectedIds([])}
             itemLabel="integrante"
             actions={
               <>
                 <AdminButton
                   type="button"
-                  onClick={() => handleBulkAction('activate')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent-green/10 text-accent-green hover:bg-accent-green/20 transition-all border border-accent-green/30"
+                  onClick={() => handleBulkAction("activate")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-ok/10 text-ok hover:bg-ok/20 transition-colors border border-ok/30 cursor-pointer"
                 >
-                  <Power size={12} /> Habilitar Cuentas
+                  <Power size={12} /> Habilitar
                 </AdminButton>
                 <AdminButton
                   type="button"
-                  onClick={() => handleBulkAction('deactivate')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent-yellow/10 text-accent-yellow hover:bg-accent-yellow/20 transition-all border border-accent-yellow/30"
+                  onClick={() => handleBulkAction("deactivate")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-warn/10 text-warn hover:bg-warn/20 transition-colors border border-warn/30 cursor-pointer"
                 >
-                  <Power size={12} /> Suspender Cuentas
+                  <Power size={12} /> Suspender
                 </AdminButton>
                 <AdminButton
                   type="button"
-                  onClick={() => handleBulkAction('delete')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent-red/10 text-accent-red hover:bg-accent-red/20 transition-all border border-accent-red/30"
+                  onClick={() => handleBulkAction("delete")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-down/10 text-down hover:bg-down/20 transition-colors border border-down/30 cursor-pointer"
                 >
                   <Trash2 size={12} /> Eliminar / Revocar
                 </AdminButton>
@@ -781,58 +692,48 @@ export default function UsersPage() {
             }
           />
 
-          {/* Members Content: Table vs Grid */}
           {isLoadingMembers ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3 text-text-dim">
-              <Loader2 size={28} className="animate-spin text-accent-green" />
-              <p className="text-xs font-mono">Cargando directorio de usuarios y equipos...</p>
-            </div>
+            <ModuleListSkeleton
+              viewMode={viewMode}
+              density={density}
+              count={6}
+              columns={4}
+              hasCheckbox
+              label="Cargando directorio de usuarios y equipos..."
+            />
           ) : filteredMembers.length === 0 ? (
-            <div className="bg-bg-card border border-border-base rounded-2xl p-12 text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-accent-green/10 border border-accent-green/20 text-accent-green flex items-center justify-center mx-auto">
-                <Users size={28} />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-text-main">
-                  No se encontraron integrantes
-                </h3>
-                <p className="text-xs text-text-dim max-w-md mx-auto mt-1">
-                  {searchTerm || roleFilter !== 'all' || statusFilter !== 'all' || teamFilter !== 'all'
-                    ? 'No hay registros que coincidan con los filtros aplicados. Intenta restablecer la búsqueda.'
-                    : 'Aún no hay integrantes registrados en esta organización.'}
-                </p>
-              </div>
-              {(searchTerm || roleFilter !== 'all' || statusFilter !== 'all' || teamFilter !== 'all') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchTerm('');
-                    setRoleFilter('all');
-                    setStatusFilter('all');
-                    setTeamFilter('all');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-bg-dark border border-border-base text-text-main hover:bg-bg-card transition-colors"
-                >
-                  Restablecer Filtros
-                </button>
-              )}
-            </div>
-          ) : viewMode === 'table' ? (
+            <EmptyState
+              icon={Users}
+              title="No se encontraron integrantes"
+              description={
+                searchTerm || roleFilter !== "all" || statusFilter !== "all" || teamFilter !== "all"
+                  ? "No hay registros que coincidan con los filtros aplicados."
+                  : "Aún no hay integrantes registrados en esta organización."
+              }
+              actionLabel={
+                searchTerm || roleFilter !== "all" || statusFilter !== "all" || teamFilter !== "all"
+                  ? "Limpiar filtros"
+                  : undefined
+              }
+              onAction={handleResetFilters}
+            />
+          ) : viewMode === "table" ? (
             <UserTableView
               members={filteredMembers}
               selectedIds={selectedIds}
+              density={density}
               onToggleSelect={handleToggleSelect}
               onSelectAllToggle={handleSelectAllToggle}
               onSelectMember={handleSelectMemberForDrawer}
               onToggleActive={handleToggleActive}
-              onEdit={(m) => setUserModal({ isOpen: true, mode: 'edit', member: m })}
+              onEdit={(m) => setUserModal({ isOpen: true, mode: "edit", member: m })}
               onDelete={handleDeleteMember}
               onResendInvite={(m) => resendInviteMutation.mutate(m.id)}
               currentUserId={currentUser?.id}
               resendingId={resendingId}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="w-full max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredMembers.map((member) => (
                 <UserCard
                   key={member.id}
@@ -841,7 +742,7 @@ export default function UsersPage() {
                   onToggleSelect={handleToggleSelect}
                   onSelectMember={handleSelectMemberForDrawer}
                   onToggleActive={handleToggleActive}
-                  onEdit={(m) => setUserModal({ isOpen: true, mode: 'edit', member: m })}
+                  onEdit={(m) => setUserModal({ isOpen: true, mode: "edit", member: m })}
                   onDelete={handleDeleteMember}
                   onResendInvite={(m) => resendInviteMutation.mutate(m.id)}
                   currentUserId={currentUser?.id}
@@ -850,10 +751,21 @@ export default function UsersPage() {
               ))}
             </div>
           )}
+
+          <div className="w-full max-w-[1400px] mx-auto">
+            <DirectoryPagination
+              directory={{
+                page,
+                setPage,
+                meta: directory?.meta,
+                isFetching: isFetchingMembers,
+                isError: isErrorMembers,
+              }}
+            />
+          </div>
         </div>
       )}
 
-      {/* 5. SLIDE-OVER DRAWER (4 Pestañas) */}
       <UserDetailDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
@@ -865,9 +777,20 @@ export default function UsersPage() {
         onDelete={handleDeleteMember}
         currentUserId={currentUser?.id}
         isResending={resendingId === selectedMemberForDrawer?.id}
+        hasPrev={memberDrawerIndex > 0}
+        hasNext={memberDrawerIndex >= 0 && memberDrawerIndex < filteredMembers.length - 1}
+        onPrev={() => {
+          if (memberDrawerIndex > 0) {
+            setSelectedMemberForDrawer(filteredMembers[memberDrawerIndex - 1]);
+          }
+        }}
+        onNext={() => {
+          if (memberDrawerIndex >= 0 && memberDrawerIndex < filteredMembers.length - 1) {
+            setSelectedMemberForDrawer(filteredMembers[memberDrawerIndex + 1]);
+          }
+        }}
       />
 
-      {/* 5.1 TEAM SLIDE-OVER DRAWER (4 Pestañas) */}
       <TeamDetailDrawer
         isOpen={isTeamDrawerOpen}
         onClose={() => setIsTeamDrawerOpen(false)}
@@ -879,12 +802,21 @@ export default function UsersPage() {
           setIsTeamDrawerOpen(false);
           setTeamModal({ isOpen: true, team });
         }}
+        hasPrev={teamDrawerIndex > 0}
+        hasNext={teamDrawerIndex >= 0 && teamDrawerIndex < teams.length - 1}
+        onPrev={() => {
+          if (teamDrawerIndex > 0) setSelectedTeamForDrawer(teams[teamDrawerIndex - 1]);
+        }}
+        onNext={() => {
+          if (teamDrawerIndex >= 0 && teamDrawerIndex < teams.length - 1) {
+            setSelectedTeamForDrawer(teams[teamDrawerIndex + 1]);
+          }
+        }}
       />
 
-      {/* 6. USER MODAL (Invite / Direct / Edit) */}
       <UserFormModal
         isOpen={userModal.isOpen}
-        onClose={() => setUserModal({ isOpen: false, mode: 'invite', member: null })}
+        onClose={() => setUserModal({ isOpen: false, mode: "invite", member: null })}
         mode={userModal.mode}
         editingMember={userModal.member}
         availableTeams={teams}
@@ -904,9 +836,6 @@ export default function UsersPage() {
         }
       />
 
-      {activeSection === "members" && <DirectoryPagination meta={directory?.meta} onPage={setPage} />}
-
-      {/* 7. TEAM MODAL (Create / Edit Squads) */}
       <TeamFormModal
         isOpen={teamModal.isOpen}
         onClose={() => setTeamModal({ isOpen: false, team: null })}
@@ -925,31 +854,30 @@ export default function UsersPage() {
         isLoading={createTeamMutation.isPending || updateTeamMutation.isPending}
       />
 
-      {/* 8. CONFIRM DELETE MODAL */}
       <ConfirmDelete
         isOpen={deleteConfirm.isOpen}
         title={
-          deleteConfirm.type === 'team'
-            ? 'Eliminar Equipo de Trabajo'
+          deleteConfirm.type === "team"
+            ? "Eliminar equipo de trabajo"
             : deleteConfirm.isInvitation
-            ? 'Revocar Invitación'
-            : 'Eliminar Usuario'
+            ? "Revocar invitación"
+            : "Eliminar usuario"
         }
         itemName={deleteConfirm.targetName}
         isDeleting={
-          deleteConfirm.type === 'team'
+          deleteConfirm.type === "team"
             ? deleteTeamMutation.isPending
             : deleteMemberMutation.isPending
         }
         onConfirm={() => {
-          if (deleteConfirm.type === 'team') {
+          if (deleteConfirm.type === "team") {
             deleteTeamMutation.mutate(deleteConfirm.targetId);
           } else {
             deleteMemberMutation.mutate(deleteConfirm.targetId);
           }
         }}
         onClose={() =>
-          setDeleteConfirm({ isOpen: false, type: 'member', targetId: '', targetName: '' })
+          setDeleteConfirm({ isOpen: false, type: "member", targetId: "", targetName: "" })
         }
       />
     </div>

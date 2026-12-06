@@ -2,6 +2,12 @@ import { useProfileWorkspace } from './workspaces/useProfileWorkspace';
 import { useTheme } from '../hooks/useTheme';
 import ConfirmDelete from '../components/common/ConfirmDelete';
 import NOCPageHeader from '../components/common/noc/NOCPageHeader';
+import {
+  ModuleListSkeleton,
+  StatusPill,
+  formatExactDate,
+  formatUserDateTime,
+} from '../components/common/module';
 import PasswordStrengthMeter from '../components/profile/PasswordStrengthMeter';
 import CreateTokenModal from '../components/profile/CreateTokenModal';
 import ChangeEmailForm from '../components/profile/ChangeEmailForm';
@@ -58,28 +64,63 @@ export default function ProfilePage() {
 
   if (isLoadingMe) {
     return (
-      <div className="flex items-center justify-center py-28 text-text-muted">
-        <Loader2 className="animate-spin text-accent-green mr-3" size={28} />
-        <span className="font-mono text-xs">Cargando perfil operativo...</span>
+      <div
+        role="status"
+        aria-label="Cargando perfil operativo..."
+        className="compact-workspace space-y-5 font-sans pb-12 animate-pulse"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-6 w-48 rounded-md bg-surface-2" />
+            <div className="h-3.5 w-80 rounded-md bg-surface-2/70" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-28 rounded-full bg-surface-2" />
+            <div className="h-8 w-28 rounded-full bg-surface-2" />
+          </div>
+        </div>
+        <div className="flex gap-4 border-b border-border pb-3">
+          <div className="h-4 w-32 rounded bg-surface-2" />
+          <div className="h-4 w-28 rounded bg-surface-2" />
+          <div className="h-4 w-28 rounded bg-surface-2" />
+          <div className="h-4 w-24 rounded bg-surface-2" />
+        </div>
+        <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-surface-2 shrink-0" />
+            <div className="space-y-2 flex-1">
+              <div className="h-4 w-48 rounded bg-surface-2" />
+              <div className="h-3 w-64 rounded bg-surface-2/70" />
+            </div>
+          </div>
+        </div>
+        <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="h-11 rounded-xl bg-surface-2" />
+            <div className="h-11 rounded-xl bg-surface-2" />
+            <div className="h-11 rounded-xl bg-surface-2" />
+            <div className="h-11 rounded-xl bg-surface-2" />
+          </div>
+        </div>
+        <span className="sr-only">Cargando perfil operativo...</span>
       </div>
     );
   }
 
 
   return (
-    <div className="space-y-6 w-full pb-12 animate-in fade-in duration-300">
+    <div className="compact-workspace space-y-5 w-full font-sans pb-12 animate-in fade-in duration-300">
       {/* 1. Header con NOCPageHeader */}
       <NOCPageHeader
-        title="Perfil de Usuario"
-        badgeText="IDENTIDAD & SEGURIDAD"
-        description="Gestión de credenciales, cuadrillas operativas, preferencias del sistema y tokens de integración"
-        icon={<UserIcon size={26} className="text-accent-green" />}
+        title="Mi perfil"
+        description="Gestión de credenciales, cuadrillas operativas, preferencias del sistema y tokens de integración."
+        icon={<UserIcon size={22} />}
         actions={
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => refetchMe()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-base bg-bg-card hover:bg-bg-card-hover text-text-dim hover:text-text-main text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border-input bg-surface hover:border-accent text-fg text-xs font-medium transition-colors cursor-pointer"
               title="Refrescar datos del perfil"
             >
               <RefreshCw size={13} />
@@ -88,64 +129,76 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => logout()}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-accent-red/30 bg-accent-red/10 text-accent-red hover:bg-accent-red/20 text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-down/30 bg-down/10 text-down hover:bg-down/20 text-xs font-semibold transition-colors cursor-pointer"
               title="Cerrar sesión en este dispositivo"
             >
               <LogOut size={13} />
-              <span>Cerrar Sesión</span>
+              <span>Cerrar sesión</span>
             </button>
           </div>
         }
       />
 
-      {/* 2. Selector de 5 Pestañas Temáticas */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-bg-card border border-border-base rounded-2xl overflow-x-auto">
+      {/* 2. Selector de 5 Pestañas Subrayadas */}
+      <div
+        role="tablist"
+        aria-label="Secciones de perfil"
+        className="flex items-center gap-1 border-b border-border overflow-x-auto"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'personal'}
           onClick={() => setActiveTab('personal')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'personal'
-              ? 'bg-accent-green/15 text-accent-green border border-accent-green/30 shadow-xs'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
           <UserIcon size={14} />
-          <span>Datos Personales & Cuadrillas</span>
+          <span>Datos personales</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'security'}
           onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'security'
-              ? 'bg-accent-green/15 text-accent-green border border-accent-green/30 shadow-xs'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
           <Lock size={14} />
-          <span>Seguridad & Contraseña</span>
+          <span>Seguridad y contraseña</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'preferences'}
           onClick={() => setActiveTab('preferences')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'preferences'
-              ? 'bg-accent-green/15 text-accent-green border border-accent-green/30 shadow-xs'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
           <Sliders size={14} />
-          <span>Preferencias Operativas</span>
+          <span>Preferencias</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'tokens'}
           onClick={() => setActiveTab('tokens')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'tokens'
-              ? 'bg-accent-green/15 text-accent-green border border-accent-green/30 shadow-xs'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
           <Key size={14} />
@@ -154,15 +207,17 @@ export default function ProfilePage() {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'activity'}
           onClick={() => setActiveTab('activity')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs border-0 border-b-2 transition-colors cursor-pointer shrink-0 ${
             activeTab === 'activity'
-              ? 'bg-accent-green/15 text-accent-green border border-accent-green/30 shadow-xs'
-              : 'text-text-muted hover:text-text-main hover:bg-bg-dark'
+              ? 'border-accent text-fg font-semibold'
+              : 'border-transparent text-muted hover:text-fg font-medium'
           }`}
         >
           <Activity size={14} />
-          <span>Bitácora de Actividad</span>
+          <span>Bitácora de actividad</span>
         </button>
       </div>
 
@@ -686,11 +741,15 @@ export default function ProfilePage() {
                       En línea
                     </span>
                   </div>
-                  <div className="text-xs text-text-dim font-mono">
+                  <div className="text-xs text-muted font-mono">
                     Último login:{' '}
-                    {meData?.last_login
-                      ? new Date(meData.last_login).toLocaleString('es-ES')
-                      : 'Sesión activa'}
+                    {meData?.last_login ? (
+                      <span title={formatExactDate(meData.last_login)}>
+                        {formatUserDateTime(meData.last_login)}
+                      </span>
+                    ) : (
+                      'Sesión activa'
+                    )}
                   </div>
                 </div>
 
@@ -846,7 +905,7 @@ export default function ProfilePage() {
                     onChange={(e) => setSoundAlerts(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-border-base peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent-green"></div>
+                  <div className="w-11 h-6 bg-border-input peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent-fg after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
                 </label>
               </div>
             </div>
@@ -928,84 +987,75 @@ export default function ProfilePage() {
           </div>
 
           {isLoadingTokens ? (
-            <div className="flex items-center justify-center py-16 text-text-dim font-mono text-xs">
-              <RefreshCw className="animate-spin text-accent-green mr-2" size={20} />
-              Cargando API tokens...
-            </div>
+            <ModuleListSkeleton
+              embedded
+              viewMode="table"
+              density="compact"
+              count={3}
+              columns={2}
+              hasCheckbox={false}
+              label="Cargando API tokens..."
+            />
           ) : apiTokens.length > 0 ? (
             <div className="space-y-3 font-sans text-xs">
               {apiTokens.map((t) => {
                 return (
                   <div
                     key={t.id}
-                    className="p-4 bg-bg-dark border border-border-base rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors hover:border-border-accent"
+                    className="p-4 bg-surface-2/60 border border-border rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors hover:border-border-input"
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-text-main text-sm">{t.name}</span>
+                        <span className="font-semibold text-fg text-sm">{t.name}</span>
 
-                        {/* Scope Badge */}
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                            t.scope === 'read'
-                              ? 'bg-accent-blue/10 border-accent-blue/30 text-accent-blue'
-                              : 'bg-accent-green/10 border-accent-green/30 text-accent-green'
-                          }`}
-                        >
-                          {t.scope === 'read' ? 'Solo Lectura' : 'Full Access'}
-                        </span>
+                        <StatusPill
+                          tone={t.scope === 'read' ? 'neutral' : 'success'}
+                          shape={t.scope === 'read' ? 'clock' : 'check'}
+                          label={t.scope === 'read' ? 'Solo lectura' : 'Full access'}
+                          size="xs"
+                        />
 
-                        {/* Expiry Badge */}
                         {t.is_expired ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-accent-red/10 border border-accent-red/30 text-accent-red">
-                            Expirado
-                          </span>
+                          <StatusPill tone="danger" shape="error" label="Expirado" size="xs" />
                         ) : t.expires_at ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warn/10 border border-warn/30 text-warn">
-                            Vence:{' '}
-                            {new Date(t.expires_at).toLocaleDateString('es-ES', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                            })}
+                          <span
+                            className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warn/10 border border-warn/30 text-warn"
+                            title={formatExactDate(t.expires_at)}
+                          >
+                            Vence: {formatUserDateTime(t.expires_at)}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-bg-card border border-border-base text-text-dim">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-surface border border-border text-muted">
                             Permanente
                           </span>
                         )}
                       </div>
 
-                      <div className="text-text-dim text-xs flex items-center gap-3 font-mono">
-                        <span>
-                          Creado:{' '}
-                          {new Date(t.created_at).toLocaleDateString('es-ES', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })}
+                      <div className="text-muted text-xs flex items-center gap-3 flex-wrap">
+                        <span title={formatExactDate(t.created_at)}>
+                          Creado: {formatUserDateTime(t.created_at)}
                         </span>
-                        <span>•</span>
-                        <span>
+                        <span>·</span>
+                        <span title={t.last_used_at ? formatExactDate(t.last_used_at) : undefined}>
                           Último uso:{' '}
                           {t.last_used_at
-                            ? new Date(t.last_used_at).toLocaleDateString('es-ES')
+                            ? formatUserDateTime(t.last_used_at)
                             : 'Nunca utilizado'}
                         </span>
                       </div>
                     </div>
 
-                    {/* Token String & Quick Actions */}
                     <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-                      <div className="bg-bg-card border border-border-base px-3 py-1.5 rounded-xl font-mono text-xs text-accent-green select-all truncate max-w-[240px]">
+                      <div className="bg-surface border border-border px-3 py-1.5 rounded-xl font-mono text-xs text-accent select-all truncate max-w-[240px]">
                         {t.token_prefix}••••••••••••••••
                       </div>
 
                       <button
                         type="button"
                         onClick={() => setDeleteTokenTarget(t)}
-                        className="p-2 bg-accent-red/10 border border-accent-red/30 text-accent-red hover:bg-accent-red hover:text-fg rounded-xl transition-colors cursor-pointer"
+                        className="p-2 bg-down/10 border border-down/30 text-down hover:bg-down hover:text-accent-fg rounded-xl transition-colors cursor-pointer"
                         title="Revocar token"
+                        aria-label={`Revocar token ${t.name}`}
                       >
                         <Trash2 size={15} />
                       </button>

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../services/api";
 import { errorMessage } from "../../services/errors";
 import { useMemberDirectory } from "../../hooks/useMemberDirectory";
-import DirectoryPagination from "./DirectoryPagination";
+import { DirectoryPagination } from "../common/module";
 
 type Permission =
   paths["/api/v1/users/authorization-catalog/"]["get"]["responses"][200]["content"]["application/json"]["data"][number];
@@ -66,7 +66,7 @@ export default function RolesPermissions() {
       void cache.invalidateQueries({ queryKey: ["organization-roles"] });
       void cache.invalidateQueries({ queryKey: ["user-authorization"] });
       setNotice(
-        "Rol guardado. Las sesiones con cambios de acceso fueron invalidadas.",
+        "Rol guardado. Las sesiones con cambios de acceso fueron invalidadas."
       );
       setRoleReason("");
       setConfirmed(false);
@@ -88,7 +88,7 @@ export default function RolesPermissions() {
       });
       void cache.invalidateQueries({ queryKey: ["org-members-unified"] });
       setNotice(
-        "Autorización actualizada y auditada. El integrante debe volver a iniciar sesión si cambió su acceso.",
+        "Autorización actualizada y auditada. El integrante debe volver a iniciar sesión si cambió su acceso."
       );
       setReason("");
       setConfirmed(false);
@@ -109,24 +109,36 @@ export default function RolesPermissions() {
               .flatMap((r) =>
                 r.permissions
                   .map((p) => p.code)
-                  .filter((code) => catalog.data?.some((p) => p.code === code)),
-              ),
+                  .filter((code) => catalog.data?.some((p) => p.code === code))
+              )
           ),
         ];
+
+  const inputClass =
+    "mt-1 block w-full min-h-10 rounded-xl bg-surface-2 border border-border-input px-3 py-2 text-xs text-fg focus-visible:outline-none focus-visible:border-accent";
+
   return (
-    <section className="space-y-5">
-      <h2 className="text-lg font-bold">Roles y permisos</h2>
-      <p className="text-sm text-text-muted">
-        Los roles guardados permanecen inactivos hasta activar permisos
-        personalizados por integrante. La administración sigue reservada a
-        administradores.
-      </p>
-      <p role="status" className="text-sm">
-        {notice}
-      </p>
+    <section className="w-full max-w-[1400px] mx-auto space-y-5">
+      <div>
+        <h2 className="text-base font-semibold text-fg">Roles y permisos</h2>
+        <p className="text-xs text-muted mt-0.5">
+          Los roles guardados permanecen inactivos hasta activar permisos personalizados por integrante. La administración sigue reservada a administradores.
+        </p>
+      </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="rounded-xl border border-border bg-surface px-4 py-2.5 text-xs text-fg"
+        >
+          {notice}
+        </p>
+      )}
+
       {(catalog.isError || roleList.isError || directory.isError) && (
         <button
-          className="min-h-11"
+          type="button"
+          className="inline-flex items-center px-3.5 py-2 rounded-full border border-border-input bg-surface text-xs font-medium text-fg hover:border-accent cursor-pointer"
           onClick={() => {
             void catalog.refetch();
             void roleList.refetch();
@@ -136,36 +148,35 @@ export default function RolesPermissions() {
           Reintentar carga de permisos
         </button>
       )}
-      <div className="grid gap-6 xl:grid-cols-2">
+
+      <div className="grid gap-5 xl:grid-cols-2">
         <form
-          className="space-y-4 p-5 border border-border-base rounded-2xl"
+          className="space-y-4 p-5 bg-surface border border-border rounded-2xl shadow-sm"
           onSubmit={(e) => {
             e.preventDefault();
             saveRole.mutate();
           }}
         >
-          <h3 className="font-semibold">Configurar rol operativo</h3>
-          <p className="text-sm text-text-muted">
-            Cambiar los permisos de un rol invalida las sesiones de integrantes
-            en modo personalizado cuyo acceso cambie.
-          </p>
-          <label className="block">
+          <div>
+            <h3 className="text-sm font-semibold text-fg">Configurar rol operativo</h3>
+            <p className="text-xs text-muted mt-0.5">
+              Cambiar los permisos de un rol invalida las sesiones de integrantes en modo personalizado cuyo acceso cambie.
+            </p>
+          </div>
+
+          <label className="block text-xs font-medium text-muted">
             Rol
             <select
-              className="block min-h-11 w-full bg-bg-dark"
+              className={inputClass}
               value={roleId}
               onChange={(e) => {
-                const role = roleList.data?.find(
-                  (r) => r.id === e.target.value,
-                );
+                const role = roleList.data?.find((r) => r.id === e.target.value);
                 setRoleId(e.target.value);
                 setName(role?.name || "");
                 setCodes(
                   role?.permissions
                     .map((p) => p.code)
-                    .filter((code) =>
-                      catalog.data?.some((p) => p.code === code),
-                    ) || [],
+                    .filter((code) => catalog.data?.some((p) => p.code === code)) || []
                 );
               }}
             >
@@ -177,31 +188,32 @@ export default function RolesPermissions() {
               ))}
             </select>
           </label>
-          <label className="block">
+
+          <label className="block text-xs font-medium text-muted">
             Nombre
             <input
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <div className="max-h-80 overflow-y-auto">
+
+          <div className="max-h-72 overflow-y-auto rounded-xl border border-border bg-surface-2/40 p-3 space-y-3">
             {Object.entries(
-              (catalog.data || []).reduce<Record<string, Permission[]>>(
-                (groups, p) => {
-                  (groups[p.module] ||= []).push(p);
-                  return groups;
-                },
-                {},
-              ),
+              (catalog.data || []).reduce<Record<string, Permission[]>>((groups, p) => {
+                (groups[p.module] ||= []).push(p);
+                return groups;
+              }, {})
             ).map(([module, entries]) => (
-              <fieldset className="mb-3" key={module}>
-                <legend className="font-semibold">{module}</legend>
+              <fieldset className="space-y-1" key={module}>
+                <legend className="text-xs font-semibold text-fg uppercase tracking-wider mb-1">
+                  {module}
+                </legend>
                 {entries?.map((p) => (
                   <label
                     key={p.code}
-                    className="flex min-h-11 items-center gap-2 text-sm"
+                    className="flex min-h-8 items-center gap-2 text-xs text-fg cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -214,17 +226,20 @@ export default function RolesPermissions() {
               </fieldset>
             ))}
           </div>
-          <label className="block">
+
+          <label className="block text-xs font-medium text-muted">
             Motivo del cambio
             <input
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               required
               value={roleReason}
               onChange={(e) => setRoleReason(e.target.value)}
             />
           </label>
+
           <button
-            className="min-h-11 px-4 rounded-xl bg-accent-green text-accent-fg disabled:opacity-50 disabled:cursor-not-allowed"
+            type="submit"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-full text-xs font-semibold bg-accent text-accent-fg hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             disabled={
               saveRole.isPending ||
               !catalog.isSuccess ||
@@ -233,21 +248,23 @@ export default function RolesPermissions() {
               !roleReason.trim()
             }
           >
-            {saveRole.isPending ? "Guardando rol…" : "Guardar rol"}
+            {saveRole.isPending ? "Guardando rol..." : "Guardar rol"}
           </button>
         </form>
+
         <form
-          className="space-y-4 p-5 border border-border-base rounded-2xl"
+          className="space-y-4 p-5 bg-surface border border-border rounded-2xl shadow-sm"
           onSubmit={(e) => {
             e.preventDefault();
             if (confirmed) saveAccess.mutate();
           }}
         >
-          <h3 className="font-semibold">Acceso efectivo de un integrante</h3>
-          <label className="block">
+          <h3 className="text-sm font-semibold text-fg">Acceso efectivo de un integrante</h3>
+
+          <label className="block text-xs font-medium text-muted">
             Buscar integrante
             <input
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -255,10 +272,11 @@ export default function RolesPermissions() {
               }}
             />
           </label>
-          <label className="block">
+
+          <label className="block text-xs font-medium text-muted">
             Integrante
             <select
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               required
               value={userId}
               onChange={(e) => {
@@ -277,26 +295,43 @@ export default function RolesPermissions() {
                 ))}
             </select>
           </label>
-          <DirectoryPagination meta={directory.data?.meta} onPage={setPage} />
-          {access.isLoading && <p>Cargando acceso actual…</p>}
+
+          <DirectoryPagination
+            directory={{
+              page,
+              setPage,
+              meta: directory.data?.meta,
+              isFetching: directory.isFetching,
+              isError: directory.isError,
+            }}
+          />
+
+          {access.isLoading && (
+            <p className="text-xs text-muted">Cargando acceso actual...</p>
+          )}
           {access.isError && (
-            <p role="alert">
+            <p role="alert" className="text-xs text-down">
               No se pudo consultar el acceso.{" "}
-              <button type="button" onClick={() => void access.refetch()}>
+              <button
+                type="button"
+                className="underline cursor-pointer"
+                onClick={() => void access.refetch()}
+              >
                 Reintentar
               </button>
             </p>
           )}
           {access.data && (
-            <details>
-              <summary>Acceso actual: {access.data.authorization_mode}</summary>
-              <p className="text-sm break-words">
-                {access.data.effective_permissions.join(", ") ||
-                  "Sin permisos operativos"}
+            <details className="rounded-xl border border-border bg-surface-2/40 p-3 text-xs">
+              <summary className="cursor-pointer font-medium text-fg">
+                Acceso actual: {access.data.authorization_mode}
+              </summary>
+              <p className="text-xs text-muted break-words mt-2">
+                {access.data.effective_permissions.join(", ") || "Sin permisos operativos"}
               </p>
               <button
                 type="button"
-                className="min-h-11"
+                className="mt-2 text-xs font-medium text-accent hover:underline cursor-pointer"
                 onClick={() => {
                   setRoles(access.data.role_ids);
                   setMode(access.data.authorization_mode);
@@ -306,10 +341,11 @@ export default function RolesPermissions() {
               </button>
             </details>
           )}
-          <label className="block">
+
+          <label className="block text-xs font-medium text-muted">
             Modo
             <select
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               value={mode}
               onChange={(e) => {
                 setMode(e.target.value as "legacy" | "custom");
@@ -317,15 +353,17 @@ export default function RolesPermissions() {
               }}
             >
               <option value="legacy">Legacy: lectura actual</option>
-              <option value="custom">
-                Personalizado: sólo permisos asignados
-              </option>
+              <option value="custom">Personalizado: solo permisos asignados</option>
             </select>
           </label>
-          <fieldset>
-            <legend>Roles asignados</legend>
+
+          <fieldset className="space-y-1">
+            <legend className="text-xs font-medium text-muted mb-1">Roles asignados</legend>
             {roleList.data?.map((r) => (
-              <label key={r.id} className="flex min-h-11 items-center gap-2">
+              <label
+                key={r.id}
+                className="flex min-h-8 items-center gap-2 text-xs text-fg cursor-pointer"
+              >
                 <input
                   type="checkbox"
                   checked={roles.includes(r.id)}
@@ -338,32 +376,38 @@ export default function RolesPermissions() {
               </label>
             ))}
           </fieldset>
-          <details open>
-            <summary>Vista previa del acceso resultante</summary>
-            <p className="text-sm break-words">
+
+          <details open className="rounded-xl border border-border bg-surface-2/40 p-3 text-xs">
+            <summary className="cursor-pointer font-medium text-fg">
+              Vista previa del acceso resultante
+            </summary>
+            <p className="text-xs text-muted break-words mt-1.5">
               {preview?.join(", ") || "Sin permisos operativos"}
             </p>
           </details>
-          <label className="block">
+
+          <label className="block text-xs font-medium text-muted">
             Motivo de autorización
             <input
               required
-              className="block w-full min-h-11 bg-bg-dark"
+              className={inputClass}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
-          <label className="flex min-h-11 items-center gap-2">
+
+          <label className="flex min-h-9 items-center gap-2 text-xs text-fg cursor-pointer">
             <input
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
             />
-            Confirmo el acceso de la vista previa y la invalidación de sesiones
-            afectadas.
+            Confirmo el acceso de la vista previa y la invalidación de sesiones afectadas.
           </label>
+
           <button
-            className="min-h-11 px-4 rounded-xl bg-accent-green text-accent-fg disabled:opacity-50 disabled:cursor-not-allowed"
+            type="submit"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-full text-xs font-semibold bg-accent text-accent-fg hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             disabled={
               !catalog.isSuccess ||
               !roleList.isSuccess ||
@@ -374,9 +418,7 @@ export default function RolesPermissions() {
               !access.data
             }
           >
-            {saveAccess.isPending
-              ? "Aplicando autorización…"
-              : "Aplicar autorización"}
+            {saveAccess.isPending ? "Aplicando autorización..." : "Aplicar autorización"}
           </button>
         </form>
       </div>
