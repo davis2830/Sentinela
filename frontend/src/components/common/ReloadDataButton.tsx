@@ -9,14 +9,10 @@ export default function ReloadDataButton({
   queryKeys,
   scanIntervalSeconds,
   compact = false,
-  live = false,
-  paused = false,
 }: {
   queryKeys: string[];
   scanIntervalSeconds?: number;
   compact?: boolean;
-  live?: boolean;
-  paused?: boolean;
 }) {
   const organizationId = useAuthStore((s) => s.user?.organization?.id);
   const client = useQueryClient();
@@ -47,9 +43,7 @@ export default function ReloadDataButton({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-muted">
-      {!compact && (
-        <DataConsultationAge updatedAt={updatedAt} live={live} paused={paused} />
-      )}
+      {!compact && <DataConsultationAge updatedAt={updatedAt} />}
       {failed && (
         <span role="status" className="text-warn">
           Datos parciales. Recarga para reintentar.

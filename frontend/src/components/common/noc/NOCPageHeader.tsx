@@ -27,11 +27,6 @@ export default function NOCPageHeader({
   actions,
   queryKeys,
 }: NOCPageHeaderProps) {
-  const isLive = Boolean(autoRefresh?.enabled && autoRefresh?.ready !== false);
-  const isPaused = Boolean(
-    autoRefresh && (!autoRefresh.enabled || autoRefresh.ready === false)
-  );
-
   return (
     <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
@@ -59,8 +54,6 @@ export default function NOCPageHeader({
                   ? undefined
                   : autoRefresh?.intervalSeconds
               }
-              live={isLive}
-              paused={isPaused}
             />
           )}
           {actions}
