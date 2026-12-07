@@ -277,10 +277,10 @@ export default function IncidentDetailPage() {
 
   return (
     <div className="w-full max-w-[1400px] mx-auto pb-10">
-      {/* TWO-COLUMN OPERATIONAL WORKSPACE FROM THE TOP EDGE (uniform gap-4 & rounded-xl) */}
+      {/* TWO-COLUMN OPERATIONAL WORKSPACE FROM THE TOP EDGE (flush top, uniform gap-4 & rounded-xl) */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
         {/* LEFT COLUMN: Compact header + Tabs/Timeline aligned at the exact same width */}
-        <div className="space-y-4 min-w-0">
+        <div className="flex flex-col gap-4 min-w-0">
           <header className="rounded-xl border border-border bg-surface px-4 py-3.5 sm:px-5 space-y-3">
             {/* Row 1: Breadcrumb + inline active-only no-channels pill + opened timestamp */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -629,34 +629,36 @@ export default function IncidentDetailPage() {
           </section>
         </div>
 
-        {/* RIGHT RAIL (360 px): Flush top alignment, uniform space-y-4, sticky with internal scroll */}
-        <aside className="space-y-4 pb-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto xl:pr-1">
-          <IncidentSLACard incident={incident} variant="full" />
+        {/* RIGHT RAIL (360 px): Flush top (top-0), uniform gap-4, sticky with internal scroll */}
+        <aside className="xl:sticky xl:top-0 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto xl:pr-1">
+          <div className="flex flex-col gap-4 pb-4">
+            <IncidentSLACard incident={incident} variant="full" />
 
-          <IncidentLinkedServiceCard
-            incident={incident}
-            onNavigate={navigate}
-            getModuleRoute={getModuleRouteWithTarget}
-            surfaceClassName="bg-surface"
-          />
+            <IncidentLinkedServiceCard
+              incident={incident}
+              onNavigate={navigate}
+              getModuleRoute={getModuleRouteWithTarget}
+              surfaceClassName="bg-surface"
+            />
 
-          <IncidentPeoplePanel
-            incident={incident}
-            teams={detail.teams}
-            teamAssigneeState={detail.teamAssigneeState}
-            onTeamAssigneeStateChange={detail.setTeamAssigneeState}
-            onTeamChange={detail.handleQuickTeamChange}
-            isSavingTeam={detail.isSavingAssignee}
-            onAcknowledge={detail.handleAcknowledge}
-            isAcknowledging={detail.isAcknowledging}
-            onIncidentUpdated={detail.applyIncidentUpdate}
-            onFilterTimelineByPerson={(actor) => {
-              detail.setTimelineFilterActor(actor);
-              handleTabChange("timeline");
-            }}
-            collapsible
-            defaultOpen={false}
-          />
+            <IncidentPeoplePanel
+              incident={incident}
+              teams={detail.teams}
+              teamAssigneeState={detail.teamAssigneeState}
+              onTeamAssigneeStateChange={detail.setTeamAssigneeState}
+              onTeamChange={detail.handleQuickTeamChange}
+              isSavingTeam={detail.isSavingAssignee}
+              onAcknowledge={detail.handleAcknowledge}
+              isAcknowledging={detail.isAcknowledging}
+              onIncidentUpdated={detail.applyIncidentUpdate}
+              onFilterTimelineByPerson={(actor) => {
+                detail.setTimelineFilterActor(actor);
+                handleTabChange("timeline");
+              }}
+              collapsible
+              defaultOpen={false}
+            />
+          </div>
         </aside>
       </div>
 
