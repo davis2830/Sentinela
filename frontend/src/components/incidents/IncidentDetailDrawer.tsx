@@ -67,7 +67,7 @@ export interface IncidentDetailDrawerProps {
   hasNotificationChannels?: boolean;
   noteInput: string;
   onNoteInputChange: (val: string) => void;
-  onAddNote: (e: React.FormEvent) => void;
+  onAddNote: (e: React.FormEvent, images?: File[]) => void;
   isAddingNote: boolean;
   rcaRootCause: string;
   onRcaRootCauseChange: (val: string) => void;

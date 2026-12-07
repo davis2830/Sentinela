@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import type { IncidentTimelineEvent } from "../../types/incidents";
+import type { IncidentAttachment, IncidentTimelineEvent } from "../../types/incidents";
+import IncidentAttachmentGallery from "./IncidentAttachmentGallery";
 import {
   formatIncidentExactUtc,
   formatIncidentUtcDateTime,
@@ -32,6 +33,8 @@ interface TimelineViewProps {
   events: IncidentTimelineEvent[];
   filterActor?: { userId?: string | null; name: string } | null;
   onClearFilter?: () => void;
+  onDeleteAttachment?: (attachment: IncidentAttachment) => void;
+  deletingAttachmentId?: string | null;
 }
 
 type TimelineItem =
@@ -173,6 +176,8 @@ export default function TimelineView({
   events,
   filterActor,
   onClearFilter,
+  onDeleteAttachment,
+  deletingAttachmentId = null,
 }: TimelineViewProps) {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -344,6 +349,17 @@ export default function TimelineView({
                   <p className="text-xs text-fg leading-relaxed whitespace-pre-wrap">
                     {cleanEventDescription(event)}
                   </p>
+
+                  {event.attachments && event.attachments.length > 0 && (
+                    <div className="mt-2.5">
+                      <IncidentAttachmentGallery
+                        attachments={event.attachments}
+                        size="sm"
+                        onDelete={onDeleteAttachment}
+                        deletingId={deletingAttachmentId}
+                      />
+                    </div>
+                  )}
 
                   {event.old_value && event.new_value && (
                     <div className="mt-2 text-[11px] font-sans inline-flex items-center gap-1.5 text-muted bg-surface px-2.5 py-1 rounded-lg border border-border">

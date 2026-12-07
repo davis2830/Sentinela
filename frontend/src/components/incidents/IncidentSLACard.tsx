@@ -136,7 +136,9 @@ function SLAPlanVsRealTable({ incident }: { incident: Incident }) {
           : undefined,
       actualTitle: incident.acknowledged_at
         ? formatIncidentExactUtc(incident.acknowledged_at)
-        : undefined,
+        : responseBreachedOpen && sla?.response.due_at
+          ? `Límite ${formatIncidentUtcTime(sla.response.due_at)} (${formatIncidentExactUtc(sla.response.due_at)})`
+          : undefined,
       actualCls:
         isImplicitResponse
           ? "text-muted"
@@ -178,7 +180,9 @@ function SLAPlanVsRealTable({ incident }: { incident: Incident }) {
       actualTitle:
         incident.resolved_at || incident.closed_at
           ? formatIncidentExactUtc(incident.resolved_at || incident.closed_at)
-          : undefined,
+          : resolutionBreachedOpen && sla?.resolution.due_at
+            ? `Límite ${formatIncidentUtcTime(sla.resolution.due_at)} (${formatIncidentExactUtc(sla.resolution.due_at)})`
+            : undefined,
       actualCls:
         incident.resolved_at || incident.closed_at || resolutionBreachedOpen
           ? alertTextToneClass(sla?.resolution.status)
@@ -279,7 +283,7 @@ export default function IncidentSLACard({
       aria-label="Resumen de SLA"
       className={
         isFull
-          ? "rounded-2xl border border-border bg-surface p-4 space-y-3 text-xs"
+          ? "rounded-xl border border-border bg-surface p-4 space-y-3 text-xs"
           : "rounded-xl border border-border bg-surface-2/40 px-2.5 py-2 space-y-1.5 font-sans tabular-nums"
       }
     >

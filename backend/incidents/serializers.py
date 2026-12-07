@@ -1,6 +1,41 @@
 from rest_framework import serializers
 
-from .models import Incident, IncidentAlert, IncidentResponder, IncidentTimelineEvent
+from .models import (
+    Incident,
+    IncidentAlert,
+    IncidentAttachment,
+    IncidentResponder,
+    IncidentTimelineEvent,
+)
+
+
+class IncidentAttachmentSerializer(serializers.ModelSerializer):
+    """Serializer for tenant-scoped visual evidence attached to an incident."""
+
+    file_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = IncidentAttachment
+        fields = (
+            "id",
+            "incident",
+            "timeline_event",
+            "scope",
+            "original_filename",
+            "content_type",
+            "size_bytes",
+            "width",
+            "height",
+            "caption",
+            "uploaded_by",
+            "uploaded_by_name",
+            "file_url",
+            "created_at",
+        )
+        read_only_fields = fields
+
+    def get_file_url(self, obj):
+        return f"incidents/{obj.incident_id}/attachments/{obj.id}/file/"
 
 
 class IncidentResponderSerializer(serializers.ModelSerializer):
@@ -333,22 +368,30 @@ class AddAlertSerializer(serializers.Serializer):
 class AddNoteSerializer(serializers.Serializer):
     """Serializer for adding a note to the timeline."""
 
-    note = serializers.CharField()
+    note = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class IncidentDetailSerializer(IncidentSerializer):
-    """Extended serializer for single incident detail including per-person activity breakdown."""
+    """Extended serializer for single incident detail including per-person activity and RCA evidence."""
 
     people_activity = serializers.SerializerMethodField()
+    rca_attachments = serializers.SerializerMethodField()
 
     class Meta(IncidentSerializer.Meta):
-        fields = IncidentSerializer.Meta.fields + ("people_activity",)
-        read_only_fields = IncidentSerializer.Meta.read_only_fields + ("people_activity",)
+        fields = IncidentSerializer.Meta.fields + ("people_activity", "rca_attachments")
+        read_only_fields = IncidentSerializer.Meta.read_only_fields + (
+            "people_activity",
+            "rca_attachments",
+        )
 
     def get_people_activity(self, obj):
         from .services import IncidentService
 
         return IncidentService.get_people_activity(obj)
+
+    def get_rca_attachments(self, obj):
+        items = [a for a in obj.attachments.all() if a.scope == IncidentAttachment.Scope.RCA]
+        return IncidentAttachmentSerializer(items, many=True).data
 
 
 class AddResponderSerializer(serializers.Serializer):
@@ -370,6 +413,7 @@ class IncidentTimelineEventSerializer(serializers.ModelSerializer):
     """Serializer for IncidentTimelineEvent model."""
 
     actor_id = serializers.UUIDField(read_only=True)
+    attachments = IncidentAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = IncidentTimelineEvent
@@ -383,9 +427,10 @@ class IncidentTimelineEventSerializer(serializers.ModelSerializer):
             "actor_id",
             "actor_name",
             "metadata",
+            "attachments",
             "occurred_at",
         )
-        read_only_fields = ("id", "incident", "actor_id", "occurred_at")
+        read_only_fields = ("id", "incident", "actor_id", "attachments", "occurred_at")
 
 
 class IncidentSLAPolicyRuleSerializer(serializers.Serializer):

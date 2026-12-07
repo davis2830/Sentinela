@@ -68,7 +68,7 @@ class IncidentService:
             Incident.objects.select_related(
                 "assigned_team", "assigned_to", "acknowledged_by", "resolved_by"
             )
-            .prefetch_related("responders")
+            .prefetch_related("responders", "attachments")
             .get(id=incident_id, organization_id=organization_id)
         )
 
@@ -1191,9 +1191,32 @@ class IncidentService:
 
     @staticmethod
     @transaction.atomic
-    def add_note(incident_id, organization_id, note, actor_name="Sistema", actor=None):
-        """Add a note to the incident timeline (counts as human response for MTTA & individual responder)."""
+    def add_note(incident_id, organization_id, note, actor_name="Sistema", actor=None, images=None):
+        """Add a note (with optional image attachments) to the incident timeline."""
+        from .attachments import (
+            MAX_ATTACHMENTS_PER_INCIDENT,
+            MAX_IMAGES_PER_NOTE,
+            validate_uploaded_image,
+        )
+        from .models import IncidentAttachment
+
+        clean_note = (note or "").strip()
+        image_list = list(images or [])
+        if not clean_note and not image_list:
+            raise ValueError("Escribe una nota o adjunta al menos una imagen.")
+        if len(image_list) > MAX_IMAGES_PER_NOTE:
+            raise ValueError(f"Puedes adjuntar hasta {MAX_IMAGES_PER_NOTE} imágenes por nota.")
+
         incident = Incident.objects.select_for_update().get(id=incident_id, organization_id=organization_id)
+        if image_list:
+            existing_count = IncidentAttachment.objects.filter(incident=incident).count()
+            if existing_count + len(image_list) > MAX_ATTACHMENTS_PER_INCIDENT:
+                raise ValueError(
+                    f"Este incidente alcanzó el límite de {MAX_ATTACHMENTS_PER_INCIDENT} imágenes adjuntas."
+                )
+
+        validated_images = [validate_uploaded_image(img) for img in image_list]
+
         if actor is not None and actor_name == "Sistema":
             actor_name = actor.get_full_name() or actor.email
 
@@ -1209,19 +1232,127 @@ class IncidentService:
         if is_human and actor is not None:
             IncidentService._record_responder_ack(incident, actor, now)
 
-        return IncidentTimelineEvent.objects.create(
+        description = clean_note or (
+            "Imagen adjunta en bitácora"
+            if len(validated_images) == 1
+            else f"{len(validated_images)} imágenes adjuntas en bitácora"
+        )
+        event = IncidentTimelineEvent.objects.create(
             incident=incident,
             event_type=IncidentTimelineEvent.EventType.NOTE_ADDED,
-            description=note,
+            description=description,
             actor=actor,
             actor_name=actor_name,
         )
+
+        for meta in validated_images:
+            IncidentAttachment.objects.create(
+                organization_id=organization_id,
+                incident=incident,
+                timeline_event=event,
+                scope=IncidentAttachment.Scope.TIMELINE,
+                file=meta["file"],
+                original_filename=meta["original_filename"],
+                content_type=meta["content_type"],
+                size_bytes=meta["size_bytes"],
+                width=meta["width"],
+                height=meta["height"],
+                uploaded_by=actor,
+                uploaded_by_name=(actor_name or "")[:255],
+            )
+
+        return IncidentTimelineEvent.objects.prefetch_related("attachments").get(id=event.id)
 
     @staticmethod
     def get_timeline(incident_id, organization_id):
         """Return the full timeline of events for an incident ordered by newest first."""
         incident = Incident.objects.get(id=incident_id, organization_id=organization_id)
-        return incident.timeline_events.all().order_by("-occurred_at")
+        return incident.timeline_events.prefetch_related("attachments").all().order_by("-occurred_at")
+
+    @staticmethod
+    def list_attachments(incident_id, organization_id, scope=None):
+        """List all visual attachments for an incident (optionally filtered by scope)."""
+        from .models import IncidentAttachment
+
+        incident = Incident.objects.get(id=incident_id, organization_id=organization_id)
+        qs = IncidentAttachment.objects.filter(incident=incident, organization_id=organization_id)
+        if scope in (IncidentAttachment.Scope.TIMELINE, IncidentAttachment.Scope.RCA):
+            qs = qs.filter(scope=scope)
+        return qs.order_by("created_at")
+
+    @staticmethod
+    @transaction.atomic
+    def add_attachment(
+        incident_id,
+        organization_id,
+        uploaded_file,
+        *,
+        scope="rca",
+        caption="",
+        timeline_event_id=None,
+        actor=None,
+    ):
+        """Attach a validated image to an incident (RCA gallery or specific timeline event)."""
+        from .attachments import MAX_ATTACHMENTS_PER_INCIDENT, validate_uploaded_image
+        from .models import IncidentAttachment
+
+        incident = Incident.objects.select_for_update().get(id=incident_id, organization_id=organization_id)
+        existing_count = IncidentAttachment.objects.filter(incident=incident).count()
+        if existing_count >= MAX_ATTACHMENTS_PER_INCIDENT:
+            raise ValueError(
+                f"Este incidente alcanzó el límite de {MAX_ATTACHMENTS_PER_INCIDENT} imágenes adjuntas."
+            )
+
+        clean_scope = (
+            IncidentAttachment.Scope.TIMELINE
+            if scope == IncidentAttachment.Scope.TIMELINE
+            else IncidentAttachment.Scope.RCA
+        )
+        timeline_event = None
+        if timeline_event_id:
+            timeline_event = IncidentTimelineEvent.objects.get(
+                id=timeline_event_id, incident=incident
+            )
+            clean_scope = IncidentAttachment.Scope.TIMELINE
+
+        meta = validate_uploaded_image(uploaded_file)
+        actor_name = (actor.get_full_name() or actor.email) if actor is not None else "Sistema"
+
+        return IncidentAttachment.objects.create(
+            organization_id=organization_id,
+            incident=incident,
+            timeline_event=timeline_event,
+            scope=clean_scope,
+            file=meta["file"],
+            original_filename=meta["original_filename"],
+            content_type=meta["content_type"],
+            size_bytes=meta["size_bytes"],
+            width=meta["width"],
+            height=meta["height"],
+            caption=(caption or "").strip()[:300],
+            uploaded_by=actor,
+            uploaded_by_name=actor_name[:255],
+        )
+
+    @staticmethod
+    @transaction.atomic
+    def delete_attachment(incident_id, organization_id, attachment_id):
+        """Delete an attachment row and remove its stored file from disk."""
+        from .models import IncidentAttachment
+
+        att = IncidentAttachment.objects.select_for_update().get(
+            id=attachment_id,
+            incident_id=incident_id,
+            organization_id=organization_id,
+        )
+        storage = att.file.storage if att.file else None
+        file_name = att.file.name if att.file else None
+        att.delete()
+        if storage and file_name:
+            try:
+                storage.delete(file_name)
+            except OSError:
+                pass
 
     @staticmethod
     def get_linked_alerts(incident_id, organization_id):

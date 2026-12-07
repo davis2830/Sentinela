@@ -125,6 +125,23 @@ export interface PostmortemTimelineEntry {
   detail: string;
 }
 
+export interface IncidentAttachment {
+  id: string;
+  incident: string;
+  timeline_event?: string | null;
+  scope: "timeline" | "rca";
+  original_filename: string;
+  content_type: string;
+  size_bytes: number;
+  width?: number | null;
+  height?: number | null;
+  caption?: string;
+  uploaded_by?: string | null;
+  uploaded_by_name?: string;
+  file_url: string;
+  created_at: string;
+}
+
 export interface PostmortemDraft {
   incident_id: string;
   title: string;
@@ -135,6 +152,7 @@ export interface PostmortemDraft {
   participants: string[];
   sla_summary?: IncidentSLASummary;
   people_activity?: IncidentPersonActivity[];
+  attachments?: IncidentAttachment[];
   metrics: {
     opened_at: string | null;
     acknowledged_at: string | null;
@@ -197,6 +215,7 @@ export interface Incident {
   sla_summary?: IncidentSLASummary;
   responders?: IncidentResponder[];
   people_activity?: IncidentPersonActivity[];
+  rca_attachments?: IncidentAttachment[];
   alerts_count: number;
   duration_minutes: number;
   mtta_minutes?: number | null;
@@ -230,6 +249,7 @@ export interface IncidentTimelineEvent {
   actor_id?: string | null;
   actor_name: string;
   metadata?: Record<string, unknown>;
+  attachments?: IncidentAttachment[];
   occurred_at: string;
 }
 

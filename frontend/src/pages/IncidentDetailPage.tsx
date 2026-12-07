@@ -90,10 +90,10 @@ function IncidentDetailPageSkeleton() {
     <div
       role="status"
       aria-label="Cargando detalle del incidente..."
-      className="w-full max-w-[1400px] mx-auto grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start animate-pulse"
+      className="w-full max-w-[1400px] mx-auto grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start animate-pulse"
     >
       <div className="space-y-4 min-w-0">
-        <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+        <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="h-4 w-24 rounded bg-surface-2" />
             <div className="h-4 w-28 rounded bg-surface-2" />
@@ -108,7 +108,7 @@ function IncidentDetailPageSkeleton() {
           <div className="h-9 rounded-xl bg-surface-2/60" />
         </div>
 
-        <div className="h-80 rounded-2xl border border-border bg-surface p-4 space-y-3">
+        <div className="h-80 rounded-xl border border-border bg-surface p-4 space-y-3">
           <div className="flex gap-4 border-b border-border pb-2">
             <div className="h-4 w-20 rounded bg-surface-2" />
             <div className="h-4 w-28 rounded bg-surface-2" />
@@ -119,10 +119,10 @@ function IncidentDetailPageSkeleton() {
         </div>
       </div>
 
-      <div className="space-y-3">
-        <div className="h-52 rounded-2xl border border-border bg-surface" />
-        <div className="h-16 rounded-2xl border border-border bg-surface" />
-        <div className="h-14 rounded-2xl border border-border bg-surface" />
+      <div className="space-y-4">
+        <div className="h-52 rounded-xl border border-border bg-surface" />
+        <div className="h-16 rounded-xl border border-border bg-surface" />
+        <div className="h-14 rounded-xl border border-border bg-surface" />
       </div>
       <span className="sr-only">Cargando detalle del incidente...</span>
     </div>
@@ -277,11 +277,11 @@ export default function IncidentDetailPage() {
 
   return (
     <div className="w-full max-w-[1400px] mx-auto pb-10">
-      {/* TWO-COLUMN OPERATIONAL WORKSPACE FROM THE TOP EDGE */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+      {/* TWO-COLUMN OPERATIONAL WORKSPACE FROM THE TOP EDGE (uniform gap-4 & rounded-xl) */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
         {/* LEFT COLUMN: Compact header + Tabs/Timeline aligned at the exact same width */}
         <div className="space-y-4 min-w-0">
-          <header className="rounded-2xl border border-border bg-surface px-4 py-3.5 sm:px-5 space-y-3">
+          <header className="rounded-xl border border-border bg-surface px-4 py-3.5 sm:px-5 space-y-3">
             {/* Row 1: Breadcrumb + inline active-only no-channels pill + opened timestamp */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -426,6 +426,10 @@ export default function IncidentDetailPage() {
                   {LIFECYCLE_STEPS.map((step, idx) => {
                     const isCompleted = idx < detail.currentStepIndex;
                     const isCurrent = idx === detail.currentStepIndex;
+                    const isNextStep = idx === detail.currentStepIndex + 1 && !isTerminal;
+                    const isOverdue =
+                      incident.sla_summary?.overall_status === "breached" ||
+                      incident.sla_summary?.overall_status === "at_risk";
                     const stepTs = getStepTimestamp(incident, step.status);
 
                     return (
@@ -435,13 +439,23 @@ export default function IncidentDetailPage() {
                         className="flex items-center gap-1.5 flex-1"
                       >
                         <div
-                          title={stepTs ? formatIncidentExactUtc(stepTs) : undefined}
+                          title={
+                            stepTs
+                              ? formatIncidentExactUtc(stepTs)
+                              : isNextStep
+                                ? `Siguiente paso: ${step.label}`
+                                : undefined
+                          }
                           className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-sans tabular-nums whitespace-nowrap transition-colors ${
                             isCurrent
                               ? "bg-accent/15 text-accent border border-accent/40 font-semibold"
                               : isCompleted
                                 ? "text-fg"
-                                : "text-muted"
+                                : isNextStep
+                                  ? isOverdue
+                                    ? "border border-dashed border-warn/50 bg-warn/5 text-warn font-medium"
+                                    : "border border-dashed border-border-input text-fg/90 font-medium"
+                                  : "text-muted"
                           }`}
                         >
                           <span
@@ -450,7 +464,9 @@ export default function IncidentDetailPage() {
                                 ? "bg-accent"
                                 : isCompleted
                                   ? "bg-ok"
-                                  : "bg-border-input"
+                                  : isNextStep && isOverdue
+                                    ? "bg-warn"
+                                    : "bg-border-input"
                             }`}
                           />
                           {isCompleted && (
@@ -492,7 +508,7 @@ export default function IncidentDetailPage() {
           )}
 
           {/* URL-synced operational tabs right in the first fold */}
-          <section className="rounded-2xl border border-border bg-surface overflow-hidden">
+          <section className="rounded-xl border border-border bg-surface overflow-hidden">
             <div
               role="tablist"
               aria-label="Secciones del incidente"
@@ -573,6 +589,8 @@ export default function IncidentDetailPage() {
                   onNoteInputChange={detail.setNoteInput}
                   onAddNote={detail.handleAddNote}
                   isAddingNote={detail.isAddingNote}
+                  onDeleteAttachment={(att) => void detail.handleDeleteAttachment(att.id)}
+                  deletingAttachmentId={detail.deletingAttachmentId}
                   timelineFilterActor={detail.timelineFilterActor}
                   onClearTimelineFilter={() => detail.setTimelineFilterActor(null)}
                   showDescription={false}
@@ -592,6 +610,10 @@ export default function IncidentDetailPage() {
                   isSavingRca={detail.isSavingRca}
                   onNavigate={navigate}
                   onIncidentUpdated={detail.applyIncidentUpdate}
+                  onUploadRcaAttachment={detail.handleUploadRcaAttachment}
+                  onDeleteAttachment={detail.handleDeleteAttachment}
+                  isUploadingAttachment={detail.isUploadingAttachment}
+                  deletingAttachmentId={detail.deletingAttachmentId}
                   showProbableCause={!hasStrongPcEvidence}
                 />
               )}
@@ -607,8 +629,8 @@ export default function IncidentDetailPage() {
           </section>
         </div>
 
-        {/* RIGHT RAIL (360 px): Sticky with independent scroll */}
-        <aside className="space-y-3 pb-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto xl:pr-1">
+        {/* RIGHT RAIL (360 px): Flush top alignment, uniform space-y-4, sticky with internal scroll */}
+        <aside className="space-y-4 pb-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto xl:pr-1">
           <IncidentSLACard incident={incident} variant="full" />
 
           <IncidentLinkedServiceCard

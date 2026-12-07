@@ -1,7 +1,16 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
 from common.models import BaseModel, OrganizationOwnedModel
+
+
+def incident_attachment_upload_to(instance, filename: str) -> str:
+    """Opaque tenant-scoped storage path preventing path traversal or collisions."""
+    ext = (filename.rsplit(".", 1)[-1].lower() if "." in filename else "png")[:8]
+    safe_ext = ext if ext in ("png", "jpg", "jpeg", "webp", "gif") else "png"
+    return f"incidents/{instance.organization_id}/{instance.incident_id}/{uuid.uuid4().hex}.{safe_ext}"
 
 
 class Incident(OrganizationOwnedModel):
@@ -274,3 +283,55 @@ class IncidentSLAPolicy(OrganizationOwnedModel):
 
     def __str__(self):
         return f"{self.organization_id} · {self.priority} ({self.response_target_minutes}m/{self.resolution_target_minutes}m)"
+
+
+class IncidentAttachment(OrganizationOwnedModel):
+    """Tenant-isolated visual evidence attached to an incident timeline note or RCA."""
+
+    class Scope(models.TextChoices):
+        TIMELINE = "timeline", "Bitácora"
+        RCA = "rca", "RCA y Postmortem"
+
+    incident = models.ForeignKey(
+        Incident,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    timeline_event = models.ForeignKey(
+        IncidentTimelineEvent,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="attachments",
+    )
+    scope = models.CharField(
+        max_length=20,
+        choices=Scope.choices,
+        default=Scope.TIMELINE,
+        db_index=True,
+    )
+    file = models.FileField(upload_to=incident_attachment_upload_to)
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=64)
+    size_bytes = models.PositiveIntegerField()
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    caption = models.CharField(max_length=300, blank=True, default="")
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incident_attachments",
+    )
+    uploaded_by_name = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "incidents_attachment"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["incident", "scope", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.incident_id} · {self.scope} · {self.original_filename}"

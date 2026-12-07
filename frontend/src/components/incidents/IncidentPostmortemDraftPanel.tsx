@@ -4,6 +4,7 @@ import { api } from "../../services/api";
 import { apiFailure } from "../../services/errors";
 import type { PostmortemDraft } from "../../types/incidents";
 import IncidentSLABadge from "./IncidentSLABadge";
+import IncidentAttachmentGallery from "./IncidentAttachmentGallery";
 import { formatIncidentDuration } from "./incidentFormatters";
 
 export default function IncidentPostmortemDraftPanel({
@@ -160,6 +161,15 @@ export default function IncidentPostmortemDraftPanel({
               <span>{copied ? "Markdown copiado" : "Copiar Markdown"}</span>
             </button>
           </div>
+
+          {draft.attachments && draft.attachments.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-muted">
+                Evidencia visual incluida ({draft.attachments.length})
+              </div>
+              <IncidentAttachmentGallery attachments={draft.attachments} size="sm" />
+            </div>
+          )}
 
           <details className="rounded-xl border border-border bg-surface overflow-hidden">
             <summary className="px-3 py-2 text-[11px] font-medium text-muted hover:text-fg cursor-pointer select-none">

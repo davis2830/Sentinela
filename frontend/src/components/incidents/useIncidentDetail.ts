@@ -213,11 +213,71 @@ export function useIncidentDetail({
   });
 
   const addNoteMutation = useMutation({
-    mutationFn: async ({ id, note }: { id: string; note: string }) => {
-      await api.post(`incidents/${id}/timeline/`, { note });
+    mutationFn: async ({
+      id,
+      note,
+      images,
+    }: {
+      id: string;
+      note: string;
+      images?: File[];
+    }) => {
+      if (images && images.length > 0) {
+        const formData = new FormData();
+        formData.append("note", note);
+        images.forEach((file) => formData.append("images", file));
+        await api.post(`incidents/${id}/timeline/`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        await api.post(`incidents/${id}/timeline/`, { note });
+      }
     },
     onSuccess: () => {
       setNoteInput("");
+      invalidateIncidentCaches();
+    },
+  });
+
+  const uploadAttachmentMutation = useMutation({
+    mutationFn: async ({
+      id,
+      file,
+      scope = "rca",
+      caption = "",
+    }: {
+      id: string;
+      file: File;
+      scope?: "rca" | "timeline";
+      caption?: string;
+    }) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("scope", scope);
+      if (caption.trim()) {
+        formData.append("caption", caption.trim());
+      }
+      const response = await api.post(`incidents/${id}/attachments/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return response.data?.data;
+    },
+    onSuccess: () => {
+      invalidateIncidentCaches();
+    },
+  });
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: async ({
+      id,
+      attachmentId,
+    }: {
+      id: string;
+      attachmentId: string;
+    }) => {
+      await api.delete(`incidents/${id}/attachments/${attachmentId}/`);
+    },
+    onSuccess: () => {
       invalidateIncidentCaches();
     },
   });
@@ -306,10 +366,29 @@ export function useIncidentDetail({
     acknowledgeMutation.mutate(incident.id);
   };
 
-  const handleAddNote = (e: React.FormEvent) => {
+  const handleAddNote = (e: React.FormEvent, images?: File[]) => {
     e.preventDefault();
-    if (!incident || !noteInput.trim()) return;
-    addNoteMutation.mutate({ id: incident.id, note: noteInput.trim() });
+    const hasImages = Boolean(images && images.length > 0);
+    if (!incident || (!noteInput.trim() && !hasImages)) return;
+    addNoteMutation.mutate({ id: incident.id, note: noteInput.trim(), images });
+  };
+
+  const handleUploadRcaAttachment = async (file: File, caption?: string) => {
+    if (!incident) return;
+    await uploadAttachmentMutation.mutateAsync({
+      id: incident.id,
+      file,
+      scope: "rca",
+      caption: caption || "",
+    });
+  };
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!incident) return;
+    await deleteAttachmentMutation.mutateAsync({
+      id: incident.id,
+      attachmentId,
+    });
   };
 
   const handleSaveRca = (e: React.FormEvent) => {
@@ -389,6 +468,8 @@ export function useIncidentDetail({
     handleStatusChange,
     handleAcknowledge,
     handleAddNote,
+    handleUploadRcaAttachment,
+    handleDeleteAttachment,
     handleSaveRca,
     handleSaveAssignee,
     handleQuickTeamChange,
@@ -397,6 +478,10 @@ export function useIncidentDetail({
     isUpdatingStatus: updateMutation.isPending,
     isAcknowledging: acknowledgeMutation.isPending,
     isAddingNote: addNoteMutation.isPending,
+    isUploadingAttachment: uploadAttachmentMutation.isPending,
+    deletingAttachmentId: deleteAttachmentMutation.isPending
+      ? deleteAttachmentMutation.variables?.attachmentId ?? null
+      : null,
     isSavingRca: rcaMutation.isPending,
     isSavingAssignee: assignMutation.isPending,
     isDeleting: deleteMutation.isPending,

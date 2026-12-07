@@ -27,7 +27,7 @@ export default function IncidentLinkedServiceCard({
   return (
     <div
       title={serviceName}
-      className={`${surfaceClassName} border border-border rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs`}
+      className={`${surfaceClassName} border border-border rounded-xl p-3.5 flex items-center justify-between gap-2 text-xs`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="p-2 rounded-xl bg-surface-2 border border-border shrink-0">

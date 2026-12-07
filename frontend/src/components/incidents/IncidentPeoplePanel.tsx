@@ -620,7 +620,7 @@ export default function IncidentPeoplePanel({
   return (
     <section
       aria-label="Personas y equipo"
-      className="rounded-2xl border border-border bg-surface overflow-hidden text-xs"
+      className="rounded-xl border border-border bg-surface overflow-hidden text-xs"
     >
       <button
         type="button"

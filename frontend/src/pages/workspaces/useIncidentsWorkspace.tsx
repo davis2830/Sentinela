@@ -292,12 +292,29 @@ export function useIncidentsWorkspace() {
     },
   });
 
-  // Add Note Mutation (Resolves 404 URL bug)
+  // Add Note Mutation (supports JSON or multipart/form-data with image attachments)
   const addNoteMutation = useMutation({
-    mutationFn: async ({ id, note }: { id: string; note: string }) => {
-      await api.post(`incidents/${id}/timeline/`, {
-        note: note,
-      });
+    mutationFn: async ({
+      id,
+      note,
+      images,
+    }: {
+      id: string;
+      note: string;
+      images?: File[];
+    }) => {
+      if (images && images.length > 0) {
+        const formData = new FormData();
+        formData.append("note", note);
+        images.forEach((file) => formData.append("images", file));
+        await api.post(`incidents/${id}/timeline/`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        await api.post(`incidents/${id}/timeline/`, {
+          note: note,
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -468,10 +485,15 @@ export function useIncidentsWorkspace() {
     }
   };
 
-  const handleAddNote = (e: React.FormEvent) => {
+  const handleAddNote = (e: React.FormEvent, images?: File[]) => {
     e.preventDefault();
-    if (!selectedIncident || !noteInput.trim()) return;
-    addNoteMutation.mutate({ id: selectedIncident.id, note: noteInput.trim() });
+    const hasImages = Boolean(images && images.length > 0);
+    if (!selectedIncident || (!noteInput.trim() && !hasImages)) return;
+    addNoteMutation.mutate({
+      id: selectedIncident.id,
+      note: noteInput.trim(),
+      images,
+    });
   };
 
   const handleSaveRca = (e: React.FormEvent) => {

@@ -1,9 +1,11 @@
 from datetime import datetime, time, timezone as dt_timezone
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as DjangoValidationError
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework.exceptions import APIException
 from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from common.authorization import AuthorizedAPIView as APIView
 
@@ -16,6 +18,7 @@ from .serializers import (
     AddResponderSerializer,
     IncidentAlertSerializer,
     IncidentAssignSerializer,
+    IncidentAttachmentSerializer,
     IncidentBulkActionSerializer,
     IncidentCreateSerializer,
     IncidentDetailSerializer,
@@ -554,13 +557,14 @@ class IncidentAssignView(APIView):
 
 
 class IncidentTimelineView(APIView):
-    """Endpoint for listing timeline events and adding collaborative notes.
+    """Endpoint for listing timeline events and adding collaborative notes (with optional images).
 
     GET /api/v1/incidents/{id}/timeline/
     POST /api/v1/incidents/{id}/timeline/
     """
 
     permission_classes = (IsAuthenticated, IsOrganizationMember, IsAdminOrReadOnly)
+    parser_classes = (JSONParser, MultiPartParser, FormParser)
 
     def get(self, request, incident_id):
         org_id = request.user.organization_id
@@ -575,7 +579,9 @@ class IncidentTimelineView(APIView):
 
     def post(self, request, incident_id):
         org_id = request.user.organization_id
-        serializer = AddNoteSerializer(data=request.data)
+        images = request.FILES.getlist("images")
+        raw_note = request.data.get("note", "")
+        serializer = AddNoteSerializer(data={"note": raw_note})
         if not serializer.is_valid():
             return error_response(
                 "Entrada inválida.",
@@ -589,9 +595,10 @@ class IncidentTimelineView(APIView):
             event = IncidentService.add_note(
                 incident_id,
                 org_id,
-                serializer.validated_data["note"],
+                serializer.validated_data.get("note", ""),
                 actor_name=actor_name,
                 actor=request.user,
+                images=images,
             )
             response_serializer = IncidentTimelineEventSerializer(event)
             return success_response(
@@ -600,6 +607,112 @@ class IncidentTimelineView(APIView):
             )
         except (ValueError, ObjectDoesNotExist, APIException, DjangoValidationError) as exc:
             return error_response(exc, status_code=status.HTTP_400_BAD_REQUEST)
+
+
+class IncidentAttachmentsView(APIView):
+    """List or upload visual evidence images for an incident (timeline or RCA/postmortem).
+
+    GET /api/v1/incidents/{id}/attachments/?scope=timeline|rca
+    POST /api/v1/incidents/{id}/attachments/
+    """
+
+    permission_classes = (IsAuthenticated, IsOrganizationMember, IsAdminOrReadOnly)
+    parser_classes = (MultiPartParser, FormParser)
+
+    def get(self, request, incident_id):
+        org_id = request.user.organization_id
+        scope = request.query_params.get("scope")
+        try:
+            items = IncidentService.list_attachments(incident_id, org_id, scope=scope)
+            serializer = IncidentAttachmentSerializer(items, many=True)
+            return success_response(serializer.data)
+        except ObjectDoesNotExist:
+            return error_response(
+                "Incidente no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+
+    def post(self, request, incident_id):
+        org_id = request.user.organization_id
+        uploaded = request.FILES.get("file") or request.FILES.get("image")
+        scope = (request.data.get("scope") or "rca").strip().lower()
+        caption = request.data.get("caption") or ""
+        timeline_event_id = request.data.get("timeline_event_id") or None
+
+        try:
+            attachment = IncidentService.add_attachment(
+                incident_id,
+                org_id,
+                uploaded,
+                scope=scope,
+                caption=caption,
+                timeline_event_id=timeline_event_id,
+                actor=request.user,
+            )
+            serializer = IncidentAttachmentSerializer(attachment)
+            return success_response(serializer.data, status_code=status.HTTP_201_CREATED)
+        except ObjectDoesNotExist:
+            return error_response(
+                "Incidente o evento no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+        except (ValueError, APIException, DjangoValidationError) as exc:
+            return error_response(exc, status_code=status.HTTP_400_BAD_REQUEST)
+
+
+class IncidentAttachmentDetailView(APIView):
+    """Delete an attached image from an incident.
+
+    DELETE /api/v1/incidents/{id}/attachments/{attachment_id}/
+    """
+
+    permission_classes = (IsAuthenticated, IsOrganizationMember, IsAdminOrReadOnly)
+
+    def delete(self, request, incident_id, attachment_id):
+        org_id = request.user.organization_id
+        try:
+            IncidentService.delete_attachment(incident_id, org_id, attachment_id)
+            return success_response({"deleted": True})
+        except ObjectDoesNotExist:
+            return error_response(
+                "Adjunto no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+
+
+class IncidentAttachmentFileView(APIView):
+    """Stream an attached incident image strictly to authenticated members of the same tenant.
+
+    GET /api/v1/incidents/{id}/attachments/{attachment_id}/file/
+    """
+
+    permission_classes = (IsAuthenticated, IsOrganizationMember)
+
+    def get(self, request, incident_id, attachment_id):
+        from .models import IncidentAttachment
+
+        org_id = request.user.organization_id
+        try:
+            att = IncidentAttachment.objects.get(
+                id=attachment_id,
+                incident_id=incident_id,
+                organization_id=org_id,
+            )
+            if not att.file:
+                return error_response(
+                    "Archivo no disponible.", status_code=status.HTTP_404_NOT_FOUND
+                )
+            with att.file.open("rb") as fh:
+                payload = fh.read()
+        except (ObjectDoesNotExist, FileNotFoundError, OSError):
+            return error_response(
+                "Archivo no encontrado.", status_code=status.HTTP_404_NOT_FOUND
+            )
+
+        response = HttpResponse(payload, content_type=att.content_type or "application/octet-stream")
+        safe_name = (att.original_filename or "evidencia.png").replace('"', "").replace("\r", "").replace("\n", "")
+        response["Content-Disposition"] = f'inline; filename="{safe_name}"'
+        response["Content-Length"] = str(len(payload))
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, max-age=3600"
+        return response
 
 
 class IncidentAlertsView(APIView):

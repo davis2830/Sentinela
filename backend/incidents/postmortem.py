@@ -239,6 +239,44 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
         ]
     )
 
+    from .models import IncidentAttachment
+
+    raw_attachments = list(
+        IncidentAttachment.objects.filter(incident=incident).order_by("created_at")
+    )
+    attachments_payload = [
+        {
+            "id": str(att.id),
+            "incident": str(att.incident_id),
+            "timeline_event": str(att.timeline_event_id) if att.timeline_event_id else None,
+            "scope": att.scope,
+            "original_filename": att.original_filename,
+            "content_type": att.content_type,
+            "size_bytes": att.size_bytes,
+            "width": att.width,
+            "height": att.height,
+            "caption": att.caption,
+            "uploaded_by": str(att.uploaded_by_id) if att.uploaded_by_id else None,
+            "uploaded_by_name": att.uploaded_by_name,
+            "file_url": f"incidents/{att.incident_id}/attachments/{att.id}/file/",
+            "created_at": att.created_at.isoformat() if att.created_at else None,
+        }
+        for att in raw_attachments
+    ]
+
+    if attachments_payload:
+        md_lines.extend(["", "## Evidencia visual adjunta"])
+        for att in attachments_payload:
+            scope_lbl = "RCA" if att["scope"] == "rca" else "Bitácora"
+            ts = (att["created_at"] or "—")[:19].replace("T", " ") + (
+                " UTC" if att["created_at"] else ""
+            )
+            cap = f" — {att['caption']}" if att["caption"] else ""
+            by = f" por {att['uploaded_by_name']}" if att["uploaded_by_name"] else ""
+            md_lines.append(
+                f"- `{ts}` · **[{scope_lbl}]** `{att['original_filename']}`{cap}{by}"
+            )
+
     return {
         "incident_id": str(incident.id),
         "title": incident.title,
@@ -249,6 +287,7 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
         "participants": participants_set,
         "sla_summary": sla_summary,
         "people_activity": people_activity,
+        "attachments": attachments_payload,
         "metrics": {
             "opened_at": incident.opened_at.isoformat() if incident.opened_at else None,
             "acknowledged_at": incident.acknowledged_at.isoformat() if incident.acknowledged_at else None,
