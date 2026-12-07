@@ -62,9 +62,9 @@ export default function APICheckRowActions({
       id: "copy-curl",
       label: copiedCurl ? "cURL copiado" : "Copiar cURL",
       icon: copiedCurl ? (
-        <Check size={13} className="text-accent-green shrink-0" />
+        <Check size={13} className="text-accent shrink-0" />
       ) : (
-        <Copy size={13} className="text-sky-400 shrink-0" />
+        <Copy size={13} className="text-accent shrink-0" />
       ),
       keepOpen: true,
       onClick: handleCopyCurl,
@@ -72,7 +72,7 @@ export default function APICheckRowActions({
     {
       id: "open-url",
       label: "Abrir URL",
-      icon: <ExternalLink size={13} className="text-text-muted shrink-0" />,
+      icon: <ExternalLink size={13} className="text-muted shrink-0" />,
       onClick: () => {
         window.open(target.url, "_blank", "noopener,noreferrer");
       },
@@ -82,7 +82,7 @@ export default function APICheckRowActions({
           {
             id: "edit",
             label: "Editar endpoint",
-            icon: <Pencil size={13} className="text-text-muted shrink-0" />,
+            icon: <Pencil size={13} className="text-muted shrink-0" />,
             onClick: () => onEdit(target),
           },
         ]
@@ -122,11 +122,11 @@ export default function APICheckRowActions({
             }}
             title="Comprobar endpoint ahora"
             aria-label={`Comprobar ${target.name} ahora`}
-            className={`${TABLE_ACTION_BTN} text-text-muted hover:text-accent-green hover:bg-fg/10 disabled:opacity-60`}
+            className={`${TABLE_ACTION_BTN} text-muted hover:text-accent hover:bg-fg/10 disabled:opacity-60`}
           >
             <RefreshCw
               size={16}
-              className={isScanning ? "animate-spin text-accent-green" : ""}
+              className={isScanning ? "animate-spin text-accent" : ""}
             />
           </button>
         ) : undefined

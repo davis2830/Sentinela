@@ -74,16 +74,16 @@ export default function APICheckCardGridView({
             <button
               type="button"
               onClick={() => onToggleGroup(group.key)}
-              className="flex items-center gap-2 text-xs font-semibold text-text-main hover:text-accent-green transition-colors cursor-pointer !min-h-0"
+              className="flex items-center gap-2 text-xs font-semibold text-fg hover:text-accent transition-colors cursor-pointer !min-h-0"
             >
               {isCollapsed ? (
-                <ChevronRight size={14} className="text-text-dim" />
+                <ChevronRight size={14} className="text-muted" />
               ) : (
-                <ChevronDown size={14} className="text-text-dim" />
+                <ChevronDown size={14} className="text-muted" />
               )}
-              <Icon size={13} className="text-text-muted" />
+              <Icon size={13} className="text-muted" />
               <span>{group.label}</span>
-              <span className="font-mono text-[11px] text-text-dim">
+              <span className="font-mono text-[11px] text-muted">
                 ({group.targets.length})
               </span>
               {group.problemCount > 0 && (

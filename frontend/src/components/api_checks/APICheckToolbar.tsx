@@ -165,11 +165,11 @@ export default function APICheckToolbar({
       leftExtra={
         avgLatency != null ? (
           <div
-            className="hidden xl:flex items-center pl-2.5 ml-1 border-l border-border-base/80 shrink-0 font-mono text-[11px] text-text-dim whitespace-nowrap"
+            className="hidden xl:flex items-center pl-2.5 ml-1 border-l border-border/80 shrink-0 font-mono text-[11px] text-muted whitespace-nowrap"
             title="Latencia promedio de los endpoints activos"
           >
             <span>Latencia prom.</span>
-            <span className="ml-1.5 font-semibold text-text-main tabular-nums">
+            <span className="ml-1.5 font-semibold text-fg tabular-nums">
               {avgLatency} ms
             </span>
           </div>
@@ -179,14 +179,14 @@ export default function APICheckToolbar({
         <>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-text-muted">
+              <label className="block text-[11px] font-medium text-muted">
                 Método HTTP
               </label>
               <select
                 value={methodFilter}
                 onChange={(e) => onMethodFilterChange(e.target.value)}
                 aria-label="Filtrar por método HTTP"
-                className="w-full bg-bg-dark border border-border-base rounded-lg px-2 py-1.5 text-xs text-text-main font-mono focus:border-accent-green focus:outline-none cursor-pointer"
+                className="w-full bg-bg border border-border rounded-lg px-2 py-1.5 text-xs text-fg font-mono focus:border-accent focus:outline-none cursor-pointer"
               >
                 <option value="all">Todos</option>
                 {ALL_HTTP_METHODS.map((m) => (
@@ -198,7 +198,7 @@ export default function APICheckToolbar({
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-text-muted">
+              <label className="block text-[11px] font-medium text-muted">
                 Contrato
               </label>
               <select
@@ -207,7 +207,7 @@ export default function APICheckToolbar({
                   onSchemaFilterChange(e.target.value as APICheckSchemaFilter)
                 }
                 aria-label="Filtrar por contrato"
-                className="w-full bg-bg-dark border border-border-base rounded-lg px-2 py-1.5 text-xs text-text-main focus:border-accent-green focus:outline-none cursor-pointer"
+                className="w-full bg-bg border border-border rounded-lg px-2 py-1.5 text-xs text-fg focus:border-accent focus:outline-none cursor-pointer"
               >
                 <option value="all">Todos</option>
                 <option value="with_schema">Con contrato</option>
@@ -219,14 +219,14 @@ export default function APICheckToolbar({
 
           {facets.hosts.length > 0 && (
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-text-muted">
+              <label className="block text-[11px] font-medium text-muted">
                 Host
               </label>
               <select
                 value={hostFilter}
                 onChange={(e) => onHostFilterChange(e.target.value)}
                 aria-label="Filtrar por host"
-                className="w-full bg-bg-dark border border-border-base rounded-lg px-2.5 py-1.5 text-xs text-text-main font-mono focus:border-accent-green focus:outline-none cursor-pointer"
+                className="w-full bg-bg border border-border rounded-lg px-2.5 py-1.5 text-xs text-fg font-mono focus:border-accent focus:outline-none cursor-pointer"
               >
                 <option value="all">Todos los hosts</option>
                 {facets.hosts.map((h) => (
@@ -239,7 +239,7 @@ export default function APICheckToolbar({
           )}
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-text-muted">
+            <label className="block text-[11px] font-medium text-muted">
               Agrupar por
             </label>
             <select
@@ -248,7 +248,7 @@ export default function APICheckToolbar({
                 onGroupByChange(e.target.value as APICheckGroupBy)
               }
               aria-label="Agrupar API endpoints"
-              className="w-full bg-bg-dark border border-border-base rounded-lg px-2.5 py-1.5 text-xs text-text-main focus:border-accent-green focus:outline-none cursor-pointer"
+              className="w-full bg-bg border border-border rounded-lg px-2.5 py-1.5 text-xs text-fg focus:border-accent focus:outline-none cursor-pointer"
             >
               <option value="none">Sin agrupar</option>
               <option value="status">Estado</option>

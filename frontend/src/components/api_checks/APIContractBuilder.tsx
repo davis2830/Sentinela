@@ -73,15 +73,15 @@ function TypeDropdown({
         onClick={() => setOpen((p) => !p)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="w-[152px] flex items-center justify-between gap-1.5 bg-bg-card border border-border-base hover:border-border-accent rounded-lg px-2.5 py-1.5 text-xs text-text-main transition-colors cursor-pointer !min-h-0"
+        className="w-[152px] flex items-center justify-between gap-1.5 bg-surface border border-border hover:border-border-accent rounded-lg px-2.5 py-1.5 text-xs text-fg transition-colors cursor-pointer !min-h-0"
       >
         <span className="truncate">{current.label}</span>
-        <ChevronDown size={13} className="text-text-dim shrink-0" />
+        <ChevronDown size={13} className="text-muted shrink-0" />
       </button>
       {open && (
         <div
           role="listbox"
-          className="absolute right-0 top-full mt-1 z-30 w-44 rounded-xl border border-border-accent/80 bg-bg-dark p-1 shadow-2xl"
+          className="absolute right-0 top-full mt-1 z-30 w-44 rounded-xl border border-border-accent/80 bg-bg p-1 shadow-2xl"
         >
           {CONTRACT_TYPE_OPTIONS.map((opt) => {
             const active = opt.value === value;
@@ -97,8 +97,8 @@ function TypeDropdown({
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors cursor-pointer !min-h-0 ${
                   active
-                    ? "bg-accent-green/15 text-accent-green font-semibold"
-                    : "text-text-main hover:bg-bg-card-hover"
+                    ? "bg-accent/15 text-accent font-semibold"
+                    : "text-fg hover:bg-surface-2"
                 }`}
               >
                 <span>{opt.label}</span>
@@ -262,8 +262,8 @@ export default function APIContractBuilder({
             }
             className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 !min-h-0 ${
               mode === "builder"
-                ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
-                : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                ? "bg-accent/15 border-accent/45 text-accent font-semibold"
+                : "bg-bg border-border text-muted hover:text-fg"
             }`}
           >
             Constructor visual
@@ -273,8 +273,8 @@ export default function APIContractBuilder({
             onClick={switchToRaw}
             className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
               mode === "raw"
-                ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
-                : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                ? "bg-accent/15 border-accent/45 text-accent font-semibold"
+                : "bg-bg border-border text-muted hover:text-fg"
             }`}
           >
             JSON raw
@@ -288,7 +288,7 @@ export default function APIContractBuilder({
               setShowExamplePaste((p) => !p);
               setExampleError(null);
             }}
-            className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent-green transition-colors cursor-pointer !min-h-0"
+            className="inline-flex items-center gap-1 text-xs text-muted hover:text-accent transition-colors cursor-pointer !min-h-0"
           >
             <ClipboardPaste size={12} />
             <span>Pegar JSON de ejemplo</span>
@@ -309,7 +309,7 @@ export default function APIContractBuilder({
                     reportError(null);
                   }
                 }}
-                className="inline-flex items-center gap-1 text-xs text-accent-green hover:underline font-medium cursor-pointer !min-h-0"
+                className="inline-flex items-center gap-1 text-xs text-accent hover:underline font-medium cursor-pointer !min-h-0"
               >
                 <Sparkles size={12} />
                 <span>Desde prueba</span>
@@ -320,15 +320,15 @@ export default function APIContractBuilder({
 
       {/* Paste example JSON inline helper */}
       {showExamplePaste && (
-        <div className="rounded-xl border border-accent-green/35 bg-bg-dark/90 p-3 space-y-2">
+        <div className="rounded-xl border border-accent/35 bg-bg/90 p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-text-main">
+            <span className="font-medium text-fg">
               Generar contrato desde un JSON de ejemplo
             </span>
             <button
               type="button"
               onClick={() => setShowExamplePaste(false)}
-              className="text-text-dim hover:text-text-main text-[11px] cursor-pointer !min-h-0"
+              className="text-muted hover:text-fg text-[11px] cursor-pointer !min-h-0"
             >
               Cerrar
             </button>
@@ -341,7 +341,7 @@ export default function APIContractBuilder({
               setExampleJsonText(e.target.value);
               setExampleError(null);
             }}
-            className="w-full bg-bg-card border border-border-base rounded-lg p-2.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+            className="w-full bg-surface border border-border rounded-lg p-2.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
           />
           {exampleError && (
             <p className="text-[11px] text-down flex items-center gap-1">
@@ -353,7 +353,7 @@ export default function APIContractBuilder({
             <button
               type="button"
               onClick={handleGenerateFromExample}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:bg-accent/90 cursor-pointer !min-h-0"
             >
               <Sparkles size={12} />
               <span>Generar contrato</span>
@@ -374,7 +374,7 @@ export default function APIContractBuilder({
                 placeholder="Campo o ruta (ej. status, data.user.id)"
                 value={item.field}
                 onChange={(e) => updateRow(idx, { field: e.target.value })}
-                className="flex-1 min-w-[140px] bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs text-text-main font-mono focus:outline-none focus:border-accent-green"
+                className="flex-1 min-w-[140px] bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-fg font-mono focus:outline-none focus:border-accent"
               />
               <TypeDropdown
                 value={item.type}
@@ -390,8 +390,8 @@ export default function APIContractBuilder({
                 }
                 className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer !min-h-0 ${
                   item.optional
-                    ? "bg-bg-dark border-border-base text-text-dim"
-                    : "bg-accent-green/10 border-accent-green/35 text-accent-green"
+                    ? "bg-bg border-border text-muted"
+                    : "bg-accent/10 border-accent/35 text-accent"
                 }`}
               >
                 {item.optional ? "Opcional" : "Obligatorio"}
@@ -402,8 +402,8 @@ export default function APIContractBuilder({
                 title="Permitir valor null en este campo"
                 className={`px-2 py-1.5 rounded-lg border text-[11px] font-mono whitespace-nowrap transition-colors cursor-pointer !min-h-0 ${
                   item.nullable
-                    ? "bg-sky-500/15 border-sky-400/45 text-sky-300"
-                    : "bg-bg-dark border-border-base text-text-dim hover:text-text-muted"
+                    ? "bg-accent/15 border-accent/45 text-accent"
+                    : "bg-bg border-border text-muted hover:text-fg"
                 }`}
               >
                 null
@@ -412,7 +412,7 @@ export default function APIContractBuilder({
                 type="button"
                 onClick={() => removeRow(idx)}
                 aria-label="Eliminar campo"
-                className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer shrink-0 !min-h-0"
+                className="p-1.5 text-muted hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer shrink-0 !min-h-0"
               >
                 <Trash2 size={14} />
               </button>
@@ -423,30 +423,30 @@ export default function APIContractBuilder({
             <button
               type="button"
               onClick={addRow}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-green hover:underline cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline cursor-pointer !min-h-0"
             >
               <Plus size={14} />
               <span>Agregar campo</span>
             </button>
-            <span className="text-[11px] text-text-dim">
+            <span className="text-[11px] text-muted">
               Admite rutas anidadas con punto, p. ej.{" "}
-              <code className="font-mono text-text-muted">data.user.id</code>
+              <code className="font-mono text-muted">data.user.id</code>
             </span>
           </div>
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-text-dim">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
             <span>
               Contrato Sentinel (no JSON Schema estándar): usa{" "}
-              <code className="font-mono text-text-muted">?</code> para opcional
-              y <code className="font-mono text-text-muted">|null</code> si
+              <code className="font-mono text-muted">?</code> para opcional
+              y <code className="font-mono text-muted">|null</code> si
               puede ser nulo.
             </span>
             <button
               type="button"
               onClick={handleFormatRaw}
-              className="inline-flex items-center gap-1 text-xs text-accent-green hover:underline font-medium shrink-0 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1 text-xs text-accent hover:underline font-medium shrink-0 cursor-pointer !min-h-0"
             >
               <Wand2 size={12} />
               <span>Formatear</span>
@@ -457,10 +457,10 @@ export default function APIContractBuilder({
             placeholder={RAW_CONTRACT_PLACEHOLDER}
             value={rawText}
             onChange={(e) => handleRawChange(e.target.value)}
-            className={`w-full bg-bg-card border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none ${
+            className={`w-full bg-surface border rounded-xl p-3 text-xs font-mono text-fg focus:outline-none ${
               rawError
                 ? "border-down/70 focus:border-down"
-                : "border-border-base focus:border-accent-green"
+                : "border-border focus:border-accent"
             }`}
           />
           {rawError && (

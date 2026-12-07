@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bell,
-  Check,
   CheckCircle2,
   ChevronDown,
   Code2,
@@ -19,12 +18,10 @@ import {
   Play,
   Plus,
   ShieldAlert,
-  Sparkles,
   Terminal,
   Trash2,
   Wand2,
   X,
-  XCircle,
 } from "lucide-react";
 import { api } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
@@ -42,6 +39,17 @@ import CheckIntervalSelector, {
 import ModalSurface from "../common/ModalSurface";
 import APIContractBuilder from "./APIContractBuilder";
 import {
+  ALERT_FAILURE_OPTIONS,
+  parseInitialHeaders,
+  RAW_BODY_PLACEHOLDER,
+  REDACTED_MARKER,
+  type AuthType,
+  type FormTab,
+  type KeyValuePair,
+} from "./APICheckFormHelpers";
+import APICheckLiveTestPanel from "./APICheckLiveTestPanel";
+import APICheckMethodDropdown from "./APICheckMethodDropdown";
+import {
   contractRowsToObject,
   objectToContractRows,
   type ContractFieldRow,
@@ -58,194 +66,6 @@ interface APICheckFormProps {
   target: APICheckTarget | null;
   onSubmit: (data: CreateAPICheckTargetData) => Promise<void>;
   onClose: () => void;
-}
-
-type AuthType = "none" | "basic" | "bearer" | "apikey";
-type FormTab = "auth" | "headers" | "body" | "contract";
-
-interface KeyValuePair {
-  key: string;
-  value: string;
-  masked?: boolean;
-}
-
-const HTTP_METHODS: HTTPMethod[] = [
-  "GET",
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-  "HEAD",
-];
-
-const ALERT_FAILURE_OPTIONS = [1, 2, 3, 5] as const;
-const REDACTED_MARKER = "••••••••";
-
-const RAW_BODY_PLACEHOLDER = `{
-  "event": "healthcheck",
-  "active": true
-}`;
-
-function humanizeHttpFailure(statusCode: number | null): string {
-  if (statusCode === 401) return "credencial rechazada";
-  if (statusCode === 403) return "acceso denegado";
-  if (statusCode === 404) return "ruta no encontrada";
-  if (statusCode === 405) return "método no permitido";
-  if (statusCode === 429) return "límite de velocidad";
-  if (statusCode !== null && statusCode >= 500) return "error del servidor";
-  return "";
-}
-
-function parseInitialHeaders(headers?: Record<string, string>) {
-  let authType: AuthType = "none";
-  let authUser = "";
-  let authPass = "";
-  let authToken = "";
-  let apiKeyHeader = "X-API-Key";
-  let apiKeyValue = "";
-  let hasStoredBearer = false;
-  let hasStoredBasic = false;
-  let hasStoredApiKey = false;
-  const customHeaders: KeyValuePair[] = [];
-
-  if (headers && typeof headers === "object") {
-    for (const [rawKey, rawVal] of Object.entries(headers)) {
-      const lower = rawKey.toLowerCase();
-      const val = String(rawVal ?? "");
-      if (lower === "authorization") {
-        if (val.toLowerCase().startsWith("bearer ")) {
-          authType = "bearer";
-          const token = val.slice(7).trim();
-          if (token.includes(REDACTED_MARKER)) {
-            hasStoredBearer = true;
-            authToken = "";
-          } else {
-            authToken = token;
-          }
-          continue;
-        }
-        if (val.toLowerCase().startsWith("basic ")) {
-          authType = "basic";
-          const b64 = val.slice(6).trim();
-          if (b64.includes(REDACTED_MARKER)) {
-            hasStoredBasic = true;
-          } else {
-            try {
-              const decoded = atob(b64);
-              const colonIdx = decoded.indexOf(":");
-              if (colonIdx >= 0) {
-                authUser = decoded.slice(0, colonIdx);
-                authPass = decoded.slice(colonIdx + 1);
-              }
-            } catch {
-              hasStoredBasic = true;
-            }
-          }
-          continue;
-        }
-      }
-      if (
-        authType === "none" &&
-        /^(x-api-key|api-key|x-auth-token)$/i.test(rawKey)
-      ) {
-        authType = "apikey";
-        apiKeyHeader = rawKey;
-        if (val.includes(REDACTED_MARKER)) {
-          hasStoredApiKey = true;
-          apiKeyValue = "";
-        } else {
-          apiKeyValue = val;
-        }
-        continue;
-      }
-      customHeaders.push({
-        key: rawKey,
-        value: val,
-        masked: val.includes(REDACTED_MARKER),
-      });
-    }
-  }
-
-  return {
-    authType,
-    authUser,
-    authPass,
-    authToken,
-    apiKeyHeader,
-    apiKeyValue,
-    hasStoredBearer,
-    hasStoredBasic,
-    hasStoredApiKey,
-    customHeaders,
-  };
-}
-
-function MethodDropdown({
-  value,
-  onChange,
-}: {
-  value: HTTPMethod;
-  onChange: (next: HTTPMethod) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((p) => !p)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Método HTTP"
-        className="h-10 min-w-[92px] flex items-center justify-between gap-2 bg-bg-dark border border-border-base hover:border-border-accent rounded-xl px-3 text-xs font-mono font-bold text-text-main transition-colors cursor-pointer !min-h-0"
-      >
-        <span>{value}</span>
-        <ChevronDown size={13} className="text-text-dim" />
-      </button>
-      {open && (
-        <div
-          role="listbox"
-          className="absolute left-0 top-full mt-1 z-30 w-28 rounded-xl border border-border-accent/80 bg-bg-dark p-1 shadow-2xl"
-        >
-          {HTTP_METHODS.map((m) => {
-            const active = m === value;
-            return (
-              <button
-                key={m}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => {
-                  onChange(m);
-                  setOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-colors !min-h-0 ${
-                  active
-                    ? "bg-accent-green/15 text-accent-green"
-                    : "text-text-main hover:bg-bg-card-hover"
-                }`}
-              >
-                <span>{m}</span>
-                {active && <Check size={12} />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function APICheckForm({
@@ -749,15 +569,15 @@ export default function APICheckForm({
       <ModalSurface
         onClose={onClose}
         label={target ? "Editar endpoint" : "Agregar endpoint"}
-        className="w-full max-w-2xl bg-bg-card border border-border-accent/70 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl bg-surface border border-border-accent/70 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border-base shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-text-main">
+            <h2 className="text-base font-bold text-fg">
               {target ? "Editar endpoint" : "Agregar endpoint"}
             </h2>
-            <p className="text-xs text-text-dim mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               Valida código HTTP, latencia y contrato JSON desde la nube.
             </p>
           </div>
@@ -770,8 +590,8 @@ export default function APICheckForm({
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
                 showCurlImport
-                  ? "bg-accent-green/15 border-accent-green/45 text-accent-green"
-                  : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                  ? "bg-accent/15 border-accent/45 text-accent"
+                  : "bg-bg border-border text-muted hover:text-fg"
               }`}
             >
               <Terminal size={13} />
@@ -781,7 +601,7 @@ export default function APICheckForm({
               type="button"
               onClick={onClose}
               aria-label="Cerrar modal"
-              className="h-8 w-8 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
+              className="h-8 w-8 grid place-items-center rounded-lg text-muted hover:text-fg hover:bg-fg/10 transition-colors cursor-pointer !min-h-0 !min-w-0"
             >
               <X size={17} />
             </button>
@@ -803,12 +623,12 @@ export default function APICheckForm({
 
             {/* Collapsible Import cURL box */}
             {showCurlImport && (
-              <div className="rounded-xl border border-accent-green/35 bg-bg-dark/90 p-3.5 space-y-2.5">
+              <div className="rounded-xl border border-accent/35 bg-bg/90 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-text-main">
+                  <span className="font-semibold text-fg">
                     Pega un comando cURL para rellenar el formulario
                   </span>
-                  <span className="text-[11px] text-text-dim">
+                  <span className="text-[11px] text-muted">
                     También puedes pegarlo directo en la URL
                   </span>
                 </div>
@@ -820,7 +640,7 @@ export default function APICheckForm({
                     setCurlInput(e.target.value);
                     setCurlFeedback(null);
                   }}
-                  className="w-full bg-bg-card border border-border-base rounded-lg p-2.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                  className="w-full bg-surface border border-border rounded-lg p-2.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                 />
                 {curlFeedback && (
                   <p className="text-[11px] text-down">{curlFeedback}</p>
@@ -829,14 +649,14 @@ export default function APICheckForm({
                   <button
                     type="button"
                     onClick={() => setShowCurlImport(false)}
-                    className="px-3 py-1.5 rounded-lg border border-border-base text-xs text-text-muted hover:text-text-main cursor-pointer !min-h-0"
+                    className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted hover:text-fg cursor-pointer !min-h-0"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={() => applyParsedCurl(curlInput)}
-                    className="px-3 py-1.5 rounded-lg bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 cursor-pointer !min-h-0"
+                    className="px-3 py-1.5 rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:bg-accent/90 cursor-pointer !min-h-0"
                   >
                     Aplicar cURL
                   </button>
@@ -848,12 +668,12 @@ export default function APICheckForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="api-endpoint-url"
-                className="block text-xs font-medium text-text-muted"
+                className="block text-xs font-medium text-muted"
               >
                 Endpoint
               </label>
               <div className="flex items-center gap-2">
-                <MethodDropdown value={method} onChange={handleMethodChange} />
+                <APICheckMethodDropdown value={method} onChange={handleMethodChange} />
                 <input
                   id="api-endpoint-url"
                   data-autofocus
@@ -862,7 +682,7 @@ export default function APICheckForm({
                   placeholder="https://api.empresa.com/v1/health (o pega un comando cURL)"
                   value={url}
                   onChange={(e) => handleUrlChange(e.target.value)}
-                  className="flex-1 h-10 bg-bg-dark border border-border-base rounded-xl px-3.5 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                  className="flex-1 h-10 bg-bg border border-border rounded-xl px-3.5 text-sm font-mono text-fg focus:outline-none focus:border-accent"
                 />
               </div>
 
@@ -902,7 +722,7 @@ export default function APICheckForm({
             <div className="space-y-1.5">
               <label
                 htmlFor="api-endpoint-name"
-                className="block text-xs font-medium text-text-muted"
+                className="block text-xs font-medium text-muted"
               >
                 Nombre
               </label>
@@ -916,7 +736,7 @@ export default function APICheckForm({
                   setName(e.target.value);
                   setNameTouched(e.target.value.trim().length > 0);
                 }}
-                className="w-full h-10 bg-bg-dark border border-border-base rounded-xl px-3.5 text-sm text-text-main focus:outline-none focus:border-accent-green"
+                className="w-full h-10 bg-bg border border-border rounded-xl px-3.5 text-sm text-fg focus:outline-none focus:border-accent"
               />
             </div>
 
@@ -925,12 +745,12 @@ export default function APICheckForm({
               <div className="space-y-1.5">
                 <label
                   htmlFor="api-expected-status"
-                  className="block text-xs font-medium text-text-muted"
+                  className="block text-xs font-medium text-muted"
                 >
                   Éxito si responde
                 </label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-dim">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted">
                     HTTP
                   </span>
                   <input
@@ -944,7 +764,7 @@ export default function APICheckForm({
                       setExpectedStatus(Number(e.target.value));
                       setStatusTouched(true);
                     }}
-                    className="w-full h-10 bg-bg-dark border border-border-base rounded-xl pl-12 pr-3 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                    className="w-full h-10 bg-bg border border-border rounded-xl pl-12 pr-3 text-sm font-mono text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -952,7 +772,7 @@ export default function APICheckForm({
               <div className="space-y-1.5">
                 <label
                   htmlFor="api-slow-threshold"
-                  className="block text-xs font-medium text-text-muted"
+                  className="block text-xs font-medium text-muted"
                 >
                   Lento si supera
                 </label>
@@ -966,13 +786,13 @@ export default function APICheckForm({
                     step={1}
                     value={expectedTimeMs}
                     onChange={(e) => setExpectedTimeMs(Number(e.target.value))}
-                    className="w-full h-10 bg-bg-dark border border-border-base rounded-xl pl-3.5 pr-11 text-sm font-mono text-text-main focus:outline-none focus:border-accent-green"
+                    className="w-full h-10 bg-bg border border-border rounded-xl pl-3.5 pr-11 text-sm font-mono text-fg focus:outline-none focus:border-accent"
                   />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-dim">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted">
                     ms
                   </span>
                 </div>
-                <p className="text-[11px] text-text-dim">
+                <p className="text-[11px] text-muted">
                   Máximo 15 000 ms (tiempo límite del chequeo)
                 </p>
               </div>
@@ -981,8 +801,8 @@ export default function APICheckForm({
             {/* Frequency chips (real commercial intervals: 30 s · 1 min · 5 min) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-text-muted">Frecuencia</span>
-                <span className="text-[11px] text-text-dim">
+                <span className="font-medium text-muted">Frecuencia</span>
+                <span className="text-[11px] text-muted">
                   Mínimo de tu plan: {formatCheckInterval(minInterval)}
                 </span>
               </div>
@@ -996,159 +816,58 @@ export default function APICheckForm({
 
             {/* Live Test Result Panel */}
             {testResult && (
-              <div
-                className={`rounded-xl border p-3.5 space-y-2.5 text-xs ${
-                  testResult.success && testStatusMatches
-                    ? "border-ok/35 bg-ok/10"
-                    : testResult.success
-                      ? "border-warn/35 bg-warn/10"
-                      : "border-down/35 bg-down/10"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-mono">
-                    {testResult.success && testStatusMatches ? (
-                      <CheckCircle2 size={15} className="text-ok shrink-0" />
-                    ) : testResult.success ? (
-                      <AlertTriangle size={15} className="text-warn shrink-0" />
-                    ) : (
-                      <XCircle size={15} className="text-down shrink-0" />
-                    )}
-                    {testResult.success ? (
-                      <span className="text-text-main font-semibold">
-                        {testResult.status_code}
-                        {humanizeHttpFailure(testResult.status_code)
-                          ? ` · ${humanizeHttpFailure(testResult.status_code)}`
-                          : testResult.status_code &&
-                              testResult.status_code >= 200 &&
-                              testResult.status_code < 300
-                            ? " OK"
-                            : ""}
-                        {" · "}
-                        {Math.round(testResult.response_time_ms || 0)} ms
-                        {" · "}
-                        {testResult.is_json
-                          ? `JSON${inferredFieldCount > 0 ? `, ${inferredFieldCount} ${inferredFieldCount === 1 ? "campo" : "campos"}` : ""}`
-                          : "Texto"}
-                      </span>
-                    ) : (
-                      <span className="text-down font-semibold">
-                        Error · {testResult.error || "Sin respuesta"}
-                      </span>
-                    )}
-                  </div>
-
-                  {testResult.success && (
-                    <button
-                      type="button"
-                      onClick={() => setShowTestBody((p) => !p)}
-                      className="text-[11px] text-text-muted hover:text-text-main underline cursor-pointer !min-h-0"
-                    >
-                      {showTestBody ? "Ocultar respuesta" : "Ver respuesta"}
-                    </button>
-                  )}
-                </div>
-
-                {testResult.success && testResult.redirect_location && (
-                  <div className="rounded-lg border border-warn/35 bg-warn/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-warn">
-                    <span className="min-w-0 break-all">
-                      Redirige a{" "}
-                      <strong className="font-mono">{testResult.redirect_location}</strong>{" "}
-                      · Sentinel no sigue redirecciones automáticamente.
-                    </span>
-                    {/^https?:\/\//i.test(testResult.redirect_location) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const dest = testResult.redirect_location as string;
-                          setUrl(dest);
-                          if (!nameTouched) {
-                            setName(suggestEndpointNameFromUrl(dest));
-                          }
-                          setTestResult(null);
-                        }}
-                        className="px-2.5 py-1 rounded-lg border border-warn/40 bg-bg-dark text-text-main hover:border-accent-green hover:text-accent-green text-xs font-semibold shrink-0 cursor-pointer !min-h-0"
-                      >
-                        Usar URL destino
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {testResult.success && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {inferredFieldCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleGenerateContractFromTest}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/15 border border-accent-green/45 text-accent-green hover:bg-accent-green hover:text-accent-fg font-semibold text-xs transition-colors cursor-pointer !min-h-0"
-                      >
-                        <Sparkles size={12} />
-                        <span>
-                          {contractApplied
-                            ? "Contrato generado"
-                            : "Generar contrato desde esta respuesta"}
-                        </span>
-                      </button>
-                    )}
-
-                    {testResult.status_code !== null &&
-                      testResult.status_code !== Number(expectedStatus) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (testResult.status_code !== null) {
-                              setExpectedStatus(testResult.status_code);
-                              setStatusTouched(true);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border-base bg-bg-dark text-text-main hover:border-accent-green/50 hover:text-accent-green text-xs font-medium transition-colors cursor-pointer !min-h-0"
-                        >
-                          <span>Usar {testResult.status_code} como esperado</span>
-                        </button>
-                      )}
-                  </div>
-                )}
-
-                {showTestBody && testResult.success && (
-                  <pre className="p-2.5 bg-bg-dark rounded-lg border border-border-base/70 font-mono text-[11px] text-text-muted max-h-36 overflow-y-auto whitespace-pre-wrap break-all">
-                    {typeof testResult.body === "object"
-                      ? JSON.stringify(testResult.body, null, 2)
-                      : String(testResult.body || "Sin contenido en la respuesta.")}
-                  </pre>
-                )}
-              </div>
+              <APICheckLiveTestPanel
+                testResult={testResult}
+                expectedStatus={Number(expectedStatus)}
+                testStatusMatches={Boolean(testStatusMatches)}
+                inferredFieldCount={inferredFieldCount}
+                contractApplied={contractApplied}
+                showTestBody={showTestBody}
+                onToggleTestBody={() => setShowTestBody((p) => !p)}
+                onUseRedirectUrl={(dest) => {
+                  setUrl(dest);
+                  if (!nameTouched) {
+                    setName(suggestEndpointNameFromUrl(dest));
+                  }
+                  setTestResult(null);
+                }}
+                onGenerateContract={handleGenerateContractFromTest}
+                onUseExpectedStatus={(statusCode) => {
+                  setExpectedStatus(statusCode);
+                  setStatusTouched(true);
+                }}
+              />
             )}
 
             {/* Collapsible Advanced Configuration: Autenticación · Cabeceras · Cuerpo · Contrato */}
-            <div className="rounded-xl border border-border-base/80 bg-bg-dark/45 overflow-hidden">
+            <div className="rounded-xl border border-border/80 bg-bg/45 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setAdvancedOpen((p) => !p)}
-                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-medium text-text-main hover:bg-white/[0.03] transition-colors cursor-pointer !min-h-0"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-medium text-fg hover:bg-surface-2/60 transition-colors cursor-pointer !min-h-0"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <ChevronDown
                     size={14}
-                    className={`text-text-dim transition-transform ${
+                    className={`text-muted transition-transform ${
                       advancedOpen ? "rotate-0" : "-rotate-90"
                     }`}
                   />
                   <span>Autenticación · Cabeceras · Cuerpo · Contrato</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-mono text-text-dim shrink-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted shrink-0">
                   {authType !== "none" && (
-                    <span className="px-1.5 py-0.5 rounded bg-accent-green/10 text-accent-green">
+                    <span className="px-1.5 py-0.5 rounded bg-accent/10 text-accent">
                       auth
                     </span>
                   )}
                   {customHeaderCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-surface-2 text-text-muted">
+                    <span className="px-1.5 py-0.5 rounded bg-surface-2 text-muted">
                       {customHeaderCount} hdr
                     </span>
                   )}
                   {contractFieldCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-accent-green/10 text-accent-green">
+                    <span className="px-1.5 py-0.5 rounded bg-accent/10 text-accent">
                       {contractFieldCount}{" "}
                       {contractFieldCount === 1 ? "campo" : "campos"}
                     </span>
@@ -1157,9 +876,9 @@ export default function APICheckForm({
               </button>
 
               {advancedOpen && (
-                <div className="border-t border-border-base/70 p-4 space-y-4">
+                <div className="border-t border-border/70 p-4 space-y-4">
                   {/* Tab bar */}
-                  <div className="flex flex-wrap gap-1 border-b border-border-base/60 pb-2">
+                  <div className="flex flex-wrap gap-1 border-b border-border/60 pb-2">
                     {tabs.map((tab) => {
                       const active = activeTab === tab.id;
                       return (
@@ -1169,8 +888,8 @@ export default function APICheckForm({
                           onClick={() => setActiveTab(tab.id)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
                             active
-                              ? "bg-accent-green/15 text-accent-green font-semibold"
-                              : "text-text-dim hover:text-text-main hover:bg-white/[0.03]"
+                              ? "bg-accent/15 text-accent font-semibold"
+                              : "text-muted hover:text-fg hover:bg-surface-2/60"
                           }`}
                         >
                           {tab.id === "auth" && <Lock size={12} />}
@@ -1179,7 +898,7 @@ export default function APICheckForm({
                           {tab.id === "contract" && <CheckCircle2 size={12} />}
                           <span>{tab.label}</span>
                           {tab.badge !== undefined && (
-                            <span className="px-1.5 py-0.2 rounded-full bg-accent-green/20 text-accent-green text-[10px] font-mono">
+                            <span className="px-1.5 py-0.2 rounded-full bg-accent/20 text-accent text-[10px] font-mono">
                               {tab.badge}
                             </span>
                           )}
@@ -1206,8 +925,8 @@ export default function APICheckForm({
                             onClick={() => setAuthType(item.id)}
                             className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer !min-h-0 ${
                               authType === item.id
-                                ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
-                                : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                                ? "bg-accent/15 border-accent/45 text-accent font-semibold"
+                                : "bg-bg border-border text-muted hover:text-fg"
                             }`}
                           >
                             {item.label}
@@ -1217,7 +936,7 @@ export default function APICheckForm({
 
                       {authType === "bearer" && (
                         <div className="space-y-1.5 pt-1">
-                          <label className="block text-xs text-text-muted">
+                          <label className="block text-xs text-muted">
                             Token Bearer
                           </label>
                           <div className="relative">
@@ -1231,7 +950,7 @@ export default function APICheckForm({
                               }
                               value={authToken}
                               onChange={(e) => setAuthToken(e.target.value)}
-                              className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                              className="w-full bg-surface border border-border rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                             />
                             <button
                               type="button"
@@ -1241,7 +960,7 @@ export default function APICheckForm({
                                   ? "Ocultar token"
                                   : "Mostrar token"
                               }
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg cursor-pointer !min-h-0"
                             >
                               {showBearerSecret ? (
                                 <EyeOff size={14} />
@@ -1250,7 +969,7 @@ export default function APICheckForm({
                               )}
                             </button>
                           </div>
-                          <p className="text-[11px] text-text-dim">
+                          <p className="text-[11px] text-muted">
                             Recomendación: usa tokens de solo lectura. El valor
                             se almacena protegido y nunca se vuelve a mostrar al
                             editar.
@@ -1262,7 +981,7 @@ export default function APICheckForm({
                         <div className="space-y-2 pt-1">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
-                              <label className="block text-xs text-text-muted">
+                              <label className="block text-xs text-muted">
                                 Nombre de la cabecera
                               </label>
                               <input
@@ -1272,11 +991,11 @@ export default function APICheckForm({
                                 onChange={(e) =>
                                   setApiKeyHeader(e.target.value)
                                 }
-                                className="w-full bg-bg-card border border-border-base rounded-lg px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                               />
                             </div>
                             <div className="space-y-1">
-                              <label className="block text-xs text-text-muted">
+                              <label className="block text-xs text-muted">
                                 Valor de la llave
                               </label>
                               <div className="relative">
@@ -1292,7 +1011,7 @@ export default function APICheckForm({
                                   onChange={(e) =>
                                     setApiKeyValue(e.target.value)
                                   }
-                                  className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                  className="w-full bg-surface border border-border rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                                 />
                                 <button
                                   type="button"
@@ -1302,7 +1021,7 @@ export default function APICheckForm({
                                       ? "Ocultar llave"
                                       : "Mostrar llave"
                                   }
-                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg cursor-pointer !min-h-0"
                                 >
                                   {showApiKeySecret ? (
                                     <EyeOff size={14} />
@@ -1313,7 +1032,7 @@ export default function APICheckForm({
                               </div>
                             </div>
                           </div>
-                          <p className="text-[11px] text-text-dim">
+                          <p className="text-[11px] text-muted">
                             Recomendación: usa llaves de solo lectura. Al editar
                             no devolvemos el secreto guardado.
                           </p>
@@ -1323,7 +1042,7 @@ export default function APICheckForm({
                       {authType === "basic" && (
                         <div className="space-y-2 pt-1">
                           {hasStoredBasic && !authUser && !authPass && (
-                            <p className="text-[11px] text-accent-green">
+                            <p className="text-[11px] text-accent">
                               Credenciales Basic guardadas. Déjalas vacías para
                               conservarlas o escribe unas nuevas para
                               reemplazarlas.
@@ -1331,7 +1050,7 @@ export default function APICheckForm({
                           )}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
-                              <label className="block text-xs text-text-muted">
+                              <label className="block text-xs text-muted">
                                 Usuario
                               </label>
                               <input
@@ -1340,11 +1059,11 @@ export default function APICheckForm({
                                 placeholder="usuario@empresa.com"
                                 value={authUser}
                                 onChange={(e) => setAuthUser(e.target.value)}
-                                className="w-full bg-bg-card border border-border-base rounded-lg px-3 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
+                                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-fg focus:outline-none focus:border-accent"
                               />
                             </div>
                             <div className="space-y-1">
-                              <label className="block text-xs text-text-muted">
+                              <label className="block text-xs text-muted">
                                 Contraseña
                               </label>
                               <div className="relative">
@@ -1354,7 +1073,7 @@ export default function APICheckForm({
                                   placeholder="••••••••"
                                   value={authPass}
                                   onChange={(e) => setAuthPass(e.target.value)}
-                                  className="w-full bg-bg-card border border-border-base rounded-lg pl-3 pr-9 py-2 text-xs text-text-main focus:outline-none focus:border-accent-green"
+                                  className="w-full bg-surface border border-border rounded-lg pl-3 pr-9 py-2 text-xs text-fg focus:outline-none focus:border-accent"
                                 />
                                 <button
                                   type="button"
@@ -1364,7 +1083,7 @@ export default function APICheckForm({
                                       ? "Ocultar contraseña"
                                       : "Mostrar contraseña"
                                   }
-                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-dim hover:text-text-main cursor-pointer !min-h-0"
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg cursor-pointer !min-h-0"
                                 >
                                   {showBasicPass ? (
                                     <EyeOff size={14} />
@@ -1396,7 +1115,7 @@ export default function APICheckForm({
                                 ),
                               )
                             }
-                            className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                            className="flex-1 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                           />
                           <input
                             type={pair.masked ? "password" : "text"}
@@ -1419,7 +1138,7 @@ export default function APICheckForm({
                                 ),
                               )
                             }
-                            className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                            className="flex-1 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                           />
                           <button
                             type="button"
@@ -1432,7 +1151,7 @@ export default function APICheckForm({
                               })
                             }
                             aria-label="Eliminar cabecera"
-                            className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                            className="p-1.5 text-muted hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -1446,7 +1165,7 @@ export default function APICheckForm({
                             { key: "", value: "" },
                           ])
                         }
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-green hover:underline pt-1 cursor-pointer !min-h-0"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline pt-1 cursor-pointer !min-h-0"
                       >
                         <Plus size={14} />
                         <span>Agregar cabecera</span>
@@ -1458,9 +1177,9 @@ export default function APICheckForm({
                   {activeTab === "body" && (
                     <div className="space-y-3">
                       {!supportsBody ? (
-                        <p className="text-xs text-text-dim">
+                        <p className="text-xs text-muted">
                           Las solicitudes{" "}
-                          <code className="font-mono text-text-muted">
+                          <code className="font-mono text-muted">
                             {method}
                           </code>{" "}
                           no envían cuerpo. Cambia el método a POST, PUT, PATCH
@@ -1475,8 +1194,8 @@ export default function APICheckForm({
                                 onClick={() => setBodyMode("kv")}
                                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer !min-h-0 ${
                                   bodyMode === "kv"
-                                    ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
-                                    : "bg-bg-dark border-border-base text-text-muted"
+                                    ? "bg-accent/15 border-accent/45 text-accent font-semibold"
+                                    : "bg-bg border-border text-muted"
                                 }`}
                               >
                                 Clave - valor
@@ -1496,8 +1215,8 @@ export default function APICheckForm({
                                 }}
                                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer !min-h-0 ${
                                   bodyMode === "raw"
-                                    ? "bg-accent-green/15 border-accent-green/45 text-accent-green font-semibold"
-                                    : "bg-bg-dark border-border-base text-text-muted"
+                                    ? "bg-accent/15 border-accent/45 text-accent font-semibold"
+                                    : "bg-bg border-border text-muted"
                                 }`}
                               >
                                 JSON raw
@@ -1519,7 +1238,7 @@ export default function APICheckForm({
                                     );
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 text-xs text-accent-green hover:underline font-medium cursor-pointer !min-h-0"
+                                className="inline-flex items-center gap-1 text-xs text-accent hover:underline font-medium cursor-pointer !min-h-0"
                               >
                                 <Wand2 size={12} />
                                 <span>Formatear</span>
@@ -1544,7 +1263,7 @@ export default function APICheckForm({
                                         ),
                                       )
                                     }
-                                    className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                    className="flex-1 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                                   />
                                   <input
                                     type="text"
@@ -1559,7 +1278,7 @@ export default function APICheckForm({
                                         ),
                                       )
                                     }
-                                    className="flex-1 bg-bg-card border border-border-base rounded-lg px-2.5 py-1.5 text-xs font-mono text-text-main focus:outline-none focus:border-accent-green"
+                                    className="flex-1 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-fg focus:outline-none focus:border-accent"
                                   />
                                   <button
                                     type="button"
@@ -1574,7 +1293,7 @@ export default function APICheckForm({
                                       })
                                     }
                                     aria-label="Eliminar par"
-                                    className="p-1.5 text-text-dim hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
+                                    className="p-1.5 text-muted hover:text-down hover:bg-down/10 rounded-lg transition-colors cursor-pointer !min-h-0"
                                   >
                                     <Trash2 size={14} />
                                   </button>
@@ -1588,7 +1307,7 @@ export default function APICheckForm({
                                     { key: "", value: "" },
                                   ])
                                 }
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-green hover:underline pt-1 cursor-pointer !min-h-0"
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline pt-1 cursor-pointer !min-h-0"
                               >
                                 <Plus size={14} />
                                 <span>Agregar campo</span>
@@ -1626,10 +1345,10 @@ export default function APICheckForm({
                                     );
                                   }
                                 }}
-                                className={`w-full bg-bg-card border rounded-xl p-3 text-xs font-mono text-text-main focus:outline-none ${
+                                className={`w-full bg-surface border rounded-xl p-3 text-xs font-mono text-fg focus:outline-none ${
                                   bodyJsonError
                                     ? "border-down/70 focus:border-down"
-                                    : "border-border-base focus:border-accent-green"
+                                    : "border-border focus:border-accent"
                                 }`}
                               />
                               {bodyJsonError && (
@@ -1655,9 +1374,9 @@ export default function APICheckForm({
                         onGenerateFromTest={handleGenerateContractFromTest}
                       />
                     ) : (
-                      <p className="text-xs text-text-dim">
+                      <p className="text-xs text-muted">
                         Las solicitudes{" "}
-                        <code className="font-mono text-text-muted">HEAD</code>{" "}
+                        <code className="font-mono text-muted">HEAD</code>{" "}
                         solo devuelven cabeceras HTTP y no incluyen cuerpo, por lo
                         que no se puede validar un contrato JSON.
                       </p>
@@ -1688,8 +1407,8 @@ export default function APICheckForm({
 
             {/* Alert after consecutive failures + Monitoreo activo switch */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 space-y-2">
-                <span className="block text-xs font-medium text-text-main">
+              <div className="rounded-xl border border-border/70 bg-bg/50 px-3.5 py-2.5 space-y-2">
+                <span className="block text-xs font-medium text-fg">
                   Alertar tras fallos seguidos
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -1702,8 +1421,8 @@ export default function APICheckForm({
                         onClick={() => setAlertAfterFailures(count)}
                         className={`flex-1 py-1 rounded-lg border text-xs font-mono font-semibold transition-colors cursor-pointer !min-h-0 ${
                           active
-                            ? "bg-accent-green/15 border-accent-green text-accent-green"
-                            : "bg-bg-dark border-border-base text-text-muted hover:text-text-main"
+                            ? "bg-accent/15 border-accent text-accent"
+                            : "bg-bg border-border text-muted hover:text-fg"
                         }`}
                       >
                         {count}
@@ -1713,12 +1432,12 @@ export default function APICheckForm({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border-base/70 bg-bg-dark/50 px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-border/70 bg-bg/50 px-3.5 py-2.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="block text-xs font-medium text-text-main">
+                  <span className="block text-xs font-medium text-fg">
                     Monitoreo activo
                   </span>
-                  <span className="block text-[11px] text-text-dim">
+                  <span className="block text-[11px] text-muted">
                     {enabled
                       ? "Se comprobará automáticamente al guardar"
                       : "Se guardará en pausa"}
@@ -1732,8 +1451,8 @@ export default function APICheckForm({
                   onClick={() => setEnabled((prev) => !prev)}
                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer !min-h-0 ${
                     enabled
-                      ? "bg-accent-green border-accent-green"
-                      : "bg-bg-card border-border-base"
+                      ? "bg-accent border-accent"
+                      : "bg-surface border-border"
                   }`}
                 >
                   <span
@@ -1749,17 +1468,17 @@ export default function APICheckForm({
           </div>
 
           {/* Sticky Footer: [Probar] ... Cancelar [Agregar endpoint] */}
-          <div className="px-5 py-3.5 border-t border-border-base bg-bg-dark/70 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-5 py-3.5 border-t border-border bg-bg/70 flex items-center justify-between gap-3 shrink-0">
             <button
               type="button"
               onClick={handleTestEndpoint}
               disabled={testing || !url.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-base bg-bg-card text-text-main hover:border-accent-green/50 hover:text-accent-green text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border bg-surface text-fg hover:border-accent/50 hover:text-accent text-xs font-semibold transition-colors disabled:opacity-45 cursor-pointer !min-h-0"
             >
               {testing ? (
-                <Loader2 size={14} className="animate-spin text-accent-green" />
+                <Loader2 size={14} className="animate-spin text-accent" />
               ) : (
-                <Play size={13} className="text-accent-green fill-accent-green" />
+                <Play size={13} className="text-accent fill-accent-green" />
               )}
               <span>{testing ? "Probando..." : "Probar"}</span>
             </button>
@@ -1768,14 +1487,14 @@ export default function APICheckForm({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-full border border-border-base text-xs font-medium text-text-muted hover:text-text-main hover:bg-bg-card transition-colors cursor-pointer !min-h-0"
+                className="px-4 py-2 rounded-full border border-border text-xs font-medium text-muted hover:text-fg hover:bg-surface transition-colors cursor-pointer !min-h-0"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={submitting || Boolean(contractError) || Boolean(bodyJsonError)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-accent-green text-accent-fg font-semibold text-xs hover:bg-accent-green/90 transition-opacity disabled:opacity-50 shadow-sm cursor-pointer !min-h-0"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-accent text-accent-fg font-semibold text-xs hover:bg-accent/90 transition-opacity disabled:opacity-50 shadow-sm cursor-pointer !min-h-0"
               >
                 {submitting ? (
                   <Loader2 className="animate-spin" size={15} />

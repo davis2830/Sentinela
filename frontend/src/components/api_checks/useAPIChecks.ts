@@ -240,7 +240,7 @@ export function getAPICheckHealthState(
  * visually with green/red health status pills.
  */
 export function getMethodBadgeClass(): string {
-  return "bg-bg-dark text-text-muted border-border-base/90";
+  return "bg-bg text-muted border-border/90";
 }
 
 /**
@@ -253,11 +253,11 @@ export function getLatencyOwnColor(
   latencyMs: number | null | undefined,
   maxLatencyMs: number,
 ): string {
-  if (latencyMs === null || latencyMs === undefined) return "text-text-dim";
+  if (latencyMs === null || latencyMs === undefined) return "text-muted";
   const limit = Math.max(1, maxLatencyMs || 2000);
   if (latencyMs > limit) return "text-down font-semibold";
   if (latencyMs >= limit * 0.75) return "text-warn font-semibold";
-  return "text-text-main";
+  return "text-fg";
 }
 
 export function stripProtocol(url: string): string {

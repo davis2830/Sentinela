@@ -89,12 +89,12 @@ export default function APICheckCard({
   const emptySlots = Math.max(0, 12 - historyBars.length);
 
   const cardSurfaceClass = isSelected
-    ? "border-accent-green bg-accent-green/[0.04] ring-1 ring-accent-green/40"
+    ? "border-accent bg-accent/[0.04] ring-1 ring-accent/40"
     : isFail
-      ? "border-border-base/80 border-l-2 border-l-down/85 bg-bg-card hover:border-down/60"
+      ? "border-border/80 border-l-2 border-l-down/85 bg-surface hover:border-down/60"
       : isWarn
-        ? "border-border-base/80 border-l-2 border-l-warn/75 bg-bg-card hover:border-warn/60"
-        : "border-border-base/80 bg-bg-card hover:border-accent-green/50";
+        ? "border-border/80 border-l-2 border-l-warn/75 bg-surface hover:border-warn/60"
+        : "border-border/80 bg-surface hover:border-accent/50";
 
   return (
     <div
@@ -151,7 +151,7 @@ export default function APICheckCard({
             </div>
 
             <h3
-              className="font-semibold text-[13px] text-text-main group-hover:text-accent-green transition-colors truncate leading-tight min-w-0"
+              className="font-semibold text-[13px] text-fg group-hover:text-accent transition-colors truncate leading-tight min-w-0"
               title={target.name}
             >
               {target.name}
@@ -169,7 +169,7 @@ export default function APICheckCard({
         </div>
 
         {/* Neutral METHOD + stripped host/path */}
-        <div className="flex items-center gap-1.5 text-[11px] font-mono text-text-dim pl-7 min-w-0">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted pl-7 min-w-0">
           <span
             className={`px-1 py-0 rounded text-[10px] font-semibold border shrink-0 leading-4 ${getMethodBadgeClass()}`}
           >
@@ -183,7 +183,7 @@ export default function APICheckCard({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="text-text-dim hover:text-accent-green shrink-0"
+            className="text-muted hover:text-accent shrink-0"
             title="Abrir URL"
             aria-label={`Abrir ${target.url}`}
           >
@@ -214,7 +214,7 @@ export default function APICheckCard({
                 ? "text-ok"
                 : schemaSummary.valid === false
                   ? "text-down"
-                  : "text-text-muted"
+                  : "text-muted"
             }`}
           >
             <span>{schemaSummary.label}</span>
@@ -222,7 +222,7 @@ export default function APICheckCard({
             {schemaSummary.valid === false && <X size={11} aria-hidden="true" />}
           </span>
         ) : (
-          <span className="text-text-dim text-[11px] font-sans">
+          <span className="text-muted text-[11px] font-sans">
             {state === "paused"
               ? "Monitoreo en pausa"
               : state === "pending"
@@ -270,7 +270,7 @@ export default function APICheckCard({
       </div>
 
       {/* Footer: Cadence left · Relative time right (no redundant status text) */}
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-base/60 text-[11px] font-mono text-text-dim">
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60 text-[11px] font-mono text-muted">
         <span>{formatApiInterval(target.check_interval)}</span>
         <RelativeTime
           value={target.last_checked_at}

@@ -352,7 +352,7 @@ export default function APIChecksPage() {
               capability="api_checks.create"
               type="button"
               onClick={handleOpenCreate}
-              className="flex items-center gap-2 bg-accent-green text-accent-fg font-semibold px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-accent-green/90 transition-all shadow-md shadow-accent-green/20 cursor-pointer"
+              className="flex items-center gap-2 bg-accent text-accent-fg font-semibold px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-accent/90 transition-all shadow-md shadow-accent/20 cursor-pointer"
             >
               <Plus size={15} />
               <span>Agregar endpoint</span>
@@ -430,7 +430,7 @@ export default function APIChecksPage() {
               type="button"
               onClick={() => handleBulkAction("scan")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark border border-border-base text-accent-green hover:bg-accent-green/10 font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border text-accent hover:bg-accent/10 font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <RefreshCw size={13} />
               Comprobar
@@ -440,7 +440,7 @@ export default function APIChecksPage() {
               type="button"
               onClick={() => handleBulkAction("pause")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark border border-border-base text-text-muted hover:text-text-main font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border text-muted hover:text-fg font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <Pause size={13} />
               Pausar
@@ -450,7 +450,7 @@ export default function APIChecksPage() {
               type="button"
               onClick={() => handleBulkAction("resume")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-dark border border-border-base text-accent-green hover:bg-accent-green/10 font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border text-accent hover:bg-accent/10 font-semibold rounded-full text-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <Play size={13} />
               Reanudar
@@ -460,7 +460,7 @@ export default function APIChecksPage() {
               type="button"
               onClick={() => handleBulkAction("delete")}
               disabled={bulkProcessing}
-              className="flex items-center gap-1.5 px-4 py-1.5 bg-accent-red text-accent-fg font-semibold rounded-full text-xs hover:bg-accent-red/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-down text-accent-fg font-semibold rounded-full text-xs hover:bg-down/90 transition-all shadow-sm disabled:opacity-50 cursor-pointer"
             >
               <Trash2 size={13} />
               {bulkProcessing ? "Procesando..." : "Eliminar"}

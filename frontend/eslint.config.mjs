@@ -71,6 +71,8 @@ export default [
       'src/components/organization/**/*.{ts,tsx}',
       'src/components/users/**/*.{ts,tsx}',
       'src/components/profile/**/*.{ts,tsx}',
+      'src/pages/APIChecksPage.tsx',
+      'src/components/api_checks/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-syntax': [

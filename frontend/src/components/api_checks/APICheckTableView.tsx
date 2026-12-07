@@ -127,8 +127,8 @@ export default function APICheckTableView({
     const isWarn = state === "slow" || state === "rate_limited" || state === "stale";
 
     const rowBgClass = isSelected
-      ? "bg-accent-green/[0.06] hover:bg-accent-green/[0.09]"
-      : "hover:bg-bg-card-hover/70";
+      ? "bg-accent/[0.06] hover:bg-accent/[0.09]"
+      : "hover:bg-surface-2/70";
 
     const accentBorderClass = isFail
       ? "border-l-2 border-l-down/85"
@@ -155,7 +155,7 @@ export default function APICheckTableView({
             onSelectTarget(target);
           }
         }}
-        className={`group ${rowHeightClass} [&_td]:py-0 cursor-pointer transition-colors border-b border-border-base/60 ${accentBorderClass} ${rowBgClass}`}
+        className={`group ${rowHeightClass} [&_td]:py-0 cursor-pointer transition-colors border-b border-border/60 ${accentBorderClass} ${rowBgClass}`}
       >
         {/* 1. Checkbox */}
         <td
@@ -208,7 +208,7 @@ export default function APICheckTableView({
               </span>
             ) : stale && shortReason ? (
               <span
-                className="text-[11px] font-mono text-text-dim whitespace-nowrap"
+                className="text-[11px] font-mono text-muted whitespace-nowrap"
                 title={statusTooltip}
               >
                 · {shortReason}
@@ -231,13 +231,13 @@ export default function APICheckTableView({
           {isCompact ? (
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="font-semibold text-xs text-text-main group-hover:text-accent-green transition-colors truncate shrink-0 max-w-[48%]"
+                className="font-semibold text-xs text-fg group-hover:text-accent transition-colors truncate shrink-0 max-w-[48%]"
                 title={target.name}
               >
                 {target.name}
               </span>
               <span
-                className="text-[11px] font-mono text-text-dim truncate min-w-0"
+                className="text-[11px] font-mono text-muted truncate min-w-0"
                 title={target.url}
               >
                 {cleanUrl}
@@ -247,7 +247,7 @@ export default function APICheckTableView({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="text-text-dim hover:text-accent-green shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                className="text-muted hover:text-accent shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                 title="Abrir URL"
                 aria-label={`Abrir ${target.url}`}
               >
@@ -257,12 +257,12 @@ export default function APICheckTableView({
           ) : (
             <div className="min-w-0">
               <div
-                className="font-semibold text-[13px] text-text-main group-hover:text-accent-green transition-colors truncate leading-tight"
+                className="font-semibold text-[13px] text-fg group-hover:text-accent transition-colors truncate leading-tight"
                 title={target.name}
               >
                 {target.name}
               </div>
-              <div className="text-[11px] font-mono text-text-dim truncate flex items-center gap-1 mt-0.5">
+              <div className="text-[11px] font-mono text-muted truncate flex items-center gap-1 mt-0.5">
                 <span className="truncate" title={target.url}>
                   {cleanUrl}
                 </span>
@@ -271,7 +271,7 @@ export default function APICheckTableView({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="text-text-dim hover:text-accent-green shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                  className="text-muted hover:text-accent shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                   title="Abrir URL"
                   aria-label={`Abrir ${target.url}`}
                 >
@@ -295,13 +295,13 @@ export default function APICheckTableView({
                 {Math.round(latency)} ms
               </span>
               {!isCompact && (
-                <div className="text-[10px] text-text-dim">
+                <div className="text-[10px] text-muted">
                   límite {maxLatency} ms
                 </div>
               )}
             </div>
           ) : (
-            <span className="text-xs text-text-dim">—</span>
+            <span className="text-xs text-muted">—</span>
           )}
         </td>
 
@@ -314,7 +314,7 @@ export default function APICheckTableView({
                   ? "text-ok"
                   : schemaSummary.valid === false
                     ? "text-down font-semibold"
-                    : "text-text-muted"
+                    : "text-muted"
               }`}
               title={
                 schemaSummary.valid === false &&
@@ -334,7 +334,7 @@ export default function APICheckTableView({
               )}
             </span>
           ) : (
-            <span className="text-text-dim">—</span>
+            <span className="text-muted">—</span>
           )}
         </td>
 
@@ -366,7 +366,7 @@ export default function APICheckTableView({
         {/* 8. Último check */}
         <td
           className={`${TABLE_CELL} whitespace-nowrap font-mono text-[11px] ${
-            stale ? "text-warn font-semibold" : "text-text-dim"
+            stale ? "text-warn font-semibold" : "text-muted"
           }`}
           title={
             stale
@@ -404,10 +404,10 @@ export default function APICheckTableView({
   return (
     <div
       data-testid="connectivity-table"
-      className="connectivity-directory-table w-full max-w-[1400px] mx-auto bg-bg-card border border-border-base rounded-2xl overflow-hidden shadow-xl font-sans"
+      className="connectivity-directory-table w-full max-w-[1400px] mx-auto bg-surface border border-border rounded-2xl overflow-hidden shadow-xl font-sans"
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[980px] table-fixed text-left text-xs text-text-main border-collapse">
+        <table className="w-full min-w-[980px] table-fixed text-left text-xs text-fg border-collapse">
           <colgroup>
             <col className="w-11" />
             <col className="w-[248px]" />
@@ -419,9 +419,9 @@ export default function APICheckTableView({
             <col className="w-[104px]" />
             <col className="w-[82px]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-bg-dark/95 backdrop-blur-md border-b border-border-base">
+          <thead className="sticky top-0 z-10 bg-bg/95 backdrop-blur-md border-b border-border">
             <tr
-              className={`${TABLE_HEAD_ROW} bg-bg-dark/90 font-semibold text-text-dim select-none`}
+              className={`${TABLE_HEAD_ROW} bg-bg/90 font-semibold text-muted select-none`}
             >
               <th scope="col" className={TABLE_CHECK_CELL}>
                 <SelectionCheckbox
@@ -434,7 +434,7 @@ export default function APICheckTableView({
                 scope="col"
                 aria-sort={sortAria("status")}
                 onClick={() => onSort("status")}
-                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-text-main`}
+                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-fg`}
               >
                 <span className="inline-flex items-center gap-1">
                   Estado
@@ -445,7 +445,7 @@ export default function APICheckTableView({
                 scope="col"
                 aria-sort={sortAria("method")}
                 onClick={() => onSort("method")}
-                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-text-main`}
+                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-fg`}
               >
                 <span className="inline-flex items-center gap-1">
                   Método
@@ -456,7 +456,7 @@ export default function APICheckTableView({
                 scope="col"
                 aria-sort={sortAria("name")}
                 onClick={() => onSort("name")}
-                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-text-main`}
+                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-fg`}
               >
                 <span className="inline-flex items-center gap-1">
                   Endpoint
@@ -467,7 +467,7 @@ export default function APICheckTableView({
                 scope="col"
                 aria-sort={sortAria("latency")}
                 onClick={() => onSort("latency")}
-                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-text-main`}
+                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-fg`}
               >
                 <span className="inline-flex items-center gap-1">
                   Latencia
@@ -484,7 +484,7 @@ export default function APICheckTableView({
                 scope="col"
                 aria-sort={sortAria("last_checked")}
                 onClick={() => onSort("last_checked")}
-                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-text-main`}
+                className={`${TABLE_HEAD_CELL} whitespace-nowrap cursor-pointer hover:text-fg`}
               >
                 <span className="inline-flex items-center gap-1">
                   Último check
@@ -506,27 +506,27 @@ export default function APICheckTableView({
                   const Icon = group.icon;
                   return (
                     <Fragment key={group.key}>
-                      <tr className="bg-bg-dark/60 border-b border-border-base/70">
+                      <tr className="bg-bg/60 border-b border-border/70">
                         <td colSpan={9} className="px-3.5 py-2">
                           <button
                             type="button"
                             onClick={() => onToggleGroup(group.key)}
-                            className="flex items-center gap-2 text-xs font-semibold text-text-main hover:text-accent-green transition-colors cursor-pointer !min-h-0"
+                            className="flex items-center gap-2 text-xs font-semibold text-fg hover:text-accent transition-colors cursor-pointer !min-h-0"
                           >
                             {isCollapsed ? (
                               <ChevronRight
                                 size={14}
-                                className="text-text-dim"
+                                className="text-muted"
                               />
                             ) : (
                               <ChevronDown
                                 size={14}
-                                className="text-text-dim"
+                                className="text-muted"
                               />
                             )}
-                            <Icon size={13} className="text-text-muted" />
+                            <Icon size={13} className="text-muted" />
                             <span>{group.label}</span>
-                            <span className="font-mono text-[11px] text-text-dim">
+                            <span className="font-mono text-[11px] text-muted">
                               ({group.targets.length})
                             </span>
                             {group.problemCount > 0 && (
