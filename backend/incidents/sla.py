@@ -362,10 +362,20 @@ def evaluate_incident_sla(
             verdict_label = "SLA pausado por mantenimiento"
         elif res_eval["status"] == "breached":
             overall = "breached"
-            verdict_label = f"Resolución fuera de SLA (+{format_duration_es(res_eval['overdue_minutes'])})"
+            over = res_eval["overdue_minutes"]
+            verdict_label = (
+                f"Resolución vencida hace {format_duration_es(over)}"
+                if over > 0
+                else "Resolución vencida"
+            )
         elif resp_eval["status"] == "breached":
             overall = "breached"
-            verdict_label = f"Respuesta fuera de SLA (+{format_duration_es(resp_eval['overdue_minutes'])})"
+            over = resp_eval["overdue_minutes"]
+            verdict_label = (
+                f"Respuesta vencida hace {format_duration_es(over)}"
+                if over > 0
+                else "Respuesta vencida"
+            )
         elif res_eval["status"] == "at_risk":
             overall = "at_risk"
             verdict_label = f"En riesgo · Resolución ({format_duration_es(max(0, res_eval['remaining_minutes']))} restantes)"

@@ -161,6 +161,14 @@ function humanizeTransitionValue(raw: string): string {
   return raw;
 }
 
+function cleanEventDescription(event: IncidentTimelineEvent): string {
+  const desc = event.description || "";
+  if (event.event_type === "sla_breached") {
+    return desc.replace(/,\s*exceso\s*\+0\s*min/gi, "");
+  }
+  return desc;
+}
+
 export default function TimelineView({
   events,
   filterActor,
@@ -334,7 +342,7 @@ export default function TimelineView({
                   </div>
 
                   <p className="text-xs text-fg leading-relaxed whitespace-pre-wrap">
-                    {event.description}
+                    {cleanEventDescription(event)}
                   </p>
 
                   {event.old_value && event.new_value && (

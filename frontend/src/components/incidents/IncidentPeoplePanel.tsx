@@ -479,11 +479,13 @@ export default function IncidentPeoplePanel({
                       </span>
                     </div>
                     <div className="mt-1 space-y-0.5 text-[11px] text-muted font-sans tabular-nums">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1 flex-wrap">
                         <Clock size={11} className="shrink-0" aria-hidden="true" />
                         <span>{responseLabel}</span>
                       </div>
-                      <div>{formatPersonActivitySummary(person)}</div>
+                      <p className="whitespace-normal break-words leading-snug">
+                        {formatPersonActivitySummary(person)}
+                      </p>
                     </div>
                   </div>
                 </div>

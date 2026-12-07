@@ -74,7 +74,7 @@ export default function IncidentTimelineSection({
               capability="incidents.update"
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-border-input bg-surface text-fg hover:border-accent hover:text-accent font-semibold text-xs disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-border-input bg-surface text-fg hover:border-accent hover:text-accent font-semibold text-xs disabled:opacity-70 disabled:bg-surface-2/70 disabled:text-muted disabled:border-border disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               {isAddingNote ? (
                 <Loader2 className="animate-spin" size={13} />

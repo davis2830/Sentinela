@@ -44,7 +44,7 @@ import {
   formatIncidentDisplayTitle,
   formatIncidentDuration,
   formatIncidentExactUtc,
-  formatIncidentUtcTime,
+  formatIncidentUtcClock,
   getModuleRouteWithTarget,
 } from "../components/incidents/incidentFormatters";
 
@@ -82,7 +82,7 @@ function getStepTimestamp(incident: Incident, status: string): string | null {
 }
 
 function formatCompactUtcClock(iso: string): string {
-  return formatIncidentUtcTime(iso);
+  return formatIncidentUtcClock(iso);
 }
 
 function IncidentDetailPageSkeleton() {
@@ -311,8 +311,8 @@ export default function IncidentDetailPage() {
               </div>
 
               <div className="flex items-center gap-2 text-[11px] text-muted font-sans tabular-nums">
-                <span title={formatIncidentExactUtc(incident.opened_at)}>
-                  Abierto <RelativeTime value={incident.opened_at} className="font-sans" />
+                <span title={`Abierto el ${formatIncidentExactUtc(incident.opened_at)}`}>
+                  Abierto · <RelativeTime value={incident.opened_at} className="font-sans" />
                 </span>
                 {isTerminal && (
                   <>
@@ -416,64 +416,69 @@ export default function IncidentDetailPage() {
               />
             )}
 
-            {/* Compact 1-line Lifecycle Stepper fitted cleanly inside left column */}
+            {/* Compact 1-line Lifecycle Stepper (single UTC label, zero line wrapping) */}
             <nav
               aria-label="Ciclo de vida del incidente"
               className="pt-2.5 border-t border-border/60 overflow-x-auto"
             >
-              <ol className="flex items-center gap-1.5 min-w-max">
-                {LIFECYCLE_STEPS.map((step, idx) => {
-                  const isCompleted = idx < detail.currentStepIndex;
-                  const isCurrent = idx === detail.currentStepIndex;
-                  const stepTs = getStepTimestamp(incident, step.status);
+              <div className="flex items-center gap-2 min-w-max">
+                <ol className="flex items-center gap-1.5 flex-1">
+                  {LIFECYCLE_STEPS.map((step, idx) => {
+                    const isCompleted = idx < detail.currentStepIndex;
+                    const isCurrent = idx === detail.currentStepIndex;
+                    const stepTs = getStepTimestamp(incident, step.status);
 
-                  return (
-                    <li
-                      key={step.status}
-                      aria-current={isCurrent ? "step" : undefined}
-                      className="flex items-center gap-1.5 flex-1"
-                    >
-                      <div
-                        title={stepTs ? formatIncidentExactUtc(stepTs) : undefined}
-                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-sans tabular-nums transition-colors ${
-                          isCurrent
-                            ? "bg-accent/15 text-accent border border-accent/40 font-semibold"
-                            : isCompleted
-                              ? "text-fg"
-                              : "text-muted"
-                        }`}
+                    return (
+                      <li
+                        key={step.status}
+                        aria-current={isCurrent ? "step" : undefined}
+                        className="flex items-center gap-1.5 flex-1"
                       >
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
+                        <div
+                          title={stepTs ? formatIncidentExactUtc(stepTs) : undefined}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-sans tabular-nums whitespace-nowrap transition-colors ${
                             isCurrent
-                              ? "bg-accent"
+                              ? "bg-accent/15 text-accent border border-accent/40 font-semibold"
                               : isCompleted
-                                ? "bg-ok"
-                                : "bg-border-input"
+                                ? "text-fg"
+                                : "text-muted"
                           }`}
-                        />
-                        {isCompleted && (
-                          <Check size={11} className="text-ok shrink-0 -ml-0.5" aria-hidden="true" />
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isCurrent
+                                ? "bg-accent"
+                                : isCompleted
+                                  ? "bg-ok"
+                                  : "bg-border-input"
+                            }`}
+                          />
+                          {isCompleted && (
+                            <Check size={11} className="text-ok shrink-0 -ml-0.5" aria-hidden="true" />
+                          )}
+                          <span>{step.label}</span>
+                          {stepTs && (
+                            <span className="text-[11px] text-muted">
+                              {formatCompactUtcClock(stepTs)}
+                            </span>
+                          )}
+                        </div>
+                        {idx < LIFECYCLE_STEPS.length - 1 && (
+                          <span
+                            aria-hidden="true"
+                            className={`h-px flex-1 min-w-[10px] ${
+                              idx < detail.currentStepIndex ? "bg-ok/40" : "bg-border"
+                            }`}
+                          />
                         )}
-                        <span>{step.label}</span>
-                        {stepTs && (
-                          <span className="text-[11px] text-muted">
-                            {formatCompactUtcClock(stepTs)}
-                          </span>
-                        )}
-                      </div>
-                      {idx < LIFECYCLE_STEPS.length - 1 && (
-                        <span
-                          aria-hidden="true"
-                          className={`h-px flex-1 min-w-[10px] ${
-                            idx < detail.currentStepIndex ? "bg-ok/40" : "bg-border"
-                          }`}
-                        />
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <span className="text-[11px] text-muted font-sans pl-1 shrink-0">
+                  UTC
+                </span>
+              </div>
             </nav>
           </header>
 
@@ -603,7 +608,7 @@ export default function IncidentDetailPage() {
         </div>
 
         {/* RIGHT RAIL (360 px): Sticky with independent scroll */}
-        <aside className="space-y-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5.5rem)] xl:overflow-y-auto xl:pr-1">
+        <aside className="space-y-3 pb-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto xl:pr-1">
           <IncidentSLACard incident={incident} variant="full" />
 
           <IncidentLinkedServiceCard

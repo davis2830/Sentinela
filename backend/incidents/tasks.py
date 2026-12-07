@@ -104,16 +104,23 @@ def _record_breach_for_incident(
     update_fields.append("updated_at")
     incident.save(update_fields=update_fields)
 
+    from datetime import timezone as dt_timezone
+    from django.utils.dateparse import parse_datetime
+
     for metric in breached_metrics:
         label = "Respuesta (MTTA)" if metric == "response" else "Resolución (MTTR)"
         target_min = sla[metric]["target_minutes"]
         overdue_min = sla[metric]["overdue_minutes"]
+        due_raw = sla[metric].get("due_at")
+        breach_ref = parse_datetime(due_raw) if isinstance(due_raw, str) else None
+        breach_dt = (breach_ref or now).astimezone(dt_timezone.utc)
+        breach_clock = breach_dt.strftime("%H:%M UTC")
         IncidentTimelineEvent.objects.create(
             incident=incident,
             event_type=IncidentTimelineEvent.EventType.SLA_BREACHED,
             description=(
-                f"Incumplimiento de SLA de {label} "
-                f"(meta {format_duration_es(target_min)}, exceso +{format_duration_es(overdue_min)})"
+                f"Incumplimiento de SLA de {label} · vencido a las {breach_clock} "
+                f"(meta {format_duration_es(target_min)})"
             ),
             new_value=metric,
             actor_name="Sistema",

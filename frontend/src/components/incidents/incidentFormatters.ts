@@ -44,6 +44,49 @@ export function formatIncidentUtcTime(value: string | null | undefined): string 
   return `${hhmm} UTC`;
 }
 
+/** Bare UTC HH:mm ("02:15") for contexts already labeled UTC (e.g. stepper, Plan vs real). */
+export function formatIncidentUtcClock(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** Short UTC date ("7 dic") for day-header context. */
+export function formatIncidentUtcDay(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(date)
+    .replace(/\.$/, "");
+}
+
+/** True when two ISO timestamps fall on the same UTC calendar date. */
+export function isSameUtcDay(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  if (!a || !b) return false;
+  const da = new Date(a);
+  const db = new Date(b);
+  if (Number.isNaN(da.getTime()) || Number.isNaN(db.getTime())) return false;
+  return (
+    da.getUTCFullYear() === db.getUTCFullYear() &&
+    da.getUTCMonth() === db.getUTCMonth() &&
+    da.getUTCDate() === db.getUTCDate()
+  );
+}
+
 /** Exact UTC timestamp always including year ("6 dic 2026, 02:15 UTC") for tooltips. */
 export function formatIncidentExactUtc(value: string | null | undefined): string {
   return formatIncidentUtcDateTime(value, { includeYear: true });
