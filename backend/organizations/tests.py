@@ -168,7 +168,7 @@ class PlanCatalogAndRequestsTests(TestCase):
         self.assertEqual([p["tier"] for p in sub_plans], ["free", "pro", "business"])
         sub_by_tier = {p["tier"]: p for p in sub_plans}
         self.assertNotIn("enterprise", sub_by_tier)
-        self.assertFalse(sub_by_tier["pro"]["rca_postmortem"])
+        self.assertTrue(sub_by_tier["pro"]["rca_postmortem"])
         self.assertTrue(sub_by_tier["business"]["rca_postmortem"])
         self.assertEqual(sub_by_tier["pro"]["max_monitoring_targets"], 20)
         self.assertEqual(sub_by_tier["pro"]["max_team_members"], 3)

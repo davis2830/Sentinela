@@ -60,11 +60,11 @@ const AUDIENCE_FALLBACK: Record<string, string> = {
 const INCREMENTAL_EXTRAS: Record<string, { heading: string; items: string[] }> = {
   pro: {
     heading: "Todo lo de Starter, más:",
-    items: ["Reportes SLA", "Dominio personalizado"],
+    items: ["Postmortem / RCA", "Reportes SLA", "Dominio personalizado"],
   },
   business: {
     heading: "Todo lo de Pro, más:",
-    items: ["Postmortem / RCA", "Mantenimientos programados"],
+    items: ["Mantenimientos programados"],
   },
 };
 
@@ -1156,7 +1156,7 @@ export default function UpgradePlanModal({
                   {[
                     { label: "Dominio personalizado", key: "custom_domain_status_page" as const, minTier: "pro" as const, minLabel: "Pro" },
                     { label: "Reportes SLA", key: "sla_reports" as const, minTier: "pro" as const, minLabel: "Pro" },
-                    { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "business" as const, minLabel: "Business" },
+                    { label: "Postmortem / RCA", key: "rca_postmortem" as const, minTier: "pro" as const, minLabel: "Pro" },
                     { label: "Mantenimientos programados", key: "maintenance_windows" as const, minTier: "business" as const, minLabel: "Business" },
                   ].map((row) => (
                     <tr key={row.key}>

@@ -43,7 +43,7 @@ PLAN_LIMITS = {
         "custom_domain_status_page": True,
         "sla_reports": True,
         "maintenance_windows": False,
-        "rca_postmortem": False,
+        "rca_postmortem": True,
     },
     "business": {
         "tier": "business",

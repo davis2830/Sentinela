@@ -889,7 +889,7 @@ export default function OrganizationSettingsPage() {
                   <p className="text-xs text-text-muted mt-0.5">
                     {subData?.limits.rca_postmortem
                       ? 'Gestión estructurada de incidentes y postmortem.'
-                      : 'Disponible a partir del plan Business.'}
+                      : 'Disponible a partir del plan Pro.'}
                   </p>
                 </div>
               </div>
