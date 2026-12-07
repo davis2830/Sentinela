@@ -663,6 +663,12 @@ export default function APICheckForm({
       return;
     }
 
+    const parsedTimeMs = Number(expectedTimeMs) || 2000;
+    if (parsedTimeMs < 10 || parsedTimeMs > 15000) {
+      setError("El umbral de latencia debe estar entre 10 y 15 000 ms (tiempo límite del chequeo).");
+      return;
+    }
+
     const expectedSchema = supportsContract
       ? contractRowsToObject(contractRows)
       : {};
@@ -676,7 +682,7 @@ export default function APICheckForm({
         url: cleanUrl,
         method,
         expected_status: Number(expectedStatus) || 200,
-        expected_response_time_ms: Number(expectedTimeMs) || 2000,
+        expected_response_time_ms: parsedTimeMs,
         check_interval: Number(checkInterval) || defaultInterval,
         alert_after_failures: Number(alertAfterFailures) || 2,
         enabled,
@@ -956,7 +962,7 @@ export default function APICheckForm({
                     type="number"
                     required
                     min={10}
-                    max={30000}
+                    max={15000}
                     step={1}
                     value={expectedTimeMs}
                     onChange={(e) => setExpectedTimeMs(Number(e.target.value))}
@@ -966,6 +972,9 @@ export default function APICheckForm({
                     ms
                   </span>
                 </div>
+                <p className="text-[11px] text-text-dim">
+                  Máximo 15 000 ms (tiempo límite del chequeo)
+                </p>
               </div>
             </div>
 
@@ -1039,6 +1048,32 @@ export default function APICheckForm({
                     </button>
                   )}
                 </div>
+
+                {testResult.success && testResult.redirect_location && (
+                  <div className="rounded-lg border border-warn/35 bg-warn/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-warn">
+                    <span className="min-w-0 break-all">
+                      Redirige a{" "}
+                      <strong className="font-mono">{testResult.redirect_location}</strong>{" "}
+                      · Sentinel no sigue redirecciones automáticamente.
+                    </span>
+                    {/^https?:\/\//i.test(testResult.redirect_location) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dest = testResult.redirect_location as string;
+                          setUrl(dest);
+                          if (!nameTouched) {
+                            setName(suggestEndpointNameFromUrl(dest));
+                          }
+                          setTestResult(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-warn/40 bg-bg-dark text-text-main hover:border-accent-green hover:text-accent-green text-xs font-semibold shrink-0 cursor-pointer !min-h-0"
+                      >
+                        Usar URL destino
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {testResult.success && (
                   <div className="flex flex-wrap items-center gap-2">

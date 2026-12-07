@@ -6,6 +6,7 @@ import { StatusShapeIcon } from "../common/connectivity/StatusPill";
 import APICheckRowActions from "./APICheckRowActions";
 import {
   API_STATE_META,
+  formatAlertFailureProgress,
   formatApiInterval,
   formatResultStatusEs,
   getAPICheckHealthState,
@@ -79,7 +80,7 @@ export default function APICheckCard({
 
   const failureReason = getApiFailureReason(target);
   const schemaSummary = getSchemaContractSummary(target);
-  const consecutive = target.consecutive_failures || 0;
+  const failureProgress = formatAlertFailureProgress(target);
   const latency = target.last_response_time_ms;
   const maxLatency = target.expected_response_time_ms;
   const cleanUrl = stripProtocol(target.url);
@@ -203,7 +204,7 @@ export default function APICheckCard({
             <AlertTriangle size={11} className="shrink-0" />
             <span className="truncate">
               {failureReason}
-              {consecutive >= 2 ? ` · ${consecutive} seguidos` : ""}
+              {failureProgress ? ` · ${failureProgress.label}` : ""}
             </span>
           </span>
         ) : schemaSummary ? (

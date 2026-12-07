@@ -15,6 +15,7 @@ import APICheckForm from "../components/api_checks/APICheckForm";
 import APICheckTableView from "../components/api_checks/APICheckTableView";
 import APICheckToolbar from "../components/api_checks/APICheckToolbar";
 import {
+  buildApiOrdering,
   useAPIChecks,
   type APICheckDensity,
   type APICheckGroupBy,
@@ -125,7 +126,10 @@ export default function APIChecksPage() {
     {
       search: searchTerm,
       method: methodFilter,
-      status: statusFilter === "stale" ? "all" : statusFilter,
+      status: statusFilter,
+      host: hostFilter,
+      schema: schemaFilter,
+      ordering: buildApiOrdering(sortField, sortAsc),
     },
     autoRefresh.refetchInterval,
   );
@@ -153,6 +157,7 @@ export default function APIChecksPage() {
       sortField,
       sortAsc,
       groupBy,
+      serverHosts: stats?.hosts,
     });
 
   const invalidateAll = () => {

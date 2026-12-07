@@ -22,6 +22,7 @@ import {
 import APICheckRowActions from "./APICheckRowActions";
 import {
   API_STATE_META,
+  formatAlertFailureProgress,
   formatApiInterval,
   formatResultStatusEs,
   getAPICheckHealthState,
@@ -114,6 +115,7 @@ export default function APICheckTableView({
     const meta = API_STATE_META[state];
     const failureReason = getApiFailureReason(target);
     const shortReason = getShortApiFailureReason(target);
+    const failureProgress = formatAlertFailureProgress(target);
     const schemaSummary = getSchemaContractSummary(target);
     const latency = target.last_response_time_ms;
     const maxLatency = target.expected_response_time_ms;
@@ -194,6 +196,14 @@ export default function APICheckTableView({
                     <AlertTriangle size={11} className="shrink-0 opacity-80" />
                     <span>{shortReason}</span>
                   </>
+                )}
+                {failureProgress?.preAlert && (
+                  <span
+                    className="px-1.5 py-0.5 rounded bg-warn/15 text-warn text-[10px] font-medium"
+                    title={`${failureProgress.label} (aún no alcanza el umbral para alertar)`}
+                  >
+                    {failureProgress.label}
+                  </span>
                 )}
               </span>
             ) : stale && shortReason ? (

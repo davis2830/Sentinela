@@ -25,8 +25,43 @@ export type APICheckSortField =
   | "last_checked";
 
 export type APICheckGroupBy = "none" | "status" | "method" | "host";
-export type APICheckSchemaFilter = "all" | "with_schema" | "without_schema";
+export type APICheckSchemaFilter =
+  | "all"
+  | "with_schema"
+  | "without_schema"
+  | "schema_fail";
 export type APICheckDensity = TableDensity;
+
+export function buildApiOrdering(
+  sortField: APICheckSortField,
+  sortAsc: boolean,
+): string {
+  const prefix = sortAsc ? "" : "-";
+  if (sortField === "status") return `${prefix}last_status`;
+  if (sortField === "name") return `${prefix}name`;
+  if (sortField === "method") return `${prefix}method`;
+  if (sortField === "latency") return `${prefix}last_response_time_ms`;
+  return `${prefix}last_checked_at`;
+}
+
+/**
+ * Human-readable failure progress against backend `consecutive_failures` and `alert_after_failures`.
+ * Returns "Fallo X de N" before alert threshold is reached, or "X seguidos" once reached.
+ */
+export function formatAlertFailureProgress(
+  target: APICheckTarget,
+): { label: string; preAlert: boolean } | null {
+  const consecutive = target.consecutive_failures || 0;
+  if (consecutive <= 0) return null;
+  const required = Math.max(1, target.alert_after_failures ?? 2);
+  if (consecutive < required) {
+    return { label: `Fallo ${consecutive} de ${required}`, preAlert: true };
+  }
+  if (consecutive >= 2) {
+    return { label: `${consecutive} seguidos`, preAlert: false };
+  }
+  return null;
+}
 
 export interface APICheckStateMeta {
   label: string;
@@ -420,6 +455,7 @@ interface UseAPIChecksArgs {
   sortField: APICheckSortField;
   sortAsc: boolean;
   groupBy: APICheckGroupBy;
+  serverHosts?: string[];
 }
 
 export function useAPIChecks({
@@ -430,6 +466,7 @@ export function useAPIChecks({
   sortField,
   sortAsc,
   groupBy,
+  serverHosts,
 }: UseAPIChecksArgs) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -444,7 +481,7 @@ export function useAPIChecks({
   );
 
   const facets = useMemo(() => {
-    const hosts = new Set<string>();
+    const hosts = new Set<string>(serverHosts || []);
     const methods = new Set<HTTPMethod>();
     for (const t of targets) {
       hosts.add(extractApiHost(t.url));
@@ -454,7 +491,7 @@ export function useAPIChecks({
       hosts: Array.from(hosts).sort((a, b) => a.localeCompare(b)),
       methods: Array.from(methods),
     };
-  }, [targets]);
+  }, [targets, serverHosts]);
 
   const summary = useMemo<APICheckSummaryMetrics>(() => {
     let failCount = 0;
@@ -513,6 +550,9 @@ export function useAPIChecks({
         return false;
       }
       if (schemaFilter === "without_schema" && hasExpectedSchema(t)) {
+        return false;
+      }
+      if (schemaFilter === "schema_fail" && t.last_schema_valid !== false) {
         return false;
       }
       return true;

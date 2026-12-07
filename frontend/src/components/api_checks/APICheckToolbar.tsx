@@ -72,12 +72,12 @@ export default function APICheckToolbar({
     onGroupByChange("none");
   };
 
-  const staleCount = summary.staleCount;
-  const failCount = staleCount > 0 ? summary.failCount : (stats?.fail_count ?? summary.failCount);
-  const rateLimitedCount =
-    staleCount > 0 ? summary.rateLimitedCount : (stats?.rate_limited_count ?? summary.rateLimitedCount);
-  const slowCount = staleCount > 0 ? summary.slowCount : (stats?.slow_count ?? summary.slowCount);
-  const passCount = staleCount > 0 ? summary.passCount : (stats?.pass_count ?? summary.passCount);
+  // Backend /stats/ is the single source of truth across the full organization
+  const staleCount = stats?.stale_count ?? summary.staleCount;
+  const failCount = stats?.fail_count ?? summary.failCount;
+  const rateLimitedCount = stats?.rate_limited_count ?? summary.rateLimitedCount;
+  const slowCount = stats?.slow_count ?? summary.slowCount;
+  const passCount = stats?.pass_count ?? summary.passCount;
   const pausedCount = stats?.paused_count ?? summary.pausedCount;
   const pendingCount = stats?.pending_count ?? summary.pendingCount;
   const avgLatency =
@@ -212,6 +212,7 @@ export default function APICheckToolbar({
                 <option value="all">Todos</option>
                 <option value="with_schema">Con contrato</option>
                 <option value="without_schema">Sin contrato</option>
+                <option value="schema_fail">Contrato incumplido</option>
               </select>
             </div>
           </div>

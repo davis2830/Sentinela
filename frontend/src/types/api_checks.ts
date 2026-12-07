@@ -141,9 +141,11 @@ export interface APICheckStats {
   slow_count: number;
   fail_count: number;
   rate_limited_count?: number;
+  stale_count?: number;
   paused_count?: number;
   pending_count?: number;
   avg_latency: number | null;
+  hosts?: string[];
 }
 
 export interface APITestRequestResult {
@@ -151,6 +153,7 @@ export interface APITestRequestResult {
   status_code: number | null;
   response_time_ms: number | null;
   headers: Record<string, string>;
+  redirect_location?: string | null;
   body: unknown;
   is_json: boolean;
   size_bytes: number;

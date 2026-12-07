@@ -49,6 +49,7 @@ import { formatContractTypeSpec } from "./contractSchema";
 import {
   API_STATE_META,
   buildSafeCurl,
+  formatAlertFailureProgress,
   formatApiInterval,
   formatResultStatusEs,
   getAPICheckAgeMinutes,
@@ -704,24 +705,7 @@ export default function APICheckDetailDrawer({
   const failureReason = getApiFailureReason(target);
   const ageMinutes = getAPICheckAgeMinutes(target.last_checked_at);
   const consecutive = target.consecutive_failures || 0;
-
-  const recentStreak = (() => {
-    if (safeResults.length === 0) return null;
-    const streak: APICheckResult[] = [];
-    for (const r of safeResults) {
-      if (r.status === "fail" || r.status === "error") {
-        streak.push(r);
-      } else {
-        break;
-      }
-    }
-    if (streak.length === 0) return null;
-    return {
-      count: streak.length,
-      fromTime: formatExactTime(streak[streak.length - 1].checked_at),
-      toTime: formatExactTime(streak[0].checked_at),
-    };
-  })();
+  const failureProgress = formatAlertFailureProgress(target);
 
   const currentIdx = targets.findIndex((t) => t.id === target.id);
   const hasPrev = currentIdx > 0;
@@ -933,8 +917,23 @@ export default function APICheckDetailDrawer({
               )}
 
               {statusDiffers && (
-                <div className="text-xs text-down font-mono">
-                  HTTP {res.http_status} ≠ esperado {target.expected_status}
+                <div className="text-xs text-down font-mono space-y-1">
+                  <div>
+                    HTTP {res.http_status} ≠ esperado {target.expected_status}
+                  </div>
+                  {res.http_status &&
+                    [301, 302, 303, 307, 308].includes(res.http_status) &&
+                    (() => {
+                      const locEntry = Object.entries(res.response_headers || {}).find(
+                        ([k]) => k.toLowerCase() === "location",
+                      );
+                      if (!locEntry?.[1]) return null;
+                      return (
+                        <div className="text-warn break-all">
+                          Redirige a: {locEntry[1]} (Sentinel no sigue redirecciones)
+                        </div>
+                      );
+                    })()}
                 </div>
               )}
 
@@ -1256,20 +1255,15 @@ export default function APICheckDetailDrawer({
           )}
           <div className="min-w-0 font-mono text-[11px] leading-relaxed">
             {stale ? (
-              rawState === "fail" && recentStreak ? (
+              rawState === "fail" && consecutive > 0 ? (
                 <>
                   Falló en las últimas{" "}
                   <span className="font-semibold">
-                    {recentStreak.count}{" "}
-                    {recentStreak.count === 1
+                    {consecutive}{" "}
+                    {consecutive === 1
                       ? "comprobación"
                       : "comprobaciones"}
-                  </span>{" "}
-                  (
-                  {recentStreak.fromTime === recentStreak.toTime
-                    ? recentStreak.toTime
-                    : `${recentStreak.fromTime}–${recentStreak.toTime}`}
-                  )
+                  </span>
                   {failureReason ? ` · ${failureReason}` : ""}
                   {ageMinutes !== null
                     ? ` · sin datos desde hace ${ageMinutes} min`
@@ -1299,7 +1293,7 @@ export default function APICheckDetailDrawer({
                   </>
                 ) : null}
                 <span className="font-semibold">{failureReason}</span>
-                {consecutive >= 2 ? ` · ${consecutive} seguidos` : ""}
+                {failureProgress ? ` · ${failureProgress.label}` : ""}
               </>
             )}
           </div>
