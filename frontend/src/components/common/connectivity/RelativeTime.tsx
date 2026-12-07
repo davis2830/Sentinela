@@ -25,16 +25,19 @@ export function resolveUserTimeZone(): string {
 export function formatUserDateTime(
   value: string | null | undefined,
   explicitTz?: string,
+  options?: { includeYear?: boolean },
 ): string {
   if (!value) return "Sin registro";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Sin registro";
   const tz = explicitTz || resolveUserTimeZone();
+  const isCurrentYear = date.getFullYear() === new Date().getFullYear();
+  const showYear = options?.includeYear ?? !isCurrentYear;
   try {
     const formatted = new Intl.DateTimeFormat("es-ES", {
       day: "numeric",
       month: "short",
-      year: "numeric",
+      ...(showYear ? { year: "numeric" } : {}),
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
@@ -90,7 +93,7 @@ export function formatUtcDateTime(value: string | null | undefined): string {
 export function formatExactDate(value: string | null | undefined): string {
   if (!value) return "Sin registro";
   const tz = resolveUserTimeZone();
-  const local = formatUserDateTime(value, tz);
+  const local = formatUserDateTime(value, tz, { includeYear: true });
   if (tz.toUpperCase() === "UTC" || tz === "Etc/UTC") {
     return local;
   }

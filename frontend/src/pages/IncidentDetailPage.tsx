@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   Bell,
   Check,
+  ChevronDown,
   Clock,
   FileText,
   MoreHorizontal,
@@ -22,7 +23,7 @@ import type { Incident } from "../types/incidents";
 import AdminButton from "../components/common/AdminButton";
 import ConfirmDelete from "../components/common/ConfirmDelete";
 import PriorityBadge from "../components/common/PriorityBadge";
-import { RelativeTime, StatusPill } from "../components/common/module";
+import { RelativeTime } from "../components/common/module";
 import IncidentForm from "../components/incidents/IncidentForm";
 import IncidentPeoplePanel from "../components/incidents/IncidentPeoplePanel";
 import IncidentProbableCauseCard from "../components/incidents/IncidentProbableCauseCard";
@@ -35,10 +36,7 @@ import IncidentTimelineSection from "../components/incidents/IncidentTimelineSec
 import IncidentRCASection from "../components/incidents/IncidentRCASection";
 import IncidentAlertsSection from "../components/incidents/IncidentAlertsSection";
 import { useIncidentDetail } from "../components/incidents/useIncidentDetail";
-import {
-  getIncidentStatusMeta,
-  LIFECYCLE_STEPS,
-} from "../components/incidents/incidentMeta";
+import { LIFECYCLE_STEPS } from "../components/incidents/incidentMeta";
 import {
   formatExactDate,
   formatIncidentDisplayTitle,
@@ -80,55 +78,47 @@ function getStepTimestamp(incident: Incident, status: string): string | null {
   }
 }
 
+function formatCompactClock(iso: string): string {
+  // Strip timezone suffix inside the compact 1-line stepper; full TZ+UTC stays in tooltip
+  return formatUserTime(iso).replace(/\s+(?:GMT[+-]\d+(?::\d+)?|UTC)$/i, "");
+}
+
 function IncidentDetailPageSkeleton() {
   return (
     <div
       role="status"
       aria-label="Cargando detalle del incidente..."
-      className="w-full max-w-[1400px] mx-auto space-y-5 animate-pulse"
+      className="w-full max-w-[1400px] mx-auto space-y-4 animate-pulse"
     >
-      <div className="rounded-2xl border border-border bg-surface p-5 space-y-4">
+      <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
         <div className="h-4 w-28 rounded bg-surface-2" />
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2 flex-1 min-w-[240px]">
             <div className="h-6 w-2/3 rounded bg-surface-2" />
-            <div className="flex items-center gap-2">
-              <div className="h-5 w-16 rounded-full bg-surface-2" />
-              <div className="h-5 w-20 rounded-full bg-surface-2" />
-              <div className="h-4 w-32 rounded bg-surface-2/80" />
-            </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-8 w-24 rounded-lg bg-surface-2" />
-            <div className="h-8 w-32 rounded-lg bg-surface-2" />
+            <div className="h-8 w-36 rounded-lg bg-surface-2" />
             <div className="h-8 w-20 rounded-lg bg-surface-2" />
           </div>
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-3 border-t border-border/60">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-10 rounded-xl bg-surface-2/70" />
-          ))}
-        </div>
+        <div className="h-9 rounded-xl bg-surface-2/60" />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
-        <div className="space-y-4">
-          <div className="h-24 rounded-2xl border border-border bg-surface p-4" />
-          <div className="h-64 rounded-2xl border border-border bg-surface p-4 space-y-3">
-            <div className="flex gap-4 border-b border-border pb-2">
-              <div className="h-4 w-20 rounded bg-surface-2" />
-              <div className="h-4 w-28 rounded bg-surface-2" />
-              <div className="h-4 w-20 rounded bg-surface-2" />
-            </div>
-            <div className="h-20 rounded-xl bg-surface-2/60" />
-            <div className="h-16 rounded-xl bg-surface-2/50" />
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+        <div className="h-80 rounded-2xl border border-border bg-surface p-4 space-y-3">
+          <div className="flex gap-4 border-b border-border pb-2">
+            <div className="h-4 w-20 rounded bg-surface-2" />
+            <div className="h-4 w-28 rounded bg-surface-2" />
+            <div className="h-4 w-20 rounded bg-surface-2" />
           </div>
+          <div className="h-20 rounded-xl bg-surface-2/60" />
+          <div className="h-16 rounded-xl bg-surface-2/50" />
         </div>
 
-        <div className="space-y-4">
-          <div className="h-56 rounded-2xl border border-border bg-surface" />
-          <div className="h-20 rounded-2xl border border-border bg-surface" />
-          <div className="h-48 rounded-2xl border border-border bg-surface" />
+        <div className="space-y-3">
+          <div className="h-52 rounded-2xl border border-border bg-surface" />
+          <div className="h-16 rounded-2xl border border-border bg-surface" />
+          <div className="h-14 rounded-2xl border border-border bg-surface" />
         </div>
       </div>
       <span className="sr-only">Cargando detalle del incidente...</span>
@@ -150,6 +140,7 @@ export default function IncidentDetailPage() {
   const [showEditForm, setShowEditForm] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [pendingTerminalStatus, setPendingTerminalStatus] = useState<
     "resolved" | "closed" | null
   >(null);
@@ -169,6 +160,7 @@ export default function IncidentDetailPage() {
     setPendingTerminalStatus(null);
     setResolutionNote("");
     setMoreMenuOpen(false);
+    setDescriptionOpen(false);
   }, [incidentId]);
 
   useEffect(() => {
@@ -240,14 +232,15 @@ export default function IncidentDetailPage() {
 
   const incident = detail.incident;
   const displayTitle = formatIncidentDisplayTitle(incident.title);
-  const statusMeta = getIncidentStatusMeta(incident.status);
   const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const showNoChannelsNotice = !isTerminal && !detail.hasNotificationChannels;
 
+  // Only surface probable cause above the fold when confidence is high or medium;
+  // weak signals stay inside the RCA tab labeled "Hallazgo relacionado".
   const pc = incident.probable_cause;
-  const pcSignals = pc?.signals ?? [];
-  const hasPcEvidence =
-    Boolean(pc?.summary && pc.confidence !== "none") || pcSignals.length > 0;
+  const hasStrongPcEvidence =
+    Boolean(pc && (pc.confidence === "high" || pc.confidence === "medium")) &&
+    (Boolean(pc?.summary) || (pc?.signals?.length ?? 0) > 0);
 
   const handleRequestTerminalStatus = (targetStatus: "resolved" | "closed") => {
     setPendingTerminalStatus(targetStatus);
@@ -274,10 +267,14 @@ export default function IncidentDetailPage() {
     },
   ];
 
+  const descriptionPreview = incident.description
+    ? incident.description.replace(/\s+/g, " ").trim()
+    : "";
+
   return (
-    <div className="w-full max-w-[1400px] mx-auto space-y-5 pb-10">
-      {/* 1. HEADER + LIFECYCLE STEPPER */}
-      <header className="rounded-2xl border border-border bg-surface p-4 sm:p-5 space-y-4">
+    <div className="w-full max-w-[1400px] mx-auto space-y-4 pb-10">
+      {/* 1. COMPACT HEADER + 1-LINE LIFECYCLE STEPPER */}
+      <header className="rounded-2xl border border-border bg-surface px-4 py-3.5 sm:px-5 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
@@ -288,45 +285,42 @@ export default function IncidentDetailPage() {
             <span>Incidentes</span>
           </button>
 
-          <div className="flex items-center gap-3 text-[11px] text-muted font-mono tabular-nums">
+          <div className="flex items-center gap-2 text-[11px] text-muted font-mono tabular-nums">
             <span title={formatExactDate(incident.opened_at)}>
               Abierto <RelativeTime value={incident.opened_at} />
             </span>
-            <span aria-hidden="true">·</span>
-            <span>Duración: {formatIncidentDuration(incident.duration_minutes)}</span>
+            {isTerminal && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Duración: {formatIncidentDuration(incident.duration_minutes)}</span>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div className="space-y-2 min-w-0 flex-1">
-            <h1 className="text-lg sm:text-xl font-bold text-fg leading-snug break-words">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg font-bold text-fg leading-snug break-words">
               {displayTitle}
             </h1>
-            <div className="flex items-center gap-2 flex-wrap">
-              <PriorityBadge priority={incident.priority} />
-              <StatusPill
-                tone={statusMeta.tone}
-                shape={statusMeta.shape}
-                label={statusMeta.label}
-                size="xs"
-              />
-              {incident.reopened_count ? (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-warn/15 text-warn border border-warn/30">
-                  Reabierto ×{incident.reopened_count}
-                </span>
-              ) : null}
-              {incident.closed_by_system && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-2 text-muted border border-border">
-                  Cerrado por sistema
-                </span>
-              )}
-            </div>
+            <PriorityBadge priority={incident.priority} />
+            {incident.reopened_count ? (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-warn/15 text-warn border border-warn/30">
+                Reabierto ×{incident.reopened_count}
+              </span>
+            ) : null}
+            {incident.closed_by_system && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-2 text-muted border border-border">
+                Cerrado por sistema
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             <IncidentStatusActions
               incident={incident}
               size="md"
+              contextualPrimary
               isUpdatingStatus={detail.isUpdatingStatus}
               isAcknowledging={detail.isAcknowledging}
               onAcknowledge={() => detail.handleAcknowledge()}
@@ -351,7 +345,10 @@ export default function IncidentDetailPage() {
               <button
                 type="button"
                 aria-label="Más acciones del incidente"
-                onClick={() => setMoreMenuOpen((v) => !v)}
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  setMoreMenuOpen((v) => !v);
+                }}
                 className="p-1.5 rounded-lg border border-border-input bg-surface-2 text-muted hover:text-fg hover:border-accent cursor-pointer"
               >
                 <MoreHorizontal size={15} />
@@ -388,14 +385,13 @@ export default function IncidentDetailPage() {
           />
         )}
 
-        {/* Horizontal 6-step Lifecycle Stepper */}
+        {/* Compact 1-line Lifecycle Stepper (~44px) */}
         <nav
           aria-label="Ciclo de vida del incidente"
-          className="pt-3 border-t border-border/60"
+          className="pt-2.5 border-t border-border/60 overflow-x-auto"
         >
-          <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <ol className="flex items-center gap-2 min-w-max">
             {LIFECYCLE_STEPS.map((step, idx) => {
-              const Icon = step.icon;
               const isCompleted = idx < detail.currentStepIndex;
               const isCurrent = idx === detail.currentStepIndex;
               const stepTs = getStepTimestamp(incident, step.status);
@@ -404,48 +400,45 @@ export default function IncidentDetailPage() {
                 <li
                   key={step.status}
                   aria-current={isCurrent ? "step" : undefined}
-                  className={`rounded-xl border px-3 py-2 flex items-center gap-2 min-w-0 transition-colors ${
-                    isCurrent
-                      ? "border-accent bg-accent/10 text-accent"
-                      : isCompleted
-                        ? "border-ok/30 bg-ok/5 text-fg"
-                        : "border-border/70 bg-surface-2/30 text-muted"
-                  }`}
+                  className="flex items-center gap-2 flex-1"
                 >
-                  <span
-                    className={`w-5 h-5 rounded-full grid place-items-center shrink-0 ${
+                  <div
+                    title={stepTs ? formatExactDate(stepTs) : undefined}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] transition-colors ${
                       isCurrent
-                        ? "bg-accent text-accent-fg"
+                        ? "bg-accent/15 text-accent border border-accent/40 font-semibold"
                         : isCompleted
-                          ? "bg-ok/20 text-ok"
-                          : "bg-surface-2 text-muted"
+                          ? "text-fg"
+                          : "text-muted"
                     }`}
                   >
-                    {isCompleted ? (
-                      <Check size={11} aria-hidden="true" />
-                    ) : (
-                      <Icon size={11} aria-hidden="true" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
                     <span
-                      className={`block text-[11px] truncate ${
+                      className={`w-2 h-2 rounded-full shrink-0 ${
                         isCurrent
-                          ? "font-semibold text-accent"
+                          ? "bg-accent"
                           : isCompleted
-                            ? "font-medium text-fg"
-                            : "text-muted"
+                            ? "bg-ok"
+                            : "bg-border-input"
                       }`}
-                    >
-                      {step.label}
-                    </span>
-                    <span
-                      className="block text-[10px] font-mono text-muted truncate tabular-nums"
-                      title={stepTs ? formatExactDate(stepTs) : undefined}
-                    >
-                      {stepTs ? formatUserTime(stepTs) : isCurrent ? "Actual" : "—"}
-                    </span>
+                    />
+                    {isCompleted && (
+                      <Check size={11} className="text-ok shrink-0 -ml-0.5" aria-hidden="true" />
+                    )}
+                    <span>{step.label}</span>
+                    {stepTs && (
+                      <span className="font-mono text-[10px] text-muted tabular-nums">
+                        {formatCompactClock(stepTs)}
+                      </span>
+                    )}
                   </div>
+                  {idx < LIFECYCLE_STEPS.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className={`h-px flex-1 min-w-[14px] ${
+                        idx < detail.currentStepIndex ? "bg-ok/40" : "bg-border"
+                      }`}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -454,29 +447,26 @@ export default function IncidentDetailPage() {
       </header>
 
       {/* 2. TWO-COLUMN OPERATIONAL WORKSPACE */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
-        {/* LEFT COLUMN (~68%): Investigation flow */}
-        <div className="space-y-4 min-w-0">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+        {/* LEFT COLUMN (~68%): Tabs + Timeline right in the first fold */}
+        <div className="space-y-3 min-w-0">
           {showNoChannelsNotice && (
-            <div className="flex items-center justify-between gap-3 flex-wrap px-4 py-2.5 rounded-2xl border border-warn/30 bg-warn/10 text-warn text-xs">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
-                <span className="font-medium">
-                  Nadie será notificado sobre este incidente porque no hay canales activos.
-                </span>
-              </div>
+            <div className="inline-flex items-center gap-2 flex-wrap px-3 py-1.5 rounded-xl border border-warn/30 bg-warn/10 text-warn text-xs">
+              <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />
+              <span className="font-medium">Nadie será notificado</span>
+              <span aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() => navigate("/notifications")}
-                className="text-accent font-semibold hover:underline cursor-pointer shrink-0"
+                className="text-accent font-semibold hover:underline cursor-pointer"
               >
                 Agregar destino
               </button>
             </div>
           )}
 
-          {/* Probable cause surfaced prominently when evidence exists */}
-          {hasPcEvidence && (
+          {/* Strong probable cause only (high/medium confidence) */}
+          {hasStrongPcEvidence && (
             <IncidentProbableCauseCard
               incident={incident}
               onNavigate={navigate}
@@ -484,27 +474,12 @@ export default function IncidentDetailPage() {
             />
           )}
 
-          {/* Incident description */}
-          {incident.description && (
-            <section
-              aria-label="Descripción del incidente"
-              className="rounded-2xl border border-border bg-surface p-4 space-y-1.5 text-xs"
-            >
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                Descripción
-              </h2>
-              <p className="text-fg whitespace-pre-wrap leading-relaxed text-xs sm:text-[13px]">
-                {incident.description}
-              </p>
-            </section>
-          )}
-
-          {/* URL-synced operational tabs */}
+          {/* URL-synced operational tabs right in the first fold */}
           <section className="rounded-2xl border border-border bg-surface overflow-hidden">
             <div
               role="tablist"
               aria-label="Secciones del incidente"
-              className="flex items-center gap-1 border-b border-border px-4 pt-2 overflow-x-auto bg-surface-2/30"
+              className="flex items-center gap-1 border-b border-border px-4 pt-1.5 overflow-x-auto bg-surface-2/25"
             >
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -514,8 +489,11 @@ export default function IncidentDetailPage() {
                     role="tab"
                     aria-selected={isActive}
                     type="button"
-                    onClick={() => handleTabChange(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap border-0 border-b-2 bg-transparent transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      handleTabChange(tab.id);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap border-0 border-b-2 bg-transparent transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-accent ${
                       isActive
                         ? "border-accent text-accent font-semibold"
                         : "border-transparent text-muted hover:text-fg"
@@ -528,7 +506,47 @@ export default function IncidentDetailPage() {
               })}
             </div>
 
-            <div className="p-4 sm:p-5">
+            <div className="p-4 sm:p-5 space-y-4">
+              {/* Collapsible description inside Timeline tab so note + events stay above the fold */}
+              {activeTab === "timeline" && incident.description && (
+                <div className="rounded-xl border border-border/80 bg-surface-2/35 text-xs overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={descriptionOpen}
+                    onClick={(e) => {
+                      if (e.detail > 0) e.currentTarget.blur();
+                      setDescriptionOpen((v) => !v);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-surface-2/60 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-muted shrink-0">
+                        Descripción
+                      </span>
+                      {!descriptionOpen && (
+                        <span className="text-fg truncate">
+                          {descriptionPreview}
+                        </span>
+                      )}
+                    </div>
+                    <ChevronDown
+                      size={13}
+                      className={`text-muted shrink-0 transition-transform ${
+                        descriptionOpen ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {descriptionOpen && (
+                    <div className="px-3.5 pb-3 pt-1.5 border-t border-border/60">
+                      <p className="text-fg whitespace-pre-wrap leading-relaxed">
+                        {incident.description}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {activeTab === "timeline" && (
                 <IncidentTimelineSection
                   incident={incident}
@@ -557,7 +575,7 @@ export default function IncidentDetailPage() {
                   isSavingRca={detail.isSavingRca}
                   onNavigate={navigate}
                   onIncidentUpdated={detail.applyIncidentUpdate}
-                  showProbableCause={!hasPcEvidence}
+                  showProbableCause={!hasStrongPcEvidence}
                 />
               )}
 
@@ -572,8 +590,8 @@ export default function IncidentDetailPage() {
           </section>
         </div>
 
-        {/* RIGHT RAIL (360 px): SLA, Impacted Service, People — always visible */}
-        <aside className="space-y-4 xl:sticky xl:top-6">
+        {/* RIGHT RAIL (360 px): Sticky SLA + Linked Service + Collapsible People */}
+        <aside className="space-y-3 xl:sticky xl:top-6">
           <IncidentSLACard incident={incident} variant="full" />
 
           <IncidentLinkedServiceCard
@@ -597,6 +615,8 @@ export default function IncidentDetailPage() {
               detail.setTimelineFilterActor(actor);
               handleTabChange("timeline");
             }}
+            collapsible
+            defaultOpen={false}
           />
         </aside>
       </div>

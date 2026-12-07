@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import type { IncidentTimelineEvent } from "../../types/incidents";
-import { formatExactDate, formatUserDateTime } from "./incidentFormatters";
+import {
+  formatExactDate,
+  formatUserDateTime,
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+} from "./incidentFormatters";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -142,6 +147,18 @@ function isGroupableSystemEvent(ev: IncidentTimelineEvent): boolean {
 
 function formatEventTime(iso: string): string {
   return formatUserDateTime(iso);
+}
+
+function humanizeTransitionValue(raw: string): string {
+  const key = raw.trim().toLowerCase();
+  if (key in STATUS_LABELS) {
+    return STATUS_LABELS[key as keyof typeof STATUS_LABELS];
+  }
+  if (key in PRIORITY_LABELS) {
+    return PRIORITY_LABELS[key as keyof typeof PRIORITY_LABELS];
+  }
+  if (key === "acknowledged") return "Reconocido";
+  return raw;
 }
 
 export default function TimelineView({
@@ -321,10 +338,12 @@ export default function TimelineView({
                   </p>
 
                   {event.old_value && event.new_value && (
-                    <div className="mt-2 text-[11px] font-mono flex items-center gap-2 text-muted bg-surface px-2.5 py-1 rounded-xl border border-border">
-                      <span className="line-through text-down">{event.old_value}</span>
-                      <ArrowRight size={11} className="text-muted" />
-                      <span className="text-ok font-semibold">{event.new_value}</span>
+                    <div className="mt-2 text-[11px] font-sans inline-flex items-center gap-1.5 text-muted bg-surface px-2.5 py-1 rounded-lg border border-border">
+                      <span>{humanizeTransitionValue(event.old_value)}</span>
+                      <ArrowRight size={11} className="text-muted shrink-0" aria-hidden="true" />
+                      <span className="text-fg font-semibold">
+                        {humanizeTransitionValue(event.new_value)}
+                      </span>
                     </div>
                   )}
                 </div>

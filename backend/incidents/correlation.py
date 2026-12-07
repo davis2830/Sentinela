@@ -285,11 +285,13 @@ def analyze_probable_cause(incident, *, window_minutes: int = 60, now=None) -> d
                             href=f"/domains?id={dom.id}",
                         )
 
-            # 2e. Latest failed MonitoringCheck technical evidence
+            # 2e. Latest failed MonitoringCheck technical evidence within correlation window
+            check_since = ref_time - timedelta(minutes=max(60, int(window_minutes)))
             last_bad = (
                 MonitoringCheck.objects.filter(
                     target=target,
                     status__in=("down", "error", "slow"),
+                    checked_at__gte=check_since,
                     checked_at__lte=ref_time + timedelta(minutes=5),
                 )
                 .order_by("-checked_at")
@@ -338,24 +340,34 @@ def analyze_probable_cause(incident, *, window_minutes: int = 60, now=None) -> d
     elif target_type in ("api_check", "api"):
         from api_checks.models import APICheckResult
 
+        api_since = ref_time - timedelta(minutes=max(60, int(window_minutes)))
         last_bad_api = (
             APICheckResult.objects.filter(
                 target_id=target_id,
-                status__in=("fail", "error"),
+                status__in=("fail", "error", "rate_limited"),
+                checked_at__gte=api_since,
                 checked_at__lte=ref_time + timedelta(minutes=5),
             )
             .order_by("-checked_at")
             .first()
         )
         if last_bad_api:
-            err = last_bad_api.error_message or (
-                f"HTTP {last_bad_api.http_status}" if last_bad_api.http_status else "Fallo de validación de contrato"
-            )
+            if last_bad_api.status == "rate_limited":
+                code = last_bad_api.http_status or 429
+                detail = last_bad_api.error_message or f"HTTP {code} · Límite de velocidad alcanzado"
+                title = "Límite de velocidad alcanzado en endpoint API"
+            else:
+                detail = last_bad_api.error_message or (
+                    f"HTTP {last_bad_api.http_status}"
+                    if last_bad_api.http_status
+                    else "Fallo de validación de contrato"
+                )
+                title = "Último fallo registrado en endpoint API"
             add_signal(
                 layer="api_check",
                 severity="low",
-                title="Último fallo registrado en endpoint API",
-                detail=str(err)[:180],
+                title=title,
+                detail=str(detail)[:180],
                 occurred_at=last_bad_api.checked_at,
                 resource_id=target_id,
                 href=f"/api-checks?id={target_id}",

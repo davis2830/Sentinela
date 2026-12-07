@@ -24,6 +24,7 @@ import type {
 import type { Team } from "../../types/users";
 import AdminButton from "../common/AdminButton";
 import MemberPicker from "../users/MemberPicker";
+import IncidentSelectMenu from "./IncidentSelectMenu";
 import {
   formatExactDate,
   formatIncidentDuration,
@@ -41,6 +42,8 @@ interface IncidentPeoplePanelProps {
   isAcknowledging?: boolean;
   onIncidentUpdated: (updated: Incident) => void;
   onFilterTimelineByPerson: (actor: { userId?: string | null; name: string }) => void;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }
 
 const ROLE_LABELS: Record<IncidentResponderRole | "contributor", string> = {
@@ -50,12 +53,35 @@ const ROLE_LABELS: Record<IncidentResponderRole | "contributor", string> = {
   contributor: "Colaborador",
 };
 
+const ROLE_OPTIONS: { value: IncidentResponderRole; label: string }[] = [
+  { value: "commander", label: "Responsable" },
+  { value: "responder", label: "Participante" },
+  { value: "observer", label: "Observador" },
+];
+
 function getInitials(name: string): string {
   const parts = (name || "?").trim().split(/\s+/);
   if (parts.length >= 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }
   return (parts[0] || "?").slice(0, 2).toUpperCase();
+}
+
+function formatAssignedCount(count: number): string {
+  return count === 1 ? "1 asignado" : `${count} asignados`;
+}
+
+function formatPersonActivitySummary(person: IncidentPersonActivity): string {
+  const parts: string[] = [
+    person.notes_count === 1 ? "1 nota" : `${person.notes_count} notas`,
+    person.status_changes_count === 1
+      ? "1 cambio de estado"
+      : `${person.status_changes_count} cambios de estado`,
+  ];
+  if (person.rca_updates_count > 0) {
+    parts.push(`${person.rca_updates_count} RCA`);
+  }
+  return parts.join(" · ");
 }
 
 export default function IncidentPeoplePanel({
@@ -69,8 +95,11 @@ export default function IncidentPeoplePanel({
   isAcknowledging = false,
   onIncidentUpdated,
   onFilterTimelineByPerson,
+  collapsible = false,
+  defaultOpen = true,
 }: IncidentPeoplePanelProps) {
   const currentUserId = useAuthStore((s) => s.user?.id);
+  const [panelOpen, setPanelOpen] = useState(defaultOpen);
   const [newUserId, setNewUserId] = useState("");
   const [newRole, setNewRole] = useState<IncidentResponderRole>("responder");
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -86,9 +115,15 @@ export default function IncidentPeoplePanel({
 
   const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const people: IncidentPersonActivity[] = incident.people_activity || [];
+  const respondersCount = incident.responders?.length || 0;
   const existingUserIds = (incident.responders || [])
     .map((r) => r.user)
     .filter((id): id is string => Boolean(id));
+
+  const teamOptions = [
+    { value: "", label: "Sin equipo" },
+    ...teams.map((t) => ({ value: t.id, label: t.name })),
+  ];
 
   const handleSelectTeam = async (nextTeamId: string) => {
     const prevId = teamAssigneeState;
@@ -187,34 +222,48 @@ export default function IncidentPeoplePanel({
     }
   };
 
-  return (
+  const summaryBits: string[] = [];
+  if (incident.assigned_to_name) summaryBits.push(incident.assigned_to_name);
+  if (incident.assigned_team_name) summaryBits.push(incident.assigned_team_name);
+  const summaryLine =
+    summaryBits.length > 0 ? summaryBits.join(" · ") : "Sin asignar";
+
+  const content = (
     <div className="space-y-4 text-xs">
       {/* Team & Add Responder Card */}
-      <div className="bg-surface-2/60 border border-border rounded-2xl p-4 space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="font-semibold text-fg flex items-center gap-1.5">
-            <Users size={14} className="text-accent" />
-            Personas asignadas y equipo
-          </h4>
-          <span className="text-[11px] text-muted font-mono">
-            {incident.responders?.length || 0} asignados
-          </span>
-        </div>
+      <div
+        className={
+          collapsible
+            ? "space-y-3.5"
+            : "bg-surface-2/60 border border-border rounded-2xl p-4 space-y-3.5"
+        }
+      >
+        {!collapsible && (
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-semibold text-fg flex items-center gap-1.5">
+              <Users size={14} className="text-accent" aria-hidden="true" />
+              Personas y equipo
+            </h4>
+            <span className="text-[11px] text-muted tabular-nums">
+              {formatAssignedCount(respondersCount)}
+            </span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-2.5 rounded-xl bg-down/10 border border-down/30 text-down flex items-center gap-2">
-            <AlertTriangle size={13} className="shrink-0" />
+            <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Squad selector — auto-saves on selection with inline undo */}
+        {/* Squad selector — custom combobox, auto-saves with inline undo */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label className="font-medium text-muted flex items-center gap-1">
-              <Layers size={12} className="text-muted" />
+            <span className="font-medium text-muted flex items-center gap-1">
+              <Layers size={12} className="text-muted" aria-hidden="true" />
               Equipo responsable
-            </label>
+            </span>
             {isSavingTeam ? (
               <span className="inline-flex items-center gap-1 text-[11px] text-muted">
                 <Loader2 size={11} className="animate-spin" />
@@ -234,75 +283,63 @@ export default function IncidentPeoplePanel({
               </span>
             ) : null}
           </div>
-          <select
+          <IncidentSelectMenu
+            ariaLabel="Equipo responsable"
             value={teamAssigneeState}
+            options={teamOptions}
             disabled={isSavingTeam}
-            onChange={(e) => void handleSelectTeam(e.target.value)}
-            className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-60"
-          >
-            <option value="">-- Sin equipo --</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => void handleSelectTeam(val)}
+          />
         </div>
 
-        {/* Add person */}
+        {/* Add person — full-width search on top, role + button below so it never clips */}
         <div className="pt-3 border-t border-border space-y-2">
           <span className="block font-medium text-muted flex items-center gap-1">
-            <UserPlus size={12} className="text-accent" />
+            <UserPlus size={12} className="text-muted" aria-hidden="true" />
             Asignar persona al incidente
           </span>
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-2 items-center">
+          <div className="space-y-2">
             <MemberPicker
               value={newUserId}
               onChange={setNewUserId}
               excludeIds={existingUserIds}
               placeholder="Buscar integrante..."
             />
-            <select
-              aria-label="Rol en el incidente"
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value as IncidentResponderRole)}
-              className="w-full min-h-9 bg-surface border border-border-input rounded-xl px-2.5 py-1.5 text-xs text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
-            >
-              <option value="commander">Responsable</option>
-              <option value="responder">Participante</option>
-              <option value="observer">Observador</option>
-            </select>
-            <AdminButton
-              capability="incidents.update"
-              type="button"
-              disabled={!newUserId || busyKey === "add"}
-              onClick={() => void handleAddResponder()}
-              className="px-3.5 min-h-9 bg-accent text-accent-fg font-semibold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 hover:opacity-90 disabled:opacity-50 cursor-pointer"
-            >
-              {busyKey === "add" ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <UserPlus size={13} />
-              )}
-              <span>Agregar</span>
-            </AdminButton>
+            <div className="flex items-center gap-2">
+              <IncidentSelectMenu
+                ariaLabel="Rol en el incidente"
+                value={newRole}
+                options={ROLE_OPTIONS}
+                onChange={(val) => setNewRole(val as IncidentResponderRole)}
+                className="flex-1 min-w-0"
+              />
+              <AdminButton
+                capability="incidents.update"
+                type="button"
+                disabled={!newUserId || busyKey === "add"}
+                onClick={() => void handleAddResponder()}
+                className="shrink-0 px-3.5 min-h-9 rounded-xl border border-border-input bg-surface text-fg hover:border-accent hover:text-accent font-semibold text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                {busyKey === "add" ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <UserPlus size={13} />
+                )}
+                <span>Agregar</span>
+              </AdminButton>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Per-person activity & individual response time */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="font-semibold text-fg">
-            Actividad y tiempo de respuesta por persona
-          </h4>
-          <span className="text-[11px] text-muted">
-            Medido desde su asignación
-          </span>
+      <div className="space-y-2.5 pt-1">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h4 className="font-semibold text-fg">Actividad por persona</h4>
         </div>
 
         {people.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface-2/40 p-6 text-center text-muted">
+          <div className="rounded-xl border border-border bg-surface-2/40 p-5 text-center text-muted">
             Aún no hay personas asignadas ni actividad humana registrada en este incidente.
           </div>
         ) : (
@@ -319,14 +356,23 @@ export default function IncidentPeoplePanel({
             const hasOnlyNonResponseActions =
               person.response_minutes === null && person.total_actions > 0;
 
+            const responseLabel =
+              person.response_minutes !== null
+                ? person.response_basis === "opened"
+                  ? `Reconoció en ${formatIncidentDuration(person.response_minutes)} desde apertura`
+                  : `Respondió en ${formatIncidentDuration(person.response_minutes)}`
+                : person.assigned_at
+                  ? "Sin respuesta aún"
+                  : "Intervino sin asignación previa";
+
             return (
               <div
                 key={pKey}
-                className="rounded-2xl border border-border bg-surface p-3.5 space-y-2.5"
+                className="rounded-xl border border-border bg-surface-2/40 p-3 space-y-2.5"
               >
-                <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-8 h-8 rounded-full bg-accent/15 text-accent border border-accent/30 text-xs font-bold flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-full bg-accent/15 text-accent border border-accent/30 text-[11px] font-bold flex items-center justify-center shrink-0">
                       {getInitials(person.name)}
                     </span>
                     <div className="min-w-0">
@@ -338,31 +384,27 @@ export default function IncidentPeoplePanel({
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                             person.role === "commander"
                               ? "bg-accent/15 text-accent border-accent/30"
-                              : "bg-surface-2 text-muted border-border"
+                              : "bg-surface text-muted border-border"
                           }`}
                         >
                           {ROLE_LABELS[person.role]}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted flex-wrap">
-                        <span className="inline-flex items-center gap-1 font-mono">
-                          <Clock size={11} />
-                          {person.response_minutes !== null
-                            ? `Respondió en ${formatIncidentDuration(person.response_minutes)}`
-                            : person.assigned_at
-                            ? "Sin respuesta aún"
-                            : "Intervino sin asignación previa"}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {person.notes_count} notas · {person.status_changes_count} cambios de estado
-                          {person.rca_updates_count > 0 ? ` · ${person.rca_updates_count} RCA` : ""}
-                        </span>
+                      <div className="mt-1 space-y-0.5 text-[11px] text-muted">
+                        <div className="inline-flex items-center gap-1 tabular-nums">
+                          <Clock size={11} className="shrink-0" aria-hidden="true" />
+                          <span>{responseLabel}</span>
+                        </div>
+                        <div className="text-[11px] text-muted tabular-nums">
+                          {formatPersonActivitySummary(person)}
+                        </div>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                {(canSelfAck || (isAssigned && person.user_id)) && (
+                  <div className="flex items-center justify-end gap-1.5 flex-wrap">
                     {canSelfAck && (
                       <AdminButton
                         capability="incidents.update"
@@ -381,36 +423,36 @@ export default function IncidentPeoplePanel({
                     )}
                     {isAssigned && person.user_id && (
                       <>
-                        <select
-                          aria-label={`Cambiar rol de ${person.name}`}
+                        <IncidentSelectMenu
+                          ariaLabel={`Cambiar rol de ${person.name}`}
+                          size="xs"
+                          align="right"
                           disabled={busyKey === `role:${person.user_id}`}
                           value={person.role}
-                          onChange={(e) =>
+                          options={ROLE_OPTIONS}
+                          onChange={(val) =>
                             void handleChangeRole(
                               person.user_id!,
-                              e.target.value as IncidentResponderRole
+                              val as IncidentResponderRole
                             )
                           }
-                          className="px-2 py-1 rounded-lg bg-surface-2 border border-border text-[11px] text-fg cursor-pointer disabled:opacity-50"
-                        >
-                          <option value="commander">Responsable</option>
-                          <option value="responder">Participante</option>
-                          <option value="observer">Observador</option>
-                        </select>
+                          className="w-32"
+                        />
                         <AdminButton
                           capability="incidents.update"
                           type="button"
                           title="Remover del incidente"
+                          aria-label={`Remover a ${person.name} del incidente`}
                           disabled={busyKey === `del:${person.user_id}`}
                           onClick={() => void handleRemoveResponder(person.user_id!)}
-                          className="p-1.5 rounded-lg border border-border bg-surface-2 text-muted hover:text-down hover:border-down/40 cursor-pointer !min-h-0"
+                          className="p-1.5 rounded-lg border border-border bg-surface text-muted hover:text-down hover:border-down/40 cursor-pointer !min-h-0"
                         >
                           <Trash2 size={12} />
                         </AdminButton>
                       </>
                     )}
                   </div>
-                </div>
+                )}
 
                 {/* Actions footer */}
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
@@ -445,9 +487,9 @@ export default function IncidentPeoplePanel({
                           name: person.name,
                         })
                       }
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer shrink-0"
                     >
-                      <Filter size={11} />
+                      <Filter size={11} aria-hidden="true" />
                       <span>Ver en bitácora</span>
                     </button>
                   )}
@@ -458,11 +500,11 @@ export default function IncidentPeoplePanel({
                     {person.actions.slice(0, 8).map((act) => (
                       <li
                         key={act.id}
-                        className="flex items-start justify-between gap-2 bg-surface-2/60 rounded-xl px-2.5 py-1.5"
+                        className="flex items-start justify-between gap-2 bg-surface rounded-xl px-2.5 py-1.5 border border-border/60"
                       >
                         <span className="text-fg leading-snug">{act.description}</span>
                         <span
-                          className="font-mono text-[10px] text-muted shrink-0"
+                          className="font-mono text-[10px] text-muted shrink-0 tabular-nums"
                           title={formatExactDate(act.occurred_at)}
                         >
                           {formatUserTime(act.occurred_at)}
@@ -477,5 +519,50 @@ export default function IncidentPeoplePanel({
         )}
       </div>
     </div>
+  );
+
+  if (!collapsible) {
+    return content;
+  }
+
+  return (
+    <section
+      aria-label="Personas y equipo"
+      className="rounded-2xl border border-border bg-surface overflow-hidden text-xs"
+    >
+      <button
+        type="button"
+        aria-expanded={panelOpen}
+        onClick={(e) => {
+          if (e.detail > 0) e.currentTarget.blur();
+          setPanelOpen((v) => !v);
+        }}
+        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-surface-2/40 transition-colors cursor-pointer"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Users size={14} className="text-muted shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-fg">Personas y equipo</span>
+            <span className="text-[11px] text-muted tabular-nums">
+              · {formatAssignedCount(respondersCount)}
+            </span>
+          </div>
+          {!panelOpen && (
+            <p className="text-[11px] text-muted truncate mt-0.5 pl-5">
+              {summaryLine}
+            </p>
+          )}
+        </div>
+        <ChevronDown
+          size={14}
+          className={`text-muted shrink-0 transition-transform ${panelOpen ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {panelOpen && (
+        <div className="px-4 pb-4 pt-2 border-t border-border/60">{content}</div>
+      )}
+    </section>
   );
 }

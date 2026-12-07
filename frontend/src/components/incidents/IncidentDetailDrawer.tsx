@@ -356,8 +356,11 @@ export default function IncidentDetailDrawer({
                   role="tab"
                   aria-selected={isActive}
                   type="button"
-                  onClick={() => onTabChange(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-0 border-b-2 bg-transparent transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                    onTabChange(tab.id);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap border-0 border-b-2 bg-transparent transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-accent ${
                     isActive
                       ? "border-accent text-accent font-semibold"
                       : "border-transparent text-muted hover:text-fg"

@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Incident } from "../../types/incidents";
 import { getIncidentModuleIcon } from "./incidentMeta";
 import { getModuleLabel, getModuleRouteWithTarget } from "./incidentFormatters";
@@ -31,7 +31,7 @@ export default function IncidentLinkedServiceCard({
           {getIncidentModuleIcon(incident.target_type, 15)}
         </div>
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+          <div className="text-[11px] font-medium text-muted">
             Servicio impactado
           </div>
           <div
@@ -41,7 +41,7 @@ export default function IncidentLinkedServiceCard({
             {incident.impacted_service || "Infraestructura general"}
           </div>
           <div className="text-[11px] text-muted">
-            Módulo: {getModuleLabel(incident.target_type)}
+            {getModuleLabel(incident.target_type)}
           </div>
         </div>
       </div>
@@ -56,7 +56,7 @@ export default function IncidentLinkedServiceCard({
           className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-surface border border-border-input hover:border-accent text-muted hover:text-accent rounded-lg text-xs font-medium shrink-0 cursor-pointer transition-colors"
         >
           <span>Ver recurso</span>
-          <ExternalLink size={11} aria-hidden="true" />
+          <ArrowUpRight size={12} aria-hidden="true" />
         </button>
       )}
     </div>

@@ -107,7 +107,7 @@ export default function IncidentRCASection({
               capability="incidents.update"
               type="submit"
               disabled={isSavingRca || !rcaRootCause.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:opacity-90 text-accent-fg font-semibold rounded-lg text-xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-border-input bg-surface text-fg hover:border-accent hover:text-accent font-semibold text-xs disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               {isSavingRca ? (
                 <Loader2 className="animate-spin" size={13} />

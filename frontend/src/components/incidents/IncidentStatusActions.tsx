@@ -5,6 +5,13 @@ import AdminButton from "../common/AdminButton";
 import { LIFECYCLE_STEPS } from "./incidentMeta";
 import { NEXT_STATUS_MAP } from "./incidentFormatters";
 
+const CONTEXTUAL_PRIMARY_LABELS: Partial<Record<IncidentStatus, string>> = {
+  investigating: "Marcar identificado",
+  identified: "Marcar mitigado",
+  mitigated: "Resolver incidente",
+  resolved: "Cerrar incidente",
+};
+
 export interface IncidentStatusActionsProps {
   incident: Incident;
   isUpdatingStatus: boolean;
@@ -13,6 +20,7 @@ export interface IncidentStatusActionsProps {
   onStatusChange: (status: IncidentStatus, resolutionSummary?: string) => void;
   onRequestTerminalStatus: (status: "resolved" | "closed") => void;
   size?: "sm" | "md";
+  contextualPrimary?: boolean;
 }
 
 export default function IncidentStatusActions({
@@ -23,6 +31,7 @@ export default function IncidentStatusActions({
   onStatusChange,
   onRequestTerminalStatus,
   size = "sm",
+  contextualPrimary = false,
 }: IncidentStatusActionsProps) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const statusMenuRef = useRef<HTMLDivElement>(null);
@@ -53,6 +62,8 @@ export default function IncidentStatusActions({
   const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const needsAck = !isTerminal && !incident.acknowledged_at;
   const nextStatus = NEXT_STATUS_MAP[incident.status];
+  const contextualLabel =
+    contextualPrimary && !needsAck ? CONTEXTUAL_PRIMARY_LABELS[incident.status] : undefined;
 
   const handleQuickAcknowledge = () => {
     if (onAcknowledge) {
@@ -71,17 +82,24 @@ export default function IncidentStatusActions({
     onStatusChange(targetStatus);
   };
 
+  const handleContextualPrimary = () => {
+    if (!nextStatus) return;
+    handleSelectOption(nextStatus);
+  };
+
   const btnPadding = size === "md" ? "px-3 py-1.5" : "px-2.5 py-1";
+  const chevronPadding = size === "md" ? "px-2 py-1.5" : "px-2 py-1";
+  const hasPrimaryAction = needsAck || Boolean(contextualLabel && nextStatus);
 
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      {needsAck && (
+      {needsAck ? (
         <AdminButton
           capability="incidents.update"
           type="button"
           disabled={isAcknowledging || isUpdatingStatus}
           onClick={handleQuickAcknowledge}
-          className={`inline-flex items-center gap-1 ${btnPadding} rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0`}
+          className={`inline-flex items-center gap-1.5 ${btnPadding} rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0`}
         >
           {isAcknowledging ? (
             <Loader2 size={12} className="animate-spin" />
@@ -90,22 +108,50 @@ export default function IncidentStatusActions({
           )}
           <span>Reconocer</span>
         </AdminButton>
-      )}
+      ) : contextualLabel && nextStatus ? (
+        <AdminButton
+          capability="incidents.update"
+          type="button"
+          disabled={isUpdatingStatus}
+          onClick={handleContextualPrimary}
+          className={`inline-flex items-center gap-1.5 ${btnPadding} rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0`}
+        >
+          {isUpdatingStatus ? (
+            <Loader2 size={12} className="animate-spin" />
+          ) : (
+            <Check size={12} />
+          )}
+          <span>{contextualLabel}</span>
+        </AdminButton>
+      ) : null}
 
       <div ref={statusMenuRef} className="relative">
         <AdminButton
           capability="incidents.update"
           type="button"
           disabled={isUpdatingStatus}
-          onClick={() => setStatusMenuOpen((v) => !v)}
-          className={`inline-flex items-center gap-1 ${btnPadding} rounded-lg border border-border bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0`}
+          aria-label="Cambiar estado del incidente"
+          title="Cambiar estado"
+          onClick={(e) => {
+            if (e.detail > 0) e.currentTarget.blur();
+            setStatusMenuOpen((v) => !v);
+          }}
+          className={`inline-flex items-center gap-1 ${
+            contextualPrimary && hasPrimaryAction ? chevronPadding : btnPadding
+          } rounded-lg border border-border bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0`}
         >
-          {isUpdatingStatus ? (
-            <Loader2 size={12} className="animate-spin" />
+          {contextualPrimary && hasPrimaryAction ? (
+            <ChevronDown size={13} />
           ) : (
-            <span>Cambiar estado</span>
+            <>
+              {isUpdatingStatus ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <span>Cambiar estado</span>
+              )}
+              <ChevronDown size={12} />
+            </>
           )}
-          <ChevronDown size={12} />
         </AdminButton>
 
         {statusMenuOpen && (

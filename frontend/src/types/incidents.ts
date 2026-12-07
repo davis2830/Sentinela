@@ -89,6 +89,7 @@ export interface IncidentPersonActivity {
   assigned_at: string | null;
   first_action_at: string | null;
   response_minutes: number | null;
+  response_basis?: "assigned" | "opened";
   notes_count: number;
   status_changes_count: number;
   rca_updates_count: number;

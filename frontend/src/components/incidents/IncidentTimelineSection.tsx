@@ -29,6 +29,15 @@ export default function IncidentTimelineSection({
   onClearTimelineFilter,
   showDescription = true,
 }: IncidentTimelineSectionProps) {
+  const canSubmit = !isAddingNote && Boolean(noteInput.trim());
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && canSubmit) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  };
+
   return (
     <div className="space-y-4">
       {showDescription && incident.description && (
@@ -54,21 +63,27 @@ export default function IncidentTimelineSection({
             placeholder="Escribe un avance técnico, mitigación o diagnóstico..."
             value={noteInput}
             onChange={(e) => onNoteInputChange(e.target.value)}
+            onKeyDown={handleKeyDown}
             className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-fg placeholder:text-muted focus:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent resize-none"
           />
-          <AdminButton
-            capability="incidents.update"
-            type="submit"
-            disabled={isAddingNote || !noteInput.trim()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-accent text-accent-fg font-semibold rounded-lg text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer"
-          >
-            {isAddingNote ? (
-              <Loader2 className="animate-spin" size={13} />
-            ) : (
-              <Check size={13} />
-            )}
-            Publicar nota
-          </AdminButton>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] text-muted">
+              Ctrl+Enter para publicar
+            </span>
+            <AdminButton
+              capability="incidents.update"
+              type="submit"
+              disabled={!canSubmit}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-border-input bg-surface text-fg hover:border-accent hover:text-accent font-semibold text-xs disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              {isAddingNote ? (
+                <Loader2 className="animate-spin" size={13} />
+              ) : (
+                <Check size={13} />
+              )}
+              Publicar nota
+            </AdminButton>
+          </div>
         </form>
       </div>
 

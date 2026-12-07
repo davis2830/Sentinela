@@ -23,8 +23,8 @@ const LAYER_LABELS: Record<string, string> = {
   ssl: "SSL / TLS",
   domain: "Dominio",
   senti9: "Senti9",
-  uptime: "Uptime",
-  api_check: "API Check",
+  uptime: "Uptime y latencia",
+  api_check: "Endpoints API",
   security_headers: "Cabeceras",
 };
 
@@ -148,15 +148,18 @@ export default function IncidentProbableCauseCard({
     );
   }
 
+  const isWeakSignal = pc?.confidence === "low";
+  const sectionHeading = isWeakSignal ? "Hallazgo relacionado" : "Causa probable";
+
   return (
     <section
-      aria-label="Causa probable correlacionada"
+      aria-label={sectionHeading}
       className="rounded-2xl border border-border bg-surface-2/60 p-3.5 space-y-2.5 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <Sparkles size={14} className="text-accent shrink-0" aria-hidden="true" />
-          <h4 className="font-semibold text-fg">Causa probable</h4>
+          <Sparkles size={14} className={isWeakSignal ? "text-muted shrink-0" : "text-accent shrink-0"} aria-hidden="true" />
+          <h4 className="font-semibold text-fg">{sectionHeading}</h4>
           <span
             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}
           >
@@ -243,8 +246,8 @@ export default function IncidentProbableCauseCard({
                     onClick={() => openHref(sig.href!)}
                     className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-medium text-accent hover:underline cursor-pointer !min-h-0"
                   >
-                    <span>Ver</span>
-                    <ArrowUpRight size={12} />
+                    <span>Ver recurso</span>
+                    <ArrowUpRight size={12} aria-hidden="true" />
                   </button>
                 )}
               </li>

@@ -86,7 +86,7 @@ export default function IncidentPostmortemDraftPanel({
           type="button"
           disabled={loading}
           onClick={() => void handleGenerate()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/15 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/25 disabled:opacity-50 cursor-pointer !min-h-0"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border-input bg-surface px-3 py-1.5 text-xs font-semibold text-fg hover:border-accent hover:text-accent disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors !min-h-0"
         >
           {loading ? (
             <Loader2 size={13} className="animate-spin" />
@@ -146,7 +146,7 @@ export default function IncidentPostmortemDraftPanel({
             <button
               type="button"
               onClick={handleApply}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent/90 cursor-pointer !min-h-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/15 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/25 cursor-pointer transition-colors !min-h-0"
             >
               {applied ? <Check size={13} /> : <FileText size={13} />}
               <span>{applied ? "Aplicado al formulario RCA" : "Prellenar formulario RCA"}</span>

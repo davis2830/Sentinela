@@ -471,6 +471,20 @@ class IncidentService:
         return closed_total
 
     @staticmethod
+    def _format_duration_es(minutes: float) -> str:
+        """Consistent integer-minute duration label matching frontend formatIncidentDuration."""
+        mins = max(0, int(round(minutes)))
+        if mins < 60:
+            return f"{mins} min"
+        hours = mins // 60
+        rem = mins % 60
+        if hours < 24:
+            return f"{hours} h {rem} min" if rem else f"{hours} h"
+        days = hours // 24
+        rem_h = hours % 24
+        return f"{days} d {rem_h} h" if rem_h else f"{days} d"
+
+    @staticmethod
     @transaction.atomic
     def acknowledge_incident(incident_id, organization_id, actor):
         """Explicitly acknowledge an incident (race-safe with select_for_update)."""
@@ -526,10 +540,11 @@ class IncidentService:
                 if incident.opened_at and incident.acknowledged_at
                 else 0.0
             )
+            mtta_label = IncidentService._format_duration_es(mtta_min)
             IncidentTimelineEvent.objects.create(
                 incident=incident,
                 event_type=IncidentTimelineEvent.EventType.ACKNOWLEDGED,
-                description=f"Incidente reconocido por {actor_name} ({mtta_min} min desde apertura)",
+                description=f"Incidente reconocido por {actor_name} ({mtta_label} desde apertura)",
                 old_value=Incident.Status.OPEN if moved_from_open else "",
                 new_value=incident.status if moved_from_open else "acknowledged",
                 actor=actor,
@@ -988,9 +1003,24 @@ class IncidentService:
             )
             key = f"u:{uid}" if uid else f"r:{resp.id}"
             resp_min = None
-            if resp.acknowledged_at and resp.assigned_at:
+            response_basis = "assigned"
+            effective_start = resp.assigned_at
+            if (
+                resp.acknowledged_at
+                and resp.assigned_at
+                and resp.assigned_by_id is not None
+                and resp.assigned_by_id == resp.user_id
+                and abs((resp.acknowledged_at - resp.assigned_at).total_seconds()) < 5
+                and incident.opened_at
+                and incident.opened_at < resp.assigned_at
+            ):
+                # Self-assigned at the moment of acknowledging an unassigned incident:
+                # measure against incident opening rather than reporting a misleading 0 min.
+                effective_start = incident.opened_at
+                response_basis = "opened"
+            if resp.acknowledged_at and effective_start:
                 resp_min = round(
-                    max(0.0, (resp.acknowledged_at - resp.assigned_at).total_seconds() / 60.0), 1
+                    max(0.0, (resp.acknowledged_at - effective_start).total_seconds() / 60.0), 1
                 )
             by_key[key] = {
                 "user_id": uid,
@@ -1000,12 +1030,13 @@ class IncidentService:
                 "assigned_at": resp.assigned_at.isoformat() if resp.assigned_at else None,
                 "first_action_at": resp.acknowledged_at.isoformat() if resp.acknowledged_at else None,
                 "response_minutes": resp_min,
+                "response_basis": response_basis,
                 "notes_count": 0,
                 "status_changes_count": 0,
                 "rca_updates_count": 0,
                 "total_actions": 0,
                 "actions": [],
-                "_assigned_dt": resp.assigned_at,
+                "_assigned_dt": effective_start,
                 "_first_dt": resp.acknowledged_at,
             }
             if display:

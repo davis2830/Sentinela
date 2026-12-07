@@ -183,6 +183,24 @@ class IncidentPhaseA2PeopleTests(TestCase):
         self.assertEqual(len(deleted_entries), 1)
         self.assertEqual(deleted_entries[0]["name"], "Usuario eliminado")
 
+    def test_self_acknowledge_unassigned_incident_measures_from_opening_with_rounded_mtta(self):
+        now = timezone.now()
+        inc = IncidentService.create_incident(self.org.id, "Límite 429 API", priority="critical")
+        Incident.objects.filter(id=inc.id).update(opened_at=now - timedelta(minutes=6, seconds=18))
+
+        resp = self.client.post(f"/api/v1/incidents/{inc.id}/acknowledge/")
+        self.assertEqual(resp.status_code, 200)
+
+        detail = self.client.get(f"/api/v1/incidents/{inc.id}/")
+        people = {p["user_id"]: p for p in detail.data["data"]["people_activity"]}
+        alice_act = people[str(self.alice.id)]
+        self.assertEqual(alice_act["response_basis"], "opened")
+        self.assertAlmostEqual(alice_act["response_minutes"], 6.3, delta=0.5)
+
+        ack_event = inc.timeline_events.filter(event_type="acknowledged").first()
+        self.assertIsNotNone(ack_event)
+        self.assertIn("(6 min desde apertura)", ack_event.description)
+
     def test_list_500_incidents_with_3_responders_each_constant_queries(self):
         now = timezone.now()
         incidents = Incident.objects.bulk_create(
