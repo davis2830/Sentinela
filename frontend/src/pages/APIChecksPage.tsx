@@ -218,6 +218,15 @@ export default function APIChecksPage() {
     },
   });
 
+  const toggleMutation = useMutation({
+    mutationFn: async (target: APICheckTarget) => {
+      await api.patch(`api-checks/${target.id}/`, {
+        enabled: !target.enabled,
+      });
+    },
+    onSuccess: invalidateAll,
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`api-checks/${id}/`);
@@ -490,6 +499,7 @@ export default function APIChecksPage() {
             onSelectTarget={setSelectedTarget}
             onScan={(t) => scanMutation.mutate(t.id)}
             scanningId={scanningId}
+            onToggle={(t) => toggleMutation.mutate(t)}
             onEdit={handleOpenEdit}
             onDelete={setDeleteTarget}
           />

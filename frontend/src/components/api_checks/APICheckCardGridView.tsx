@@ -14,6 +14,7 @@ interface APICheckCardGridViewProps {
   onSelectTarget: (target: APICheckTarget) => void;
   onScan: (target: APICheckTarget) => void;
   scanningId: string | null;
+  onToggle: (target: APICheckTarget) => void;
   onEdit: (target: APICheckTarget) => void;
   onDelete: (target: APICheckTarget) => void;
 }
@@ -29,14 +30,15 @@ export default function APICheckCardGridView({
   onSelectTarget,
   onScan,
   scanningId,
+  onToggle,
   onEdit,
   onDelete,
 }: APICheckCardGridViewProps) {
   const hasAnySelection = selectedIds.length > 0;
   const gridClass =
     density === "compact"
-      ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
-      : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4";
+      ? "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3.5"
+      : "grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-4";
 
   const renderCards = (items: APICheckTarget[]) => (
     <div className={gridClass}>
@@ -51,6 +53,7 @@ export default function APICheckCardGridView({
           onToggleSelect={onToggleSelect}
           onSelect={onSelectTarget}
           onScan={onScan}
+          onToggle={onToggle}
           onEdit={onEdit}
           onDelete={onDelete}
         />
