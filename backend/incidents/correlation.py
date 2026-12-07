@@ -352,26 +352,42 @@ def analyze_probable_cause(incident, *, window_minutes: int = 60, now=None) -> d
             .first()
         )
         if last_bad_api:
-            if last_bad_api.status == "rate_limited":
-                code = last_bad_api.http_status or 429
-                detail = last_bad_api.error_message or f"HTTP {code} · Límite de velocidad alcanzado"
-                title = "Límite de velocidad alcanzado en endpoint API"
-            else:
-                detail = last_bad_api.error_message or (
-                    f"HTTP {last_bad_api.http_status}"
-                    if last_bad_api.http_status
-                    else "Fallo de validación de contrato"
-                )
-                title = "Último fallo registrado en endpoint API"
-            add_signal(
-                layer="api_check",
-                severity="low",
-                title=title,
-                detail=str(detail)[:180],
-                occurred_at=last_bad_api.checked_at,
-                resource_id=target_id,
-                href=f"/api-checks?id={target_id}",
+            incident_text = f"{incident.title or ''} {incident.description or ''}".lower()
+            is_rate_limit_incident = any(
+                token in incident_text
+                for token in ("429", "límite de velocidad", "limite de velocidad", "rate limit", "too many requests")
             )
+            detail_lower = (last_bad_api.error_message or "").lower()
+            contradicts_rate_limit = (
+                is_rate_limit_incident
+                and last_bad_api.status != "rate_limited"
+                and (
+                    last_bad_api.http_status != 429
+                    or "no se pudo conectar" in detail_lower
+                    or "connection" in detail_lower
+                )
+            )
+            if not contradicts_rate_limit:
+                if last_bad_api.status == "rate_limited" or last_bad_api.http_status == 429:
+                    code = last_bad_api.http_status or 429
+                    detail = last_bad_api.error_message or f"HTTP {code} · Límite de velocidad alcanzado"
+                    title = "Límite de velocidad alcanzado en endpoint API"
+                else:
+                    detail = last_bad_api.error_message or (
+                        f"HTTP {last_bad_api.http_status}"
+                        if last_bad_api.http_status
+                        else "Fallo de validación de contrato"
+                    )
+                    title = "Último fallo registrado en endpoint API"
+                add_signal(
+                    layer="api_check",
+                    severity="low",
+                    title=title,
+                    detail=str(detail)[:180],
+                    occurred_at=last_bad_api.checked_at,
+                    resource_id=target_id,
+                    href=f"/api-checks?id={target_id}",
+                )
 
     # Sort signals by severity then closest timestamp to incident opened_at
     signals.sort(key=lambda s: (_SEVERITY_ORDER.get(s["severity"], 9), s["_delta"]))

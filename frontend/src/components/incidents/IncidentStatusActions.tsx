@@ -88,12 +88,88 @@ export default function IncidentStatusActions({
   };
 
   const btnPadding = size === "md" ? "px-3 py-1.5" : "px-2.5 py-1";
-  const chevronPadding = size === "md" ? "px-2 py-1.5" : "px-2 py-1";
-  const hasPrimaryAction = needsAck || Boolean(contextualLabel && nextStatus);
+  const hasSplitPrimary =
+    contextualPrimary && (needsAck || Boolean(contextualLabel && nextStatus));
+
+  const dropdownMenu = statusMenuOpen ? (
+    <div className="absolute right-0 mt-1.5 w-48 bg-surface border border-border rounded-xl shadow-xl p-1 z-50">
+      {LIFECYCLE_STEPS.map((step) => {
+        const Icon = step.icon;
+        const isCurrent = step.status === incident.status;
+        const isNext =
+          step.status === nextStatus &&
+          !(needsAck && step.status === "investigating");
+        return (
+          <button
+            key={step.status}
+            type="button"
+            disabled={isCurrent || isUpdatingStatus}
+            onClick={() => handleSelectOption(step.status)}
+            className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer disabled:cursor-default ${
+              isCurrent
+                ? "bg-surface-2 text-muted font-semibold"
+                : isNext
+                  ? "bg-accent/15 text-accent font-semibold hover:bg-accent/20"
+                  : "text-fg hover:bg-surface-2"
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Icon size={13} />
+              <span>{step.label}</span>
+            </span>
+            {isCurrent && <Check size={12} />}
+            {isNext && !isCurrent && (
+              <span className="text-[11px] text-accent">siguiente</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  if (hasSplitPrimary) {
+    return (
+      <div ref={statusMenuRef} className="relative shrink-0">
+        <div className="inline-flex items-stretch rounded-lg bg-accent text-accent-fg overflow-hidden">
+          <AdminButton
+            capability="incidents.update"
+            type="button"
+            disabled={isAcknowledging || isUpdatingStatus}
+            onClick={needsAck ? handleQuickAcknowledge : handleContextualPrimary}
+            className={`inline-flex items-center gap-1.5 ${btnPadding} bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0 rounded-none`}
+          >
+            {isAcknowledging || isUpdatingStatus ? (
+              <Loader2 size={12} className="animate-spin" />
+            ) : (
+              <Check size={12} />
+            )}
+            <span>{needsAck ? "Reconocer" : contextualLabel}</span>
+          </AdminButton>
+
+          <AdminButton
+            capability="incidents.update"
+            type="button"
+            disabled={isUpdatingStatus}
+            title="Otros estados"
+            aria-label="Otros estados"
+            aria-expanded={statusMenuOpen}
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
+              setStatusMenuOpen((v) => !v);
+            }}
+            className="inline-flex items-center px-2 py-1.5 bg-accent text-accent-fg border-l border-accent-fg/25 hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0 rounded-none"
+          >
+            <ChevronDown size={13} />
+          </AdminButton>
+        </div>
+        {dropdownMenu}
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      {needsAck ? (
+      {needsAck && (
         <AdminButton
           capability="incidents.update"
           type="button"
@@ -108,22 +184,7 @@ export default function IncidentStatusActions({
           )}
           <span>Reconocer</span>
         </AdminButton>
-      ) : contextualLabel && nextStatus ? (
-        <AdminButton
-          capability="incidents.update"
-          type="button"
-          disabled={isUpdatingStatus}
-          onClick={handleContextualPrimary}
-          className={`inline-flex items-center gap-1.5 ${btnPadding} rounded-lg bg-accent text-accent-fg font-semibold text-xs hover:opacity-90 disabled:opacity-50 cursor-pointer !min-h-0`}
-        >
-          {isUpdatingStatus ? (
-            <Loader2 size={12} className="animate-spin" />
-          ) : (
-            <Check size={12} />
-          )}
-          <span>{contextualLabel}</span>
-        </AdminButton>
-      ) : null}
+      )}
 
       <div ref={statusMenuRef} className="relative">
         <AdminButton
@@ -131,64 +192,20 @@ export default function IncidentStatusActions({
           type="button"
           disabled={isUpdatingStatus}
           aria-label="Cambiar estado del incidente"
-          title="Cambiar estado"
           onClick={(e) => {
             if (e.detail > 0) e.currentTarget.blur();
             setStatusMenuOpen((v) => !v);
           }}
-          className={`inline-flex items-center gap-1 ${
-            contextualPrimary && hasPrimaryAction ? chevronPadding : btnPadding
-          } rounded-lg border border-border bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0`}
+          className={`inline-flex items-center gap-1 ${btnPadding} rounded-lg border border-border bg-surface-2 text-fg hover:border-accent text-xs font-medium cursor-pointer !min-h-0`}
         >
-          {contextualPrimary && hasPrimaryAction ? (
-            <ChevronDown size={13} />
+          {isUpdatingStatus ? (
+            <Loader2 size={12} className="animate-spin" />
           ) : (
-            <>
-              {isUpdatingStatus ? (
-                <Loader2 size={12} className="animate-spin" />
-              ) : (
-                <span>Cambiar estado</span>
-              )}
-              <ChevronDown size={12} />
-            </>
+            <span>Cambiar estado</span>
           )}
+          <ChevronDown size={12} />
         </AdminButton>
-
-        {statusMenuOpen && (
-          <div className="absolute right-0 mt-1.5 w-48 bg-surface border border-border rounded-xl shadow-xl p-1 z-50">
-            {LIFECYCLE_STEPS.map((step) => {
-              const Icon = step.icon;
-              const isCurrent = step.status === incident.status;
-              const isNext =
-                step.status === nextStatus &&
-                !(needsAck && step.status === "investigating");
-              return (
-                <button
-                  key={step.status}
-                  type="button"
-                  disabled={isCurrent || isUpdatingStatus}
-                  onClick={() => handleSelectOption(step.status)}
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer disabled:cursor-default ${
-                    isCurrent
-                      ? "bg-surface-2 text-muted font-semibold"
-                      : isNext
-                        ? "bg-accent/15 text-accent font-semibold hover:bg-accent/20"
-                        : "text-fg hover:bg-surface-2"
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon size={13} />
-                    <span>{step.label}</span>
-                  </span>
-                  {isCurrent && <Check size={12} />}
-                  {isNext && !isCurrent && (
-                    <span className="text-[10px] font-mono">siguiente</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {dropdownMenu}
       </div>
     </div>
   );

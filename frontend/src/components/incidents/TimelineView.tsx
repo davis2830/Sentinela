@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { IncidentTimelineEvent } from "../../types/incidents";
 import {
-  formatExactDate,
-  formatUserDateTime,
+  formatIncidentExactUtc,
+  formatIncidentUtcDateTime,
   PRIORITY_LABELS,
   STATUS_LABELS,
 } from "./incidentFormatters";
@@ -146,7 +146,7 @@ function isGroupableSystemEvent(ev: IncidentTimelineEvent): boolean {
 }
 
 function formatEventTime(iso: string): string {
-  return formatUserDateTime(iso);
+  return formatIncidentUtcDateTime(iso);
 }
 
 function humanizeTransitionValue(raw: string): string {
@@ -265,8 +265,8 @@ export default function TimelineView({
                         <span className="text-muted">por Sistema</span>
                       </span>
                       <span
-                        className="flex items-center gap-1.5 text-muted font-mono text-[11px]"
-                        title={formatExactDate(item.events[0].occurred_at)}
+                        className="flex items-center gap-1.5 text-muted font-sans tabular-nums text-[11px]"
+                        title={formatIncidentExactUtc(item.events[0].occurred_at)}
                       >
                         <span>{formatEventTime(item.events[0].occurred_at)}</span>
                         {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -281,8 +281,8 @@ export default function TimelineView({
                           >
                             <span className="truncate">{ev.description}</span>
                             <span
-                              className="font-mono text-[11px] shrink-0"
-                              title={formatExactDate(ev.occurred_at)}
+                              className="font-sans tabular-nums text-[11px] shrink-0"
+                              title={formatIncidentExactUtc(ev.occurred_at)}
                             >
                               {formatEventTime(ev.occurred_at)}
                             </span>
@@ -325,8 +325,8 @@ export default function TimelineView({
                     </div>
 
                     <span
-                      className="flex items-center gap-1 font-mono text-[11px] text-muted"
-                      title={formatExactDate(event.occurred_at)}
+                      className="flex items-center gap-1 font-sans tabular-nums text-[11px] text-muted"
+                      title={formatIncidentExactUtc(event.occurred_at)}
                     >
                       <Clock size={11} />
                       {formatEventTime(event.occurred_at)}

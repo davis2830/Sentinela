@@ -375,9 +375,15 @@ def evaluate_incident_sla(
         else:
             overall = "on_track"
             if not incident.acknowledged_at:
-                verdict_label = f"En curso · Respuesta en {format_duration_es(max(0, resp_eval['remaining_minutes']))}"
+                verdict_label = (
+                    f"Respuesta · quedan {format_duration_es(max(0, resp_eval['remaining_minutes']))} "
+                    f"de {format_duration_es(resp_target)}"
+                )
             else:
-                verdict_label = f"En curso · Resolución en {format_duration_es(max(0, res_eval['remaining_minutes']))}"
+                verdict_label = (
+                    f"Resolución · quedan {format_duration_es(max(0, res_eval['remaining_minutes']))} "
+                    f"de {format_duration_es(res_target)}"
+                )
 
     return {
         "overall_status": overall,

@@ -252,9 +252,12 @@ class IncidentAlertSerializer(serializers.ModelSerializer):
     """Serializer for IncidentAlert model."""
 
     alert_title = serializers.SerializerMethodField()
+    alert_message = serializers.SerializerMethodField()
     alert_severity = serializers.SerializerMethodField()
     alert_status = serializers.SerializerMethodField()
     alert_target_type = serializers.SerializerMethodField()
+    alert_rule_name = serializers.SerializerMethodField()
+    alert_rule_threshold = serializers.SerializerMethodField()
     alert_triggered_at = serializers.SerializerMethodField()
 
     class Meta:
@@ -264,9 +267,12 @@ class IncidentAlertSerializer(serializers.ModelSerializer):
             "incident",
             "alert_id",
             "alert_title",
+            "alert_message",
             "alert_severity",
             "alert_status",
             "alert_target_type",
+            "alert_rule_name",
+            "alert_rule_threshold",
             "alert_triggered_at",
             "added_at",
         )
@@ -282,12 +288,16 @@ class IncidentAlertSerializer(serializers.ModelSerializer):
             self._alert_cache = cache
         if obj.alert_id not in cache:
             from alerts.models import Alert
-            cache[obj.alert_id] = Alert.objects.filter(id=obj.alert_id).first()
+            cache[obj.alert_id] = Alert.objects.select_related("rule").filter(id=obj.alert_id).first()
         return cache[obj.alert_id]
 
     def get_alert_title(self, obj):
         alert = self._get_alert(obj)
         return alert.title if alert else f"Alerta {str(obj.alert_id)[:8]}"
+
+    def get_alert_message(self, obj):
+        alert = self._get_alert(obj)
+        return alert.message if alert else ""
 
     def get_alert_severity(self, obj):
         alert = self._get_alert(obj)
@@ -300,6 +310,14 @@ class IncidentAlertSerializer(serializers.ModelSerializer):
     def get_alert_target_type(self, obj):
         alert = self._get_alert(obj)
         return alert.target_type if alert else ""
+
+    def get_alert_rule_name(self, obj):
+        alert = self._get_alert(obj)
+        return alert.rule.name if alert and alert.rule else ""
+
+    def get_alert_rule_threshold(self, obj):
+        alert = self._get_alert(obj)
+        return alert.rule.threshold if alert and alert.rule else None
 
     def get_alert_triggered_at(self, obj):
         alert = self._get_alert(obj)
@@ -400,4 +418,4 @@ class IncidentSLAPolicyUpdateSerializer(serializers.Serializer):
             if prio in seen:
                 raise serializers.ValidationError(f"Prioridad duplicada: {prio}.")
             seen.add(prio)
-        return value
+        return value

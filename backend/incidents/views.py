@@ -619,7 +619,9 @@ class IncidentAlertsView(APIView):
 
             alert_ids = [item.alert_id for item in linked]
             alerts_by_id = (
-                Alert.objects.filter(organization_id=org_id, id__in=alert_ids).in_bulk()
+                Alert.objects.select_related("rule")
+                .filter(organization_id=org_id, id__in=alert_ids)
+                .in_bulk()
                 if alert_ids
                 else {}
             )

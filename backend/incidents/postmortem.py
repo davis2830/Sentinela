@@ -110,15 +110,24 @@ def build_postmortem_draft(incident, *, now=None) -> dict[str, Any]:
     timeline.sort(key=lambda item: item["at"] or "")
 
     # Deterministic suggested fields (never hallucinated)
+    confidence_labels_es = {
+        "high": "alta",
+        "medium": "media",
+        "low": "baja",
+    }
     if (incident.root_cause or "").strip():
         suggested_root_cause = incident.root_cause.strip()
     elif probable.get("summary") and probable.get("confidence") != "none":
         top_details = "; ".join(
             f"{s['title']} ({s['detail']})" for s in signals[:3] if s.get("title")
         )
-        suggested_root_cause = (
-            f"Causa probable correlacionada (confianza {probable['confidence']}): {top_details}."
+        conf_es = confidence_labels_es.get(probable.get("confidence", ""), "baja")
+        prefix = (
+            f"Hallazgo relacionado (confianza {conf_es})"
+            if probable.get("confidence") == "low"
+            else f"Causa probable correlacionada (confianza {conf_es})"
         )
+        suggested_root_cause = f"{prefix}: {top_details}."
     else:
         suggested_root_cause = "Pendiente de confirmación por el equipo (sin señales previas correlacionadas en la ventana analizada)."
 

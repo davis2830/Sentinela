@@ -82,7 +82,20 @@ export default function IncidentProbableCauseCard({
   const [error, setError] = useState<string | null>(null);
 
   const pc = incident.probable_cause;
-  const signals: ProbableCauseSignal[] = pc?.signals ?? [];
+  const rawSignals: ProbableCauseSignal[] = pc?.signals ?? [];
+  const incidentText = `${incident.title || ""} ${incident.description || ""}`.toLowerCase();
+  const isRateLimitIncident =
+    incidentText.includes("429") ||
+    incidentText.includes("límite de velocidad") ||
+    incidentText.includes("limite de velocidad") ||
+    incidentText.includes("rate limit");
+  const signals =
+    pc?.confidence === "low" && isRateLimitIncident
+      ? rawSignals.filter((sig) => {
+          const text = `${sig.title || ""} ${sig.detail || ""}`.toLowerCase();
+          return !text.includes("no se pudo conectar") && !text.includes("connection");
+        })
+      : rawSignals;
   const hasTarget = Boolean(incident.target_type && incident.target_id);
 
   if (!hasTarget && signals.length === 0) {
@@ -114,7 +127,9 @@ export default function IncidentProbableCauseCard({
     }
   };
 
-  const hasEvidence = Boolean(pc?.summary && pc.confidence !== "none") || signals.length > 0;
+  const hasEvidence =
+    signals.length > 0 ||
+    (Boolean(pc?.summary && pc.confidence !== "none") && rawSignals.length === 0);
 
   if (!hasEvidence) {
     return (

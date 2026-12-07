@@ -1,11 +1,53 @@
 import type { IncidentPriority, IncidentStatus } from "../../types/incidents";
 export {
   formatExactDate,
+  formatExactTime,
   formatUserDateTime,
   formatUserTime,
   formatUtcDateTime,
   resolveUserTimeZone,
 } from "../common/connectivity/RelativeTime";
+
+/** Canonical compact UTC date-time ("6 dic, 02:15 UTC"); omits year when current year. */
+export function formatIncidentUtcDateTime(
+  value: string | null | undefined,
+  options?: { includeYear?: boolean },
+): string {
+  if (!value) return "Sin registro";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Sin registro";
+  const isCurrentYear = date.getUTCFullYear() === new Date().getUTCFullYear();
+  const showYear = options?.includeYear ?? !isCurrentYear;
+  const core = new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    ...(showYear ? { year: "numeric" } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date);
+  return `${core.replace(/\.$/, "")} UTC`;
+}
+
+/** Compact UTC clock ("02:15 UTC"). */
+export function formatIncidentUtcTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const hhmm = new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date);
+  return `${hhmm} UTC`;
+}
+
+/** Exact UTC timestamp always including year ("6 dic 2026, 02:15 UTC") for tooltips. */
+export function formatIncidentExactUtc(value: string | null | undefined): string {
+  return formatIncidentUtcDateTime(value, { includeYear: true });
+}
 
 /** Clean historical/English incident titles at display time without mutating DB records. */
 export function formatIncidentDisplayTitle(rawTitle: string | null | undefined): string {

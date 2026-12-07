@@ -20,6 +20,55 @@ export interface IncidentRCASectionProps {
   showProbableCause?: boolean;
 }
 
+const AUTO_DRAFT_MARKERS = [
+  "pendiente de confirmación",
+  "incidente aún abierto",
+  "causa probable correlacionada",
+  "hallazgo relacionado (confianza",
+];
+
+function getRcaStatusMeta(incident: Incident): {
+  label: string;
+  cls: string;
+} | null {
+  const root = (incident.root_cause || "").trim();
+  const res = (incident.resolution_summary || "").trim();
+  const prev = (incident.preventive_actions || "").trim();
+
+  if (!root && !res && !prev) {
+    return null;
+  }
+
+  const combined = `${root}\n${res}\n${prev}`.toLowerCase();
+  const looksLikeAutoDraft = AUTO_DRAFT_MARKERS.some((marker) =>
+    combined.includes(marker),
+  );
+
+  if (looksLikeAutoDraft) {
+    return {
+      label: "Borrador automático",
+      cls: "bg-surface-2 text-muted border-border",
+    };
+  }
+
+  const isClosedEnough =
+    incident.status === "mitigated" ||
+    incident.status === "resolved" ||
+    incident.status === "closed";
+
+  if (root && res && (isClosedEnough || Boolean(prev))) {
+    return {
+      label: "Documentado",
+      cls: "bg-ok/15 text-ok border-ok/30",
+    };
+  }
+
+  return {
+    label: "En revisión",
+    cls: "bg-warn/15 text-warn border-warn/30",
+  };
+}
+
 export default function IncidentRCASection({
   incident,
   rcaRootCause,
@@ -34,6 +83,8 @@ export default function IncidentRCASection({
   onIncidentUpdated,
   showProbableCause = true,
 }: IncidentRCASectionProps) {
+  const rcaStatus = getRcaStatusMeta(incident);
+
   return (
     <div className="space-y-4">
       {showProbableCause && (
@@ -54,14 +105,16 @@ export default function IncidentRCASection({
       />
 
       <div className="bg-surface-2/60 border border-border rounded-2xl p-4 space-y-3.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h4 className="font-semibold text-fg flex items-center gap-1.5">
             <FileText size={14} className="text-muted" aria-hidden="true" />
             Análisis de Causa Raíz (RCA)
           </h4>
-          {incident.root_cause && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-ok/15 text-ok border border-ok/30">
-              Documentado
+          {rcaStatus && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${rcaStatus.cls}`}
+            >
+              {rcaStatus.label}
             </span>
           )}
         </div>

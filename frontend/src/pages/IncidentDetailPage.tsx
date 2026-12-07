@@ -36,12 +36,15 @@ import IncidentTimelineSection from "../components/incidents/IncidentTimelineSec
 import IncidentRCASection from "../components/incidents/IncidentRCASection";
 import IncidentAlertsSection from "../components/incidents/IncidentAlertsSection";
 import { useIncidentDetail } from "../components/incidents/useIncidentDetail";
-import { LIFECYCLE_STEPS } from "../components/incidents/incidentMeta";
 import {
-  formatExactDate,
+  getIncidentStatusMeta,
+  LIFECYCLE_STEPS,
+} from "../components/incidents/incidentMeta";
+import {
   formatIncidentDisplayTitle,
   formatIncidentDuration,
-  formatUserTime,
+  formatIncidentExactUtc,
+  formatIncidentUtcTime,
   getModuleRouteWithTarget,
 } from "../components/incidents/incidentFormatters";
 
@@ -78,9 +81,8 @@ function getStepTimestamp(incident: Incident, status: string): string | null {
   }
 }
 
-function formatCompactClock(iso: string): string {
-  // Strip timezone suffix inside the compact 1-line stepper; full TZ+UTC stays in tooltip
-  return formatUserTime(iso).replace(/\s+(?:GMT[+-]\d+(?::\d+)?|UTC)$/i, "");
+function formatCompactUtcClock(iso: string): string {
+  return formatIncidentUtcTime(iso);
 }
 
 function IncidentDetailPageSkeleton() {
@@ -232,6 +234,7 @@ export default function IncidentDetailPage() {
 
   const incident = detail.incident;
   const displayTitle = formatIncidentDisplayTitle(incident.title);
+  const statusMeta = getIncidentStatusMeta(incident.status);
   const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const showNoChannelsNotice = !isTerminal && !detail.hasNotificationChannels;
 
@@ -285,9 +288,9 @@ export default function IncidentDetailPage() {
             <span>Incidentes</span>
           </button>
 
-          <div className="flex items-center gap-2 text-[11px] text-muted font-mono tabular-nums">
-            <span title={formatExactDate(incident.opened_at)}>
-              Abierto <RelativeTime value={incident.opened_at} />
+          <div className="flex items-center gap-2 text-[11px] text-muted font-sans tabular-nums">
+            <span title={formatIncidentExactUtc(incident.opened_at)}>
+              Abierto <RelativeTime value={incident.opened_at} className="font-sans" />
             </span>
             {isTerminal && (
               <>
@@ -299,18 +302,21 @@ export default function IncidentDetailPage() {
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-fg leading-snug break-words">
               {displayTitle}
             </h1>
             <PriorityBadge priority={incident.priority} />
+            <span className="text-xs font-medium text-muted">
+              · {statusMeta.label}
+            </span>
             {incident.reopened_count ? (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-warn/15 text-warn border border-warn/30">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-sans tabular-nums bg-warn/15 text-warn border border-warn/30">
                 Reabierto ×{incident.reopened_count}
               </span>
             ) : null}
             {incident.closed_by_system && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-2 text-muted border border-border">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-surface-2 text-muted border border-border">
                 Cerrado por sistema
               </span>
             )}
@@ -403,8 +409,8 @@ export default function IncidentDetailPage() {
                   className="flex items-center gap-2 flex-1"
                 >
                   <div
-                    title={stepTs ? formatExactDate(stepTs) : undefined}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] transition-colors ${
+                    title={stepTs ? formatIncidentExactUtc(stepTs) : undefined}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-sans tabular-nums transition-colors ${
                       isCurrent
                         ? "bg-accent/15 text-accent border border-accent/40 font-semibold"
                         : isCompleted
@@ -426,8 +432,8 @@ export default function IncidentDetailPage() {
                     )}
                     <span>{step.label}</span>
                     {stepTs && (
-                      <span className="font-mono text-[10px] text-muted tabular-nums">
-                        {formatCompactClock(stepTs)}
+                      <span className="text-[11px] text-muted">
+                        {formatCompactUtcClock(stepTs)}
                       </span>
                     )}
                   </div>
@@ -590,8 +596,8 @@ export default function IncidentDetailPage() {
           </section>
         </div>
 
-        {/* RIGHT RAIL (360 px): Sticky SLA + Linked Service + Collapsible People */}
-        <aside className="space-y-3 xl:sticky xl:top-6">
+        {/* RIGHT RAIL (360 px): Sticky with independent scroll */}
+        <aside className="space-y-3 xl:sticky xl:top-4 xl:max-h-[calc(100vh-5.5rem)] xl:overflow-y-auto xl:pr-1">
           <IncidentSLACard incident={incident} variant="full" />
 
           <IncidentLinkedServiceCard

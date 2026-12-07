@@ -2,26 +2,25 @@ import { Clock, PauseCircle } from "lucide-react";
 import type { Incident } from "../../types/incidents";
 import IncidentSLABadge from "./IncidentSLABadge";
 import {
-  formatExactDate,
   formatIncidentDuration,
-  formatUserDateTime,
-  formatUserTime,
+  formatIncidentExactUtc,
+  formatIncidentUtcDateTime,
+  formatIncidentUtcTime,
 } from "./incidentFormatters";
 
-function metricToneClass(status?: string): string {
+function alertTextToneClass(status?: string): string {
+  // Color text ONLY when breached or at risk; met/on_track stay calm neutral
   switch (status) {
     case "breached":
-      return "text-down";
+      return "text-down font-semibold";
     case "at_risk":
-      return "text-warn";
-    case "met":
-      return "text-ok";
+      return "text-warn font-semibold";
     default:
-      return "text-fg";
+      return "text-fg font-medium";
   }
 }
 
-function timelineDotClass(status?: string): string {
+function dotToneClass(status?: string): string {
   switch (status) {
     case "met":
       return "bg-ok";
@@ -30,126 +29,145 @@ function timelineDotClass(status?: string): string {
     case "at_risk":
       return "bg-warn";
     default:
-      return "bg-muted";
+      return "bg-border-input";
   }
 }
 
-function SLATimelineList({ incident }: { incident: Incident }) {
+function SLAPlanVsRealTable({ incident }: { incident: Incident }) {
   const isTerminal = incident.status === "resolved" || incident.status === "closed";
   const sla = incident.sla_summary;
   const isImplicitResponse =
     Boolean(sla?.response.is_implicit) || (isTerminal && !incident.acknowledged_at);
 
+  const rows: {
+    id: string;
+    label: string;
+    dotCls: string;
+    limitText: string;
+    limitTitle?: string;
+    actualText: string;
+    actualSub?: string;
+    actualTitle?: string;
+    actualCls: string;
+  }[] = [
+    {
+      id: "open",
+      label: "Apertura",
+      dotCls: "bg-fg",
+      limitText: "—",
+      actualText: formatIncidentUtcDateTime(incident.opened_at),
+      actualTitle: formatIncidentExactUtc(incident.opened_at),
+      actualCls: "text-fg font-medium",
+    },
+    {
+      id: "response",
+      label: "Respuesta",
+      dotCls: dotToneClass(sla?.response.status),
+      limitText: sla?.response.due_at ? formatIncidentUtcTime(sla.response.due_at) : "—",
+      limitTitle: sla?.response.due_at ? formatIncidentExactUtc(sla.response.due_at) : undefined,
+      actualText: isImplicitResponse
+        ? "Implícita"
+        : incident.acknowledged_at
+          ? formatIncidentUtcTime(incident.acknowledged_at)
+          : "Pendiente",
+      actualSub:
+        !isImplicitResponse && incident.acknowledged_at
+          ? formatIncidentDuration(sla?.response.actual_minutes)
+          : undefined,
+      actualTitle: incident.acknowledged_at
+        ? formatIncidentExactUtc(incident.acknowledged_at)
+        : undefined,
+      actualCls:
+        isImplicitResponse || !incident.acknowledged_at
+          ? "text-muted"
+          : alertTextToneClass(sla?.response.status),
+    },
+    {
+      id: "mitigated",
+      label: "Mitigación",
+      dotCls: incident.mitigated_at ? "bg-ok" : "bg-border-input",
+      limitText: "—",
+      actualText: incident.mitigated_at
+        ? formatIncidentUtcTime(incident.mitigated_at)
+        : "Sin registrar",
+      actualTitle: incident.mitigated_at
+        ? formatIncidentExactUtc(incident.mitigated_at)
+        : undefined,
+      actualCls: incident.mitigated_at ? "text-fg font-medium" : "text-muted",
+    },
+    {
+      id: "resolution",
+      label: "Resolución",
+      dotCls: dotToneClass(sla?.resolution.status),
+      limitText: sla?.resolution.due_at ? formatIncidentUtcTime(sla.resolution.due_at) : "—",
+      limitTitle: sla?.resolution.due_at
+        ? formatIncidentExactUtc(sla.resolution.due_at)
+        : undefined,
+      actualText:
+        incident.resolved_at || incident.closed_at
+          ? formatIncidentUtcTime(incident.resolved_at || incident.closed_at)
+          : "En curso",
+      actualSub:
+        incident.resolved_at || incident.closed_at
+          ? formatIncidentDuration(sla?.resolution.actual_minutes)
+          : undefined,
+      actualTitle:
+        incident.resolved_at || incident.closed_at
+          ? formatIncidentExactUtc(incident.resolved_at || incident.closed_at)
+          : undefined,
+      actualCls:
+        incident.resolved_at || incident.closed_at
+          ? alertTextToneClass(sla?.resolution.status)
+          : sla?.resolution.status === "breached" || sla?.resolution.status === "at_risk"
+            ? alertTextToneClass(sla?.resolution.status)
+            : "text-muted",
+    },
+  ];
+
   return (
-    <ol className="relative pl-5 space-y-3 before:absolute before:left-1.5 before:top-1.5 before:bottom-1.5 before:w-px before:bg-border">
-      <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
-        <span className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full bg-fg border-2 border-surface" />
-        <span className="font-medium text-muted">Apertura</span>
-        <span
-          className="font-mono text-[11px] text-fg tabular-nums"
-          title={formatExactDate(incident.opened_at)}
-        >
-          {formatUserDateTime(incident.opened_at)}
-        </span>
-      </li>
+    <div className="space-y-1.5 font-sans tabular-nums">
+      <div className="grid grid-cols-[minmax(0,1fr)_82px_96px] gap-2 px-1 text-[11px] font-medium text-muted">
+        <span>Hito</span>
+        <span className="text-right">Límite</span>
+        <span className="text-right">Real</span>
+      </div>
 
-      <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
-        <span
-          className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${timelineDotClass(sla?.response.status)}`}
-        />
-        <div>
-          <span className="font-medium text-muted">Respuesta (MTTA)</span>
-          {sla?.response.due_at && (
+      <ol className="divide-y divide-border/50">
+        {rows.map((row) => (
+          <li
+            key={row.id}
+            className="grid grid-cols-[minmax(0,1fr)_82px_96px] gap-2 items-baseline py-2 px-1 text-[11px]"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0 text-fg">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${row.dotCls}`}
+                aria-hidden="true"
+              />
+              <span className="truncate text-muted font-medium">{row.label}</span>
+            </span>
+
             <span
-              className="block text-[10px] text-muted font-mono tabular-nums"
-              title={formatExactDate(sla.response.due_at)}
+              className="text-right text-muted truncate"
+              title={row.limitTitle}
             >
-              Límite: {formatUserDateTime(sla.response.due_at)}
+              {row.limitText}
             </span>
-          )}
-        </div>
-        {isImplicitResponse ? (
-          <span className="font-sans text-[11px] text-muted text-right">
-            Implícita al resolver
-          </span>
-        ) : incident.acknowledged_at ? (
-          <span
-            className="font-mono text-[11px] text-fg text-right tabular-nums"
-            title={formatExactDate(incident.acknowledged_at)}
-          >
-            {formatUserTime(incident.acknowledged_at)} (
-            <span className={metricToneClass(sla?.response.status)}>
-              {formatIncidentDuration(sla?.response.actual_minutes)}
-            </span>
-            )
-          </span>
-        ) : (
-          <span className="font-sans text-[11px] text-muted text-right">
-            Pendiente
-            {sla?.response.target_minutes
-              ? ` · meta ${formatIncidentDuration(sla.response.target_minutes)}`
-              : ""}
-          </span>
-        )}
-      </li>
 
-      <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
-        <span
-          className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${
-            incident.mitigated_at ? "bg-accent" : "bg-border"
-          }`}
-        />
-        <span className="font-medium text-muted">Mitigación</span>
-        {incident.mitigated_at ? (
-          <span
-            className="font-mono text-[11px] text-fg tabular-nums"
-            title={formatExactDate(incident.mitigated_at)}
-          >
-            {formatUserDateTime(incident.mitigated_at)}
-          </span>
-        ) : (
-          <span className="font-sans text-[11px] text-muted">
-            Sin registrar
-          </span>
-        )}
-      </li>
-
-      <li className="relative flex items-baseline justify-between gap-2 flex-wrap">
-        <span
-          className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-surface ${timelineDotClass(sla?.resolution.status)}`}
-        />
-        <div>
-          <span className="font-medium text-muted">Resolución (MTTR)</span>
-          {sla?.resolution.due_at && (
             <span
-              className="block text-[10px] text-muted font-mono tabular-nums"
-              title={formatExactDate(sla.resolution.due_at)}
+              className={`text-right truncate ${row.actualCls}`}
+              title={row.actualTitle}
             >
-              Límite: {formatUserDateTime(sla.resolution.due_at)}
+              <span>{row.actualText}</span>
+              {row.actualSub && (
+                <span className="block text-[11px] text-muted font-normal">
+                  {row.actualSub}
+                </span>
+              )}
             </span>
-          )}
-        </div>
-        {incident.resolved_at || incident.closed_at ? (
-          <span
-            className="font-mono text-[11px] text-fg text-right tabular-nums"
-            title={formatExactDate(incident.resolved_at || incident.closed_at || "")}
-          >
-            {formatUserTime(incident.resolved_at || incident.closed_at || "")} (
-            <span className={metricToneClass(sla?.resolution.status)}>
-              {formatIncidentDuration(sla?.resolution.actual_minutes)}
-            </span>
-            )
-          </span>
-        ) : (
-          <span className="font-sans text-[11px] text-muted text-right">
-            En curso
-            {sla?.resolution.target_minutes
-              ? ` · meta ${formatIncidentDuration(sla.resolution.target_minutes)}`
-              : ""}
-          </span>
-        )}
-      </li>
-    </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -160,15 +178,15 @@ export function IncidentSLATimelineCard({ incident }: { incident: Incident }) {
       <div className="flex items-center justify-between gap-2">
         <h4 className="font-semibold text-fg flex items-center gap-1.5">
           <Clock size={14} className="text-muted" aria-hidden="true" />
-          Línea de tiempo SLA (plan y real)
+          Plan vs real
         </h4>
         {sla?.paused_seconds ? (
-          <span className="text-[11px] font-mono text-muted tabular-nums">
+          <span className="text-[11px] text-muted font-sans tabular-nums">
             Pausado: {formatIncidentDuration(sla.paused_seconds / 60)}
           </span>
         ) : null}
       </div>
-      <SLATimelineList incident={incident} />
+      <SLAPlanVsRealTable incident={incident} />
     </div>
   );
 }
@@ -195,12 +213,12 @@ export default function IncidentSLACard({
       className={
         isFull
           ? "rounded-2xl border border-border bg-surface p-4 space-y-3 text-xs"
-          : "rounded-xl border border-border bg-surface-2/40 px-2.5 py-2 space-y-1.5"
+          : "rounded-xl border border-border bg-surface-2/40 px-2.5 py-2 space-y-1.5 font-sans tabular-nums"
       }
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <IncidentSLABadge sla={sla} compact={false} />
-        <div className="flex items-center gap-1.5 text-[11px] text-muted font-mono flex-wrap">
+        <div className="flex items-center gap-1.5 text-[11px] text-muted font-sans tabular-nums flex-wrap">
           {incident.reopened_count ? (
             <span className="px-1.5 py-0.5 rounded bg-warn/15 text-warn border border-warn/30">
               Reabierto ×{incident.reopened_count}
@@ -218,36 +236,34 @@ export default function IncidentSLACard({
             </span>
           )}
           {isFull && sla?.paused_seconds ? (
-            <span className="tabular-nums">
-              Pausado: {formatIncidentDuration(sla.paused_seconds / 60)}
-            </span>
+            <span>Pausado: {formatIncidentDuration(sla.paused_seconds / 60)}</span>
           ) : null}
         </div>
       </div>
 
       {isFull ? (
-        <div className="pt-3 border-t border-border/60 space-y-2.5">
+        <div className="pt-2.5 border-t border-border/60 space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
             <Clock size={12} aria-hidden="true" />
             <span>Plan vs real</span>
           </div>
-          <SLATimelineList incident={incident} />
+          <SLAPlanVsRealTable incident={incident} />
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1 pt-1 border-t border-border/60 text-[11px]">
-          <div className="min-w-0" title={formatExactDate(incident.opened_at)}>
-            <span className="block text-[10px] text-muted">Apertura</span>
-            <span className="font-mono font-semibold text-fg truncate block tabular-nums">
-              {formatUserTime(incident.opened_at)}
+          <div className="min-w-0" title={formatIncidentExactUtc(incident.opened_at)}>
+            <span className="block text-[11px] text-muted">Apertura</span>
+            <span className="font-semibold text-fg truncate block">
+              {formatIncidentUtcTime(incident.opened_at)}
             </span>
           </div>
 
           <div className="min-w-0">
-            <span className="block text-[10px] text-muted">Respuesta (MTTA)</span>
+            <span className="block text-[11px] text-muted">Respuesta (MTTA)</span>
             <span
               aria-live="off"
-              className={`font-mono font-semibold truncate block tabular-nums ${
-                isImplicitResponse ? "text-muted" : metricToneClass(sla?.response.status)
+              className={`truncate block ${
+                isImplicitResponse ? "text-muted" : alertTextToneClass(sla?.response.status)
               }`}
             >
               {isImplicitResponse
@@ -262,21 +278,21 @@ export default function IncidentSLACard({
             className="min-w-0"
             title={
               incident.mitigated_at
-                ? formatExactDate(incident.mitigated_at)
+                ? formatIncidentExactUtc(incident.mitigated_at)
                 : "Hito intermedio"
             }
           >
-            <span className="block text-[10px] text-muted">Mitigación</span>
-            <span className="font-mono font-semibold text-fg truncate block tabular-nums">
-              {incident.mitigated_at ? formatUserTime(incident.mitigated_at) : "—"}
+            <span className="block text-[11px] text-muted">Mitigación</span>
+            <span className="font-semibold text-fg truncate block">
+              {incident.mitigated_at ? formatIncidentUtcTime(incident.mitigated_at) : "—"}
             </span>
           </div>
 
           <div className="min-w-0">
-            <span className="block text-[10px] text-muted">Resolución (MTTR)</span>
+            <span className="block text-[11px] text-muted">Resolución (MTTR)</span>
             <span
               aria-live="off"
-              className={`font-mono font-semibold truncate block tabular-nums ${metricToneClass(sla?.resolution.status)}`}
+              className={`truncate block ${alertTextToneClass(sla?.resolution.status)}`}
             >
               {isTerminal
                 ? formatIncidentDuration(sla?.resolution.actual_minutes)

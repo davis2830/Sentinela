@@ -238,9 +238,12 @@ export interface IncidentAlert {
   incident: string;
   alert_id: string;
   alert_title: string;
+  alert_message?: string;
   alert_severity: "info" | "warning" | "critical";
   alert_status: "active" | "acknowledged" | "resolved";
   alert_target_type?: string;
+  alert_rule_name?: string;
+  alert_rule_threshold?: number | null;
   alert_triggered_at?: string;
   added_at: string;
 }

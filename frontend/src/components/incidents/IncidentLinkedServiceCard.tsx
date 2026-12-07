@@ -22,8 +22,11 @@ export default function IncidentLinkedServiceCard({
     getModuleRoute?.(incident.target_type, incident.target_id) ||
     getModuleRouteWithTarget(incident.target_type, incident.target_id);
 
+  const serviceName = incident.impacted_service || "Infraestructura general";
+
   return (
     <div
+      title={serviceName}
       className={`${surfaceClassName} border border-border rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
@@ -36,9 +39,9 @@ export default function IncidentLinkedServiceCard({
           </div>
           <div
             className="font-semibold text-fg truncate"
-            title={incident.impacted_service || "Infraestructura general"}
+            title={serviceName}
           >
-            {incident.impacted_service || "Infraestructura general"}
+            {serviceName}
           </div>
           <div className="text-[11px] text-muted">
             {getModuleLabel(incident.target_type)}
