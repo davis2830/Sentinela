@@ -6,6 +6,16 @@ from .schema import validate_contract
 from common.scan_serializers import ScanAvailabilitySerializer, AvailabilityListSerializer
 
 from .models import APICheckResult, APICheckTarget
+from .services import MAX_EXPECTED_RESPONSE_TIME_MS, REDIRECT_STATUS_CODES
+
+
+def _extract_redirect_location(headers: dict | None) -> str | None:
+    if not isinstance(headers, dict):
+        return None
+    for key, value in headers.items():
+        if str(key).lower() == "location" and value:
+            return str(value).strip()[:200]
+    return None
 
 
 def _describe_failure_reason(target: APICheckTarget, latest: APICheckResult | None) -> str | None:
@@ -25,6 +35,10 @@ def _describe_failure_reason(target: APICheckTarget, latest: APICheckResult | No
             return "destino bloqueado por seguridad"
         return "sin respuesta · error de conexión"
     if latest.http_status != target.expected_status:
+        if latest.http_status in REDIRECT_STATUS_CODES:
+            location = _extract_redirect_location(latest.response_headers)
+            if location:
+                return f"{latest.http_status} ≠ {target.expected_status} · redirige a {location}"
         return f"{latest.http_status} ≠ {target.expected_status}"
     if latest.schema_valid is False:
         failures = latest.schema_failures or []
@@ -85,6 +99,7 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
                     "schema_valid",
                     "schema_failures",
                     "headers_valid",
+                    "response_headers",
                     "error_message",
                     "checked_at",
                 ).order_by("-checked_at")[:50]
@@ -131,7 +146,7 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
             return 0
         count = 0
         for row in self._get_results_desc(instance):
-            if row.status in ("fail", "error", "rate_limited"):
+            if row.status in ("fail", "error"):
                 count += 1
             else:
                 break
@@ -141,11 +156,11 @@ class APICheckTargetSerializer(ScanAvailabilitySerializer):
         if not instance.enabled:
             return None
         rows = self._get_results_desc(instance)
-        if not rows or rows[0].status not in ("fail", "error", "rate_limited"):
+        if not rows or rows[0].status not in ("fail", "error"):
             return None
         earliest = rows[0].checked_at
         for row in rows[1:]:
-            if row.status in ("fail", "error", "rate_limited"):
+            if row.status in ("fail", "error"):
                 earliest = row.checked_at
             else:
                 break
@@ -300,7 +315,9 @@ class APICheckTargetCreateSerializer(serializers.Serializer):
     url = serializers.CharField(max_length=500)
     method = serializers.ChoiceField(choices=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], default="GET")
     expected_status = serializers.IntegerField(default=200, min_value=100, max_value=599)
-    expected_response_time_ms = serializers.IntegerField(default=2000, min_value=1, max_value=120000)
+    expected_response_time_ms = serializers.IntegerField(
+        default=2000, min_value=10, max_value=MAX_EXPECTED_RESPONSE_TIME_MS
+    )
     expected_headers = serializers.DictField(required=False, default=dict)
     expected_schema = serializers.DictField(required=False, default=dict)
     request_headers = serializers.DictField(required=False, default=dict)
@@ -334,7 +351,9 @@ class APICheckTargetUpdateSerializer(serializers.Serializer):
     url = serializers.CharField(max_length=500, required=False)
     method = serializers.ChoiceField(choices=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], required=False)
     expected_status = serializers.IntegerField(required=False, min_value=100, max_value=599)
-    expected_response_time_ms = serializers.IntegerField(required=False, min_value=1, max_value=120000)
+    expected_response_time_ms = serializers.IntegerField(
+        required=False, min_value=10, max_value=MAX_EXPECTED_RESPONSE_TIME_MS
+    )
     expected_headers = serializers.DictField(required=False)
     expected_schema = serializers.DictField(required=False)
     request_headers = serializers.DictField(required=False)

@@ -205,3 +205,160 @@ class APICheckSecretRedactionTests(TestCase):
         self.assertEqual(len(r1h.data["data"]), 1)
         self.assertEqual(len(r24h.data["data"]), 2)
         self.assertEqual(len(r7d.data["data"]), 3)
+
+    def test_expected_response_time_ms_capped_at_timeout_limit(self):
+        with patch("common.security.validate_safe_public_url"), patch("common.executions.initial_scan"):
+            too_high = self.client.post(
+                "/api/v1/api-checks/",
+                {
+                    "name": "Slow Threshold",
+                    "url": "https://api.example.com/v1/slow",
+                    "expected_response_time_ms": 20000,
+                },
+                format="json",
+            )
+            self.assertEqual(too_high.status_code, 400)
+
+            valid = self.client.post(
+                "/api/v1/api-checks/",
+                {
+                    "name": "Valid Threshold",
+                    "url": "https://api.example.com/v1/ok",
+                    "expected_response_time_ms": 15000,
+                },
+                format="json",
+            )
+            self.assertEqual(valid.status_code, 201)
+
+    def test_live_test_sanitizes_internal_errors(self):
+        import requests
+
+        with patch("common.security.validate_safe_public_url"), patch(
+            "api_checks.services.safe_http.request",
+            side_effect=requests.exceptions.ConnectionError("HTTPSConnectionPool(host='10.0.0.5', port=443): secret internal"),
+        ):
+            resp = self.client.post(
+                "/api/v1/api-checks/test-request/",
+                {"url": "https://api.example.com/v1/down", "method": "GET"},
+                format="json",
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.data["data"]["success"])
+        self.assertEqual(resp.data["data"]["error"], "No se pudo conectar con el endpoint")
+        self.assertNotIn("10.0.0.5", resp.data["data"]["error"])
+
+    def test_consecutive_failures_excludes_rate_limited_and_redirect_reason_includes_location(self):
+        from datetime import timedelta
+        from .models import APICheckResult
+
+        now = timezone.now()
+        t_rl = APICheckTarget.objects.create(
+            organization=self.org,
+            name="Rate Limited API",
+            url="https://api.example.com/v1/rl",
+            last_status="rate_limited",
+            last_http_status=429,
+            last_checked_at=now,
+        )
+        APICheckResult.objects.create(
+            target=t_rl, status="rate_limited", http_status=429, response_time_ms=80, checked_at=now
+        )
+        resp_rl = self.client.get(f"/api/v1/api-checks/{t_rl.pk}/")
+        self.assertEqual(resp_rl.data["data"]["consecutive_failures"], 0)
+        self.assertIsNone(resp_rl.data["data"]["failing_since"])
+
+        t_redir = APICheckTarget.objects.create(
+            organization=self.org,
+            name="Redirect API",
+            url="https://api.example.com/v1/old",
+            expected_status=200,
+            last_status="fail",
+            last_http_status=301,
+            last_checked_at=now,
+        )
+        APICheckResult.objects.create(
+            target=t_redir,
+            status="fail",
+            http_status=301,
+            response_time_ms=50,
+            response_headers={"Location": "https://api.example.com/v2/new"},
+            checked_at=now - timedelta(minutes=1),
+        )
+        APICheckResult.objects.create(
+            target=t_redir,
+            status="fail",
+            http_status=301,
+            response_time_ms=45,
+            response_headers={"Location": "https://api.example.com/v2/new"},
+            checked_at=now,
+        )
+        resp_redir = self.client.get(f"/api/v1/api-checks/{t_redir.pk}/")
+        self.assertEqual(resp_redir.data["data"]["consecutive_failures"], 2)
+        self.assertIn("redirige a https://api.example.com/v2/new", resp_redir.data["data"]["failure_reason"])
+
+    def test_stats_stale_hosts_and_server_filters_ordering(self):
+        from datetime import timedelta
+
+        now = timezone.now()
+        APICheckTarget.objects.create(
+            organization=self.org,
+            name="Fast Alpha",
+            url="https://alpha.example.com/health",
+            method="GET",
+            expected_schema={"ok": "boolean"},
+            check_interval=60,
+            last_status="pass",
+            last_response_time_ms=50.0,
+            last_checked_at=now - timedelta(seconds=20),
+        )
+        APICheckTarget.objects.create(
+            organization=self.org,
+            name="Stale Beta",
+            url="https://beta.example.com/orders",
+            method="POST",
+            expected_schema={},
+            check_interval=60,
+            last_status="pass",
+            last_response_time_ms=300.0,
+            last_checked_at=now - timedelta(minutes=10),
+        )
+        APICheckTarget.objects.create(
+            organization=self.org,
+            name="Failing Beta",
+            url="https://beta.example.com/pay",
+            method="POST",
+            expected_schema={},
+            check_interval=60,
+            last_status="fail",
+            last_response_time_ms=120.0,
+            last_checked_at=now - timedelta(seconds=15),
+        )
+
+        stats = self.client.get("/api/v1/api-checks/stats/").data["data"]
+        self.assertEqual(stats["total"], 3)
+        self.assertEqual(stats["pass_count"], 1)
+        self.assertEqual(stats["stale_count"], 1)
+        self.assertEqual(stats["fail_count"], 1)
+        self.assertEqual(stats["hosts"], ["alpha.example.com", "beta.example.com"])
+
+        by_host = self.client.get("/api/v1/api-checks/?page=1&host=beta.example.com").data["data"]
+        self.assertEqual(len(by_host), 2)
+
+        by_schema = self.client.get("/api/v1/api-checks/?page=1&schema=with_schema").data["data"]
+        self.assertEqual([item["name"] for item in by_schema], ["Fast Alpha"])
+
+        by_stale = self.client.get("/api/v1/api-checks/?page=1&status=stale").data["data"]
+        self.assertEqual([item["name"] for item in by_stale], ["Stale Beta"])
+
+        by_pass = self.client.get("/api/v1/api-checks/?page=1&status=pass").data["data"]
+        self.assertEqual([item["name"] for item in by_pass], ["Fast Alpha"])
+
+        ordered_lat = self.client.get("/api/v1/api-checks/?page=1&ordering=-last_response_time_ms").data["data"]
+        self.assertEqual(
+            [item["name"] for item in ordered_lat],
+            ["Stale Beta", "Failing Beta", "Fast Alpha"],
+        )
+
+        ordered_status = self.client.get("/api/v1/api-checks/?page=1&ordering=last_status").data["data"]
+        self.assertEqual(ordered_status[0]["name"], "Failing Beta")
+

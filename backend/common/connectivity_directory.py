@@ -4,7 +4,7 @@ import io
 from datetime import timedelta
 from urllib.parse import urlsplit, urlunsplit
 
-from django.db.models import Count, Q
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, Subquery, Value, When
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -45,6 +45,12 @@ ALLOWED_ORDERING = {
     "-expiration_date",
     "last_latency",
     "-last_latency",
+    "last_response_time_ms",
+    "-last_response_time_ms",
+    "last_checked_at",
+    "-last_checked_at",
+    "method",
+    "-method",
     "last_status",
     "-last_status",
 }
@@ -73,32 +79,72 @@ def _filter_monitoring(rows, params):
 
 
 def _filter_api_checks(rows, params):
+    from api_checks.models import APICheckResult
+    from api_checks.services import extract_api_host, is_target_stale
+
     if params.get("method") and params["method"] != "all":
         rows = rows.filter(method=params["method"].upper())
+
+    host = str(params.get("host") or "").strip().lower()
+    if host and host != "all":
+        matching_ids = [
+            t.pk
+            for t in rows.filter(url__icontains=host).only("pk", "url")
+            if extract_api_host(t.url) == host
+        ]
+        rows = rows.filter(pk__in=matching_ids)
+
+    schema_filter = str(params.get("schema") or "all").strip().lower()
+    if schema_filter == "with_schema":
+        rows = rows.exclude(expected_schema={})
+    elif schema_filter == "without_schema":
+        rows = rows.filter(expected_schema={})
+    elif schema_filter == "schema_fail":
+        latest_schema_valid = Subquery(
+            APICheckResult.objects.filter(target_id=OuterRef("pk"))
+            .order_by("-checked_at")
+            .values("schema_valid")[:1]
+        )
+        rows = rows.exclude(expected_schema={}).annotate(_latest_schema_valid=latest_schema_valid).filter(
+            _latest_schema_valid=False
+        )
+
     state = params.get("status", "all")
     if state != "all":
+        now = timezone.now()
         if state in ("disabled", "paused"):
             rows = rows.filter(enabled=False)
         elif state in ("pending", "no_data"):
             rows = rows.filter(enabled=True, last_checked_at__isnull=True)
         elif state == "stale":
-            # Match unified rule: now - last_checked_at > max(3 * check_interval, 120s)
-            now = timezone.now()
             stale_ids = [
                 t.pk
-                for t in rows.filter(enabled=True, last_checked_at__isnull=False).only("pk", "check_interval", "last_checked_at")
-                if (now - t.last_checked_at).total_seconds() > max(3 * int(t.check_interval or 60), 120)
+                for t in rows.filter(enabled=True, last_checked_at__isnull=False).only(
+                    "pk", "enabled", "check_interval", "last_checked_at"
+                )
+                if is_target_stale(t, now)
             ]
             rows = rows.filter(pk__in=stale_ids)
         else:
+            # Exclude stale targets so active buckets stay mutually exclusive with `stale`
+            stale_ids = [
+                t.pk
+                for t in rows.filter(enabled=True, last_checked_at__isnull=False).only(
+                    "pk", "enabled", "check_interval", "last_checked_at"
+                )
+                if is_target_stale(t, now)
+            ]
             rows = rows.filter(
                 enabled=True,
+                last_checked_at__isnull=False,
                 last_status__in=["fail", "error"]
                 if state in ("fail", "down")
                 else ["slow", "rate_limited"]
                 if state == "degraded"
                 else [state],
             )
+            if stale_ids:
+                rows = rows.exclude(pk__in=stale_ids)
     return rows
 
 
@@ -223,8 +269,27 @@ def filtered(rows, params, module):
         rows = module_filter(rows, params)
 
     ordering = params.get("ordering", "-created_at")
+    if module == "api_checks" and ordering in ("last_status", "-last_status"):
+        severity_rank = Case(
+            When(enabled=False, then=Value(5)),
+            When(last_checked_at__isnull=True, then=Value(6)),
+            When(last_status__in=["fail", "error"], then=Value(0)),
+            When(last_status="rate_limited", then=Value(1)),
+            When(last_status="slow", then=Value(2)),
+            When(last_status="pass", then=Value(3)),
+            default=Value(4),
+            output_field=IntegerField(),
+        )
+        rows = rows.annotate(_status_rank=severity_rank)
+        rank_order = "_status_rank" if ordering == "last_status" else "-_status_rank"
+        return rows.order_by(rank_order, "name", "id")
+
     if ordering not in ALLOWED_ORDERING or ordering.lstrip("-") not in {f.name for f in rows.model._meta.fields}:
         ordering = "-created_at"
+    if ordering in ("last_response_time_ms", "-last_response_time_ms", "last_checked_at", "-last_checked_at"):
+        field_name = ordering.lstrip("-")
+        order_expr = F(field_name).desc(nulls_last=True) if ordering.startswith("-") else F(field_name).asc(nulls_last=True)
+        return rows.order_by(order_expr, "name", "id")
     return rows.order_by(ordering, "id")
 
 

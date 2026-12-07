@@ -1,15 +1,71 @@
 import logging
 import re
+from urllib.parse import urlsplit
 from django.db import transaction
 from common.beta_quota import beta_creation
 from django.utils import timezone
 
+import requests
 from common import safe_http
 from common.crypto import decrypt_secrets_dict, decrypt_string, encrypt_secrets_dict
+from common.security import SSRFSecurityException
 
 from .models import APICheckResult, APICheckTarget
 
 logger = logging.getLogger(__name__)
+
+API_CHECK_TIMEOUT_SECONDS = 15
+MAX_EXPECTED_RESPONSE_TIME_MS = API_CHECK_TIMEOUT_SECONDS * 1000
+METHODS_WITH_BODY = ("POST", "PUT", "PATCH", "DELETE")
+REDIRECT_STATUS_CODES = (301, 302, 303, 307, 308)
+
+
+def classify_request_error(exc: Exception) -> str:
+    """Map low-level HTTP/network exceptions to safe Spanish messages (never leak raw internals)."""
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "Tiempo de espera agotado"
+    if isinstance(exc, SSRFSecurityException):
+        msg = str(exc).lower()
+        if any(k in msg for k in ("resolver", "dns", "resolución", "getaddrinfo", "dominio")):
+            return "Host no resuelve"
+        return "Destino bloqueado por política de seguridad"
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        msg = str(exc).lower()
+        if any(
+            k in msg
+            for k in (
+                "name or service not known",
+                "nameresolutionerror",
+                "nodename",
+                "getaddrinfo",
+                "failed to resolve",
+            )
+        ):
+            return "Host no resuelve"
+        return "No se pudo conectar con el endpoint"
+    return "No se pudo completar la medición del endpoint"
+
+
+def extract_api_host(url: str) -> str:
+    """Extract normalized host[:port] matching the frontend extractApiHost helper."""
+    raw = str(url or "").strip()
+    if not raw:
+        return "sin-host"
+    try:
+        parsed = urlsplit(raw if "://" in raw else f"https://{raw}")
+        host = (parsed.netloc or "").strip().lower()
+        return host or "sin-host"
+    except Exception:
+        return "sin-host"
+
+
+def is_target_stale(target, now=None) -> bool:
+    """Canonical staleness rule: enabled + measured + age > max(3 * check_interval, 120s)."""
+    if not target.enabled or not target.last_checked_at:
+        return False
+    ref = now or timezone.now()
+    threshold = max(3 * int(target.check_interval or 60), 120)
+    return (ref - target.last_checked_at).total_seconds() > threshold
 
 REDACTED_HEADER_VALUE = "••••••••"
 _SENSITIVE_HEADER_RE = re.compile(
@@ -240,7 +296,7 @@ class APICheckService:
                 method=method,
                 url=clean_url,
                 headers=req_headers,
-                json=body if (body and method in ["POST", "PUT", "PATCH", "DELETE"]) else None,
+                json=body if (body and method in METHODS_WITH_BODY) else None,
                 timeout=12,
             )
             elapsed_ms = round((timezone.now() - start).total_seconds() * 1000, 2)
@@ -275,31 +331,68 @@ class APICheckService:
             }
 
         except Exception as exc:
+            logger.warning("Live API test failed category=%s", type(exc).__name__)
             return {
                 "success": False,
                 "status_code": None,
                 "response_time_ms": None,
                 "headers": {},
+                "redirect_location": None,
                 "body": None,
                 "is_json": False,
                 "size_bytes": 0,
                 "schema_inferred": {},
-                "error": str(exc),
+                "error": classify_request_error(exc),
             }
 
     @staticmethod
     def get_api_check_stats(organization_id):
         """Returns KPI summary statistics for API check targets (mutually exclusive buckets)."""
-        targets = APICheckTarget.objects.filter(organization_id=organization_id)
-        total = targets.count()
-        active = targets.filter(enabled=True)
-        paused_count = targets.filter(enabled=False).count()
-        pending_count = active.filter(last_checked_at__isnull=True).count()
-        measured = active.filter(last_checked_at__isnull=False)
-        pass_count = measured.filter(last_status="pass").count()
-        slow_count = measured.filter(last_status="slow").count()
-        rate_limited_count = measured.filter(last_status="rate_limited").count()
-        fail_count = measured.filter(last_status__in=["fail", "error"]).count()
+        now = timezone.now()
+        targets = list(
+            APICheckTarget.objects.filter(organization_id=organization_id).only(
+                "id",
+                "url",
+                "enabled",
+                "check_interval",
+                "last_checked_at",
+                "last_status",
+                "last_http_status",
+                "expected_status",
+            )
+        )
+        total = len(targets)
+        pass_count = 0
+        slow_count = 0
+        fail_count = 0
+        rate_limited_count = 0
+        stale_count = 0
+        paused_count = 0
+        pending_count = 0
+        hosts_set: set[str] = set()
+
+        for target in targets:
+            hosts_set.add(extract_api_host(target.url))
+            if not target.enabled:
+                paused_count += 1
+                continue
+            if not target.last_checked_at or not target.last_status:
+                pending_count += 1
+                continue
+            if is_target_stale(target, now):
+                stale_count += 1
+                continue
+            st = (target.last_status or "").lower()
+            if st == "rate_limited" or (target.last_http_status == 429 and target.expected_status != 429):
+                rate_limited_count += 1
+            elif st in ("fail", "error"):
+                fail_count += 1
+            elif st == "slow":
+                slow_count += 1
+            elif st == "pass":
+                pass_count += 1
+            else:
+                pending_count += 1
 
         # Calculate average response time across recent results
         recent_results = APICheckResult.objects.filter(
@@ -317,9 +410,11 @@ class APICheckService:
             "slow_count": slow_count,
             "fail_count": fail_count,
             "rate_limited_count": rate_limited_count,
+            "stale_count": stale_count,
             "paused_count": paused_count,
             "pending_count": pending_count,
             "avg_latency": avg_latency,
+            "hosts": sorted(hosts_set),
         }
 
     @staticmethod

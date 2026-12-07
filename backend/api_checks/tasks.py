@@ -10,7 +10,12 @@ from celery import shared_task
 from django.utils import timezone
 
 from .models import APICheckTarget
-from .services import APICheckService
+from .services import (
+    API_CHECK_TIMEOUT_SECONDS,
+    METHODS_WITH_BODY,
+    APICheckService,
+    classify_request_error,
+)
 from .schema import differences
 from common import safe_http
 
@@ -104,8 +109,8 @@ def run_api_check(self, target_id):
             method=target.method,
             url=target_url,
             headers=headers,
-            json=target.request_body or None,
-            timeout=15,
+            json=target.request_body if (target.request_body and target.method in METHODS_WITH_BODY) else None,
+            timeout=API_CHECK_TIMEOUT_SECONDS,
         )
         elapsed = (timezone.now() - start).total_seconds() * 1000
 
@@ -169,25 +174,15 @@ def run_api_check(self, target_id):
             elapsed,
         )
 
-    except requests.exceptions.Timeout:
-        APICheckService.record_result(
-            target_id=target.id,
-            status="error",
-            http_status=None,
-            response_time_ms=None,
-            json_valid=None,
-            schema_valid=None,
-            headers_valid=None,
-            response_headers={},
-            error_message="Tiempo de espera agotado",
-        )
-    except requests.exceptions.ConnectionError as exc:
-        msg = str(exc).lower()
-        reason = (
-            "Host no resuelve"
-            if any(k in msg for k in ("name or service not known", "nameresolutionerror", "nodename", "getaddrinfo", "failed to resolve"))
-            else "No se pudo conectar con el endpoint"
-        )
+    except (
+        requests.exceptions.Timeout,
+        requests.exceptions.ConnectionError,
+        SSRFSecurityException,
+        Exception,
+    ) as exc:
+        reason = classify_request_error(exc)
+        if not isinstance(exc, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)):
+            logger.error("Error checking API target=%s category=%s", target.pk, type(exc).__name__)
         APICheckService.record_result(
             target_id=target.id,
             status="error",
@@ -199,43 +194,6 @@ def run_api_check(self, target_id):
             response_headers={},
             error_message=reason,
         )
-    except SSRFSecurityException as exc:
-        msg = str(exc).lower()
-        reason = (
-            "Host no resuelve"
-            if any(k in msg for k in ("resolver", "dns", "resolución", "getaddrinfo", "dominio"))
-            else "Destino bloqueado por política de seguridad"
-        )
-        logger.error("Error checking API target=%s category=SSRFSecurityException", target.pk)
-        APICheckService.record_result(
-            target_id=target.id,
-            status="error",
-            http_status=None,
-            response_time_ms=None,
-            json_valid=None,
-            schema_valid=None,
-            headers_valid=None,
-            response_headers={},
-            error_message=reason,
-        )
-    except Exception as exc:
-        logger.error("Error checking API target=%s category=%s", target.pk, type(exc).__name__)
-        APICheckService.record_result(
-            target_id=target.id,
-            status="error",
-            http_status=None,
-            response_time_ms=None,
-            json_valid=None,
-            schema_valid=None,
-            headers_valid=None,
-            response_headers={},
-            error_message="No se pudo completar la medición del endpoint",
-        )
-
-
-def _validate_schema(body, expected_schema):
-    """Basic schema validation."""
-    return not differences(body, expected_schema)
 
 
 def _validate_headers(response_headers, expected_headers):
@@ -259,21 +217,25 @@ def _validate_headers(response_headers, expected_headers):
 def run_all_api_checks():
     """Run API checks for all enabled targets whose check interval has elapsed."""
     now = timezone.now()
-    targets = APICheckTarget.objects.filter(
-        enabled=True,
-        organization__status="active",
-        organization_id__in=eligible_organization_ids(),
-    ).select_related("organization")
-    count = 0
+    targets = list(
+        APICheckTarget.objects.filter(
+            enabled=True,
+            organization__status="active",
+            organization_id__in=eligible_organization_ids(),
+        ).select_related("organization")
+    )
+    due_targets = []
     for target in targets:
         if not target.last_checked_at:
-            count += enqueue_many([target], run_api_check)["queued_count"]
+            due_targets.append(target)
         else:
             elapsed_sec = (now - target.last_checked_at).total_seconds()
             interval = max(
-                target.check_interval or 300, target.organization.get_plan_limits()["min_check_interval_seconds"]
+                target.check_interval or 300,
+                target.organization.get_plan_limits()["min_check_interval_seconds"],
             )
             if elapsed_sec >= interval:
-                count += enqueue_many([target], run_api_check)["queued_count"]
+                due_targets.append(target)
 
-    logger.info("Scheduled periodic API checks for %d targets (total active: %d).", count, targets.count())
+    queued = enqueue_many(due_targets, run_api_check)["queued_count"] if due_targets else 0
+    logger.info("Scheduled periodic API checks for %d targets (total active: %d).", queued, len(targets))
