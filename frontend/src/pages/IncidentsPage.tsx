@@ -193,6 +193,24 @@ export default function IncidentsPage() {
     moduleFilter !== "all" ||
     onlyMine;
 
+  const openIncidentFullPage = (
+    incident: Incident,
+    preferredTab?: "timeline" | "rca" | "alerts" | "details",
+  ) => {
+    const mappedTab =
+      preferredTab === "rca" || preferredTab === "alerts"
+        ? preferredTab
+        : "timeline";
+    const params = new URLSearchParams({
+      tab: mappedTab,
+      returnTo: "/incidents",
+    });
+    setSelectedIncident(null);
+    navigate(`/incidents/${incident.id}?${params.toString()}`, {
+      state: { incident },
+    });
+  };
+
   return (
     <div className="compact-workspace space-y-5 animate-in fade-in duration-300 font-sans">
       <NOCPageHeader
@@ -444,6 +462,10 @@ export default function IncidentsPage() {
                   isSelected={selectedIds.includes(incident.id)}
                   onToggleSelect={() => handleToggleSelect(incident.id)}
                   onClick={() => setSelectedIncident(incident)}
+                  onOpenFullPage={(e) => {
+                    e.stopPropagation();
+                    openIncidentFullPage(incident);
+                  }}
                   onEdit={(e) => handleOpenEdit(incident, e)}
                   onDelete={(e) => {
                     e.stopPropagation();
@@ -461,6 +483,10 @@ export default function IncidentsPage() {
               onToggleSelect={handleToggleSelect}
               onSelectAll={handleSelectAllToggle}
               onRowClick={(incident) => setSelectedIncident(incident)}
+              onOpenFullPage={(e, incident) => {
+                e.stopPropagation();
+                openIncidentFullPage(incident);
+              }}
               onEdit={(e, incident) => handleOpenEdit(incident, e)}
               onDelete={(e, incident) => {
                 e.stopPropagation();
@@ -500,6 +526,11 @@ export default function IncidentsPage() {
         activeTab={drawerTab}
         onTabChange={setDrawerTab}
         onClose={() => setSelectedIncident(null)}
+        onOpenFullPage={
+          activeIncident
+            ? () => openIncidentFullPage(activeIncident, drawerTab)
+            : undefined
+        }
         hasPrev={hasPrev}
         hasNext={hasNext}
         onPrev={() => hasPrev && setSelectedIncident(filteredIncidents[selectedIndex - 1])}

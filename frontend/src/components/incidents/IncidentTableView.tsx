@@ -19,7 +19,7 @@ import {
   type RowActionMenuItem,
   type TableDensity,
 } from "../common/module";
-import { Pencil, Trash2 } from "lucide-react";
+import { Maximize2, Pencil, Trash2 } from "lucide-react";
 
 export interface IncidentTableViewProps {
   incidents: Incident[];
@@ -29,6 +29,7 @@ export interface IncidentTableViewProps {
   onToggleSelect: (id: string) => void;
   onSelectAll: () => void;
   onRowClick: (incident: Incident) => void;
+  onOpenFullPage?: (e: React.MouseEvent, incident: Incident) => void;
   onEdit: (e: React.MouseEvent, incident: Incident) => void;
   onDelete: (e: React.MouseEvent, incident: Incident) => void;
 }
@@ -41,6 +42,7 @@ export default function IncidentTableView({
   onToggleSelect,
   onSelectAll,
   onRowClick,
+  onOpenFullPage,
   onEdit,
   onDelete,
 }: IncidentTableViewProps) {
@@ -90,6 +92,19 @@ export default function IncidentTableView({
               const statusMeta = getIncidentStatusMeta(incident.status);
               const extraResponders = Math.max(0, (incident.responders?.length || 0) - 1);
               const menuItems: RowActionMenuItem[] = [];
+
+              if (onOpenFullPage) {
+                menuItems.push({
+                  id: "open-full",
+                  label: "Abrir vista completa",
+                  icon: <Maximize2 size={13} />,
+                  onClick: () =>
+                    onOpenFullPage(
+                      { stopPropagation: () => {} } as React.MouseEvent,
+                      incident,
+                    ),
+                });
+              }
 
               if (canUpdate) {
                 menuItems.push({

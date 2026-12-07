@@ -19,6 +19,7 @@ import {
   Globe,
   Layers,
   Lock,
+  Maximize2,
   Pencil,
   Plug,
   Server,
@@ -33,6 +34,7 @@ export interface IncidentCardProps {
   isSelected: boolean;
   onToggleSelect: () => void;
   onClick: () => void;
+  onOpenFullPage?: (e: React.MouseEvent) => void;
   onEdit: (e: React.MouseEvent) => void;
   onDelete: (e: React.MouseEvent) => void;
 }
@@ -42,6 +44,7 @@ export default function IncidentCard({
   isSelected,
   onToggleSelect,
   onClick,
+  onOpenFullPage,
   onEdit,
   onDelete,
 }: IncidentCardProps) {
@@ -191,6 +194,17 @@ export default function IncidentCard({
         </span>
 
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {onOpenFullPage && (
+            <button
+              type="button"
+              onClick={onOpenFullPage}
+              className="p-1.5 text-muted hover:text-accent hover:bg-accent/10 rounded-full transition-colors cursor-pointer"
+              title="Abrir vista completa"
+              aria-label="Abrir vista completa"
+            >
+              <Maximize2 size={13} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onEdit}

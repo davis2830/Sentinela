@@ -35,6 +35,7 @@ const PublicStatusPage = lazy(() => import("./pages/PublicStatusPage"));
 const MaintenancePage = lazy(() => import("./pages/MaintenancePage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const IncidentsPage = lazy(() => import("./pages/IncidentsPage"));
+const IncidentDetailPage = lazy(() => import("./pages/IncidentDetailPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const AuditLogsPage = lazy(() => import("./pages/AuditLogsPage"));
@@ -168,6 +169,7 @@ export default function App() {
               <Route path="/maintenance" element={<MaintenancePage />} />
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/incidents" element={<IncidentsPage />} />
+              <Route path="/incidents/:incidentId" element={<IncidentDetailPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/audit-logs" element={<AuditLogsPage />} />

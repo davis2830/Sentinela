@@ -49,6 +49,7 @@ export default [
       'src/pages/ManagementDashboardPage.tsx',
       'src/pages/AlertsPage.tsx',
       'src/pages/IncidentsPage.tsx',
+      'src/pages/IncidentDetailPage.tsx',
       'src/pages/MaintenancePage.tsx',
       'src/pages/StatusPageAdmin.tsx',
       'src/pages/NotificationsPage.tsx',

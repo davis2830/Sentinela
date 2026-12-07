@@ -34,6 +34,10 @@ export interface ResourceDetailDrawerProps {
   nextLabel?: string;
   /** Optional expand/collapse toggle (540px <-> 700px) */
   expandable?: boolean;
+  /** Optional pop-out action to open a full-page 360° view */
+  onOpenFullPage?: () => void;
+  /** Tooltip / aria-label for the pop-out button */
+  fullPageLabel?: string;
   /** Optional secondary header rows (subtitle, quick actions bar, etc.) */
   headerExtra?: ReactNode;
   /** Main scrollable body */
@@ -64,6 +68,8 @@ export default function ResourceDetailDrawer({
   prevLabel = "Elemento anterior",
   nextLabel = "Siguiente elemento",
   expandable = true,
+  onOpenFullPage,
+  fullPageLabel = "Abrir vista completa",
   headerExtra,
   children,
   footer,
@@ -164,6 +170,20 @@ export default function ResourceDetailDrawer({
                   className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 disabled:opacity-30 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
                 >
                   <ChevronDown size={15} />
+                </button>
+              )}
+              {onOpenFullPage && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                    onOpenFullPage();
+                  }}
+                  title={fullPageLabel}
+                  aria-label={fullPageLabel}
+                  className="h-7 w-7 grid place-items-center rounded-lg text-text-dim hover:text-text-main hover:bg-fg/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 !min-h-0 !min-w-0"
+                >
+                  <Maximize2 size={14} />
                 </button>
               )}
               {expandable && (
